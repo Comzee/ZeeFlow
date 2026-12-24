@@ -12,6 +12,7 @@ dsp-api = { path = "../dsp-api" }
 dsp-basic = { path = "../dsp-basic" }
 dsp-cascade = { path = "../dsp-cascade" }
 dsp-classic-sinc = { path = "../dsp-classic-sinc" }
+dsp-clear = { path = "../dsp-clear" }
 dsp-convolver = { path = "../dsp-convolver" }
 dsp-dither = { path = "../dsp-dither" }
 dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }

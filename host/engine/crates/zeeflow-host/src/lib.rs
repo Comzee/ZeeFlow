@@ -17,6 +17,7 @@ pub fn parts() -> Registry {
     dsp_basic::register(&mut r);
     dsp_short::register(&mut r, &convolver);
     dsp_classic_sinc::register(&mut r, &convolver);
+    dsp_clear::register(&mut r, &convolver);
     dsp_edge_sinc::register(&mut r, &convolver);
     dsp_long_sinc::register(&mut r, &convolver);
     dsp_gauss::register(&mut r, &convolver);

@@ -48,6 +48,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-clear"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-convolver",
+ "dsp-dither",
+ "dsp-fir-tools",
+ "rustfft",
+]
+
+[[package]]
 name = "dsp-convolver"
 version = "0.1.0"
 dependencies = [
@@ -366,6 +377,7 @@ dependencies = [
  "dsp-basic",
  "dsp-cascade",
  "dsp-classic-sinc",
+ "dsp-clear",
  "dsp-convolver",
  "dsp-dither",
  "dsp-dsd-compensated",

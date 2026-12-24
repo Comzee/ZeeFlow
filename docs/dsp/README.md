@@ -21,6 +21,7 @@ A filter computes the points between the samples and removes the mirror images a
 | --- | --- |
 | [Classic sinc](classic-sinc.md) | seven responses, 1 to 13 ms long, in linear and minimum phase |
 | [Plateau](plateau.md) | a straighter fall: within 0.1 dB to 20.6 kHz and at −300 dB by 22.05. Some follow the recording |
+| [Clear](clear.md) | flat to 21.1 kHz from a CD and closed at 22.05, with 3.4 ms of ringing. Comes with a noise shaper of its own |
 | [Gaussian](gauss.md) | an edge in the shape of the bell curve, ringing of 0.5 to 3 ms, any rate to any other |
 | [Long sinc](long-sinc.md) | from −0.1 to −100 dB within 9 to 141 Hz |
 | [Sinc to the edge](edge-sinc.md) | everything the recording holds: within 0.1 dB to 21.98 kHz from a CD |
@@ -40,6 +41,7 @@ A filter computes the points between the samples and removes the mirror images a
 | Page | What it does |
 | --- | --- |
 | [Dither and noise shaping](dither.md) | rounds to the DAC's 16 to 32 bits: distortion becomes a steady noise, and a shaper moves it above hearing |
+| [Clear, 24th order](clear.md#the-shaper) | a shaper for 705.6 and 768 kHz: −287 dBFS of noise to 20 kHz with 24-bit words, more of it above 150 kHz |
 | [DSD modulators](dsd-compensated.md) | turn music into single bits, and take back the part of the error that repeats |
 | [... that follow the loudness](dsd-follow.md) | a hard-working loop for quiet music, a calmer one for loud: peaks to +3 dBFS, 10 % of a core for stereo at DSD256 |
 | [... that write words](dsd-words.md) | keep the number of bit edges constant, for a DAC that turns DSD straight into voltage |

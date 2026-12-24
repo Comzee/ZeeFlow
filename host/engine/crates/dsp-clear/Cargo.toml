@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-clear"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A short-ringing low-pass flat to 21 kHz from a CD, and a 24th-order noise shaper for 705.6 kHz and up"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-dither = { path = "../dsp-dither" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+
+[dev-dependencies]
+dsp-convolver = { path = "../dsp-convolver" }
+rustfft = "6.4"
