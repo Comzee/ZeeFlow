@@ -20,6 +20,7 @@ DownloadManager and stays responsive. The only store I/O it does itself is clear
 """
 
 import contextlib
+import json
 import logging
 import os
 import queue as _queuemod
@@ -563,6 +564,9 @@ class PlayerCore:
         self._host_item: dict | None = None
         self._out_next: dict | None = None
         self._out_dirty = False
+        # The items of the player's last run, until the host's first state tells whether it still
+        # plays one of them (`_take_up_play`), or the user wants something else.
+        self._kept: list[dict] = []
         # (position, length, when) the host last said of the current track, `when` while it plays
         self._heard: tuple[float, float, float | None] = (0.0, 0.0, None)
         self._boot: str | None = None  # the host's boot_id those three belong to
@@ -698,28 +702,31 @@ class PlayerCore:
         self._set_fault("command", e)
         return PlayerError(503, _fault_reason(e), e.code)
 
-    def _claim(self):
+    def _claim(self, refresh: bool = False) -> dict:
         """Before a user's action that needs control of the host. Raises before anything changes:
         when another player holds the host, the page asks the user (TakeControl)."""
         try:
             self.host.claim()
+            if refresh or self._kept:
+                self.host.refresh()
         except HostError as e:
             raise self._failed(e) from e
+        # The newest state, which may be newer than the answer. Just started: the action is about
+        # what the host plays now.
+        st = self.host.latest or {}
+        self._take_up_play(st)
+        return st
 
     def _claim_to_play(self):
-        self._claim()
+        """Before a play that changes the queue or the active track: a refused one leaves both."""
+        self._claim(refresh=True)  # a session held is no proof that the host still answers
         self._refuse_while_out_of_reach()
 
     def _refuse_while_out_of_reach(self):
         """A target that plays from its memory cannot change the track: refused here, before the
         queue or the active track changes, or the page would show a track that nobody hears. After
-        a stop a play is tried, even if the target seems to play on: it may have been restarted."""
-        if not self._plays_from_memory():
-            return
-        try:
-            self.host.refresh()  # it may be over by now
-        except HostError as e:
-            raise self._failed(e) from e
+        a stop a play is tried, even if the target seems to play on: it may have been restarted.
+        The caller has just refreshed the state."""
         if self._plays_from_memory():
             raise PlayerError(
                 409,
@@ -757,6 +764,7 @@ class PlayerCore:
         self._epoch += 1
         self._pending_seek = 0.0
         self._skips_left = MAX_AUTO_SKIPS
+        self._kept = []
 
     # -- queue helpers --
 
@@ -860,13 +868,17 @@ class PlayerCore:
     def _wanted_next(self) -> dict | None:
         """The entry the host should hold after its current track, or None. Only while a track of
         ours plays or is paused, and only when the file is in the cache (the file listener never
-        starts a fetch)."""
+        starts a fetch) or the host holds it already: after a restart of the player the cache is
+        empty, and the host needs no second copy."""
         if self.mode not in (PlayerState.PLAYING, PlayerState.PAUSED) or not self._following():
             return None
         idx = self._next_index()
         if idx is None:
             return None
         entry = self.queue[idx]
+        held = self._out_next if not self._out_dirty else None
+        if held is not None and held["entry"] is entry:
+            return entry
         if entry.get("unavailable") or not self.downloads.is_downloaded(entry["id"]):
             return None
         return entry
@@ -884,7 +896,10 @@ class PlayerCore:
             if want is None
             else have is not None
             and have["entry"] is want
-            and have["item"].get("trim_db", 0.0) == self._trim(want)
+            and (
+                have["item"].get("trim_db", 0.0) == self._trim(want)
+                or not self.downloads.is_downloaded(want["id"])  # no file for a new item yet
+            )
         )
         if same and not self._out_dirty:
             return
@@ -903,12 +918,24 @@ class PlayerCore:
             return
         self._out_next = new
         self._out_dirty = False
+        self._keep_items()
         if want is not None:
             log.info(
                 "GAPLESS: queued idx=%s track_id=%s after the current track",
                 self._entry_index(want),
                 want["id"],
             )
+
+    def _keep_items(self):
+        """Save what the host was given, for the next run of the player (`_take_up_play`): whole,
+        because the content of an item may never change under its id."""
+        items = [self._host_item, *([self._out_next["item"]] if self._out_next else [])]
+        self.persist.set_setting("host_items", json.dumps(items))
+
+    def restore_items(self):
+        """Before the start: what the last run gave the host."""
+        with contextlib.suppress(ValueError):
+            self._kept = json.loads(self.persist.get_setting("host_items") or "[]")
 
     # -- following the host --
 
@@ -923,9 +950,43 @@ class PlayerCore:
                 self._error_seen = None
                 self._host_restarted()
                 return
+        self._take_up_play(st)
         self._follow_play(st)
         self._take_error(st)
         self._follow_memory()
+
+    def _take_up_play(self, st: dict):
+        """After a restart of the player the host may still play what the last run gave it: go on
+        from there. Nothing is sent for the current track. The host's first state that is not
+        `loading` decides: a host that did not play then is left alone."""
+        first = self.host.first
+        if not self._kept or first is None or st.get("state") == "loading":
+            return
+        kept, self._kept = self._kept, []
+        plays = all(s.get("state") in ("playing", "waiting") for s in (first, st))
+        if self.mode != PlayerState.IDLE or not plays:
+            return
+        entries = {t.get("entry_id"): t for t in self.queue}
+        ids = [item["item_id"] for item in kept]
+        current = st.get("current_item_id")
+        at = ids.index(current) if current in ids else None
+        idx = None if at is None else self._entry_index(entries.get(_entry_id_of(kept[at])))
+        if at is None or idx is None:
+            log.info("The host plays something that is not in the queue: left alone")
+            return
+        self._host_item = kept[at]
+        log.info("The host still plays idx=%d: going on from there", idx)
+        self._now_active(idx)
+        self.mode = PlayerState.PLAYING
+        rows = [(row["item_id"], row["load"]) for row in st["queue"]["items"]]
+        after = rows[[item_id for item_id, _ in rows].index(current) + 1 :]
+        queued = entries.get(_entry_id_of(kept[at + 1])) if at + 1 < len(kept) else None
+        if queued is not None and [item_id for item_id, _ in after] == [ids[at + 1]]:
+            self._out_next = {"entry": queued, "item": kept[at + 1]}
+        # One we do not know, or that the host has not fetched yet (it is gone from the cache
+        # since): the sync replaces it. Until the host agrees, it may still run into it.
+        self._out_dirty = any(self._out_next is None or load != "ready" for _, load in after)
+        self._nudge_after_publish = True  # the cache is empty
 
     def _follow_play(self, st: dict):
         item = self._following()
@@ -1028,6 +1089,11 @@ class PlayerCore:
             self._advance()
             return
         log.info("GAPLESS: the host moved on to idx=%d by itself", idx)
+        self._now_active(idx)
+        nudge_prefetch()
+
+    def _now_active(self, idx: int):
+        """The host plays queue[idx] without a load of ours."""
         self._new_intent()  # late events of the old track no longer apply
         self.active_index = idx
         self.loading_stage = None
@@ -1037,7 +1103,6 @@ class PlayerCore:
         self.persist.set_setting("active_track_index", str(idx))
         self._mark_available(self.queue[idx])
         self._protect_window()
-        nudge_prefetch()
 
     def _host_stopped(self, st: dict):
         """The host stopped by itself or by somebody else's hand: an error, the end of the list,
@@ -1132,6 +1197,7 @@ class PlayerCore:
         self._heard = (0.0, 0.0, None)
         self._out_next = None
         self._out_dirty = False
+        self._keep_items()
         self._boot = (self.host.latest or {}).get("boot_id", self._boot)
         self._pending_seek = 0.0
         self.loading_stage = "host"
@@ -1195,19 +1261,15 @@ class PlayerCore:
     def _h_resume(self, cmd):
         if not self.queue:
             return {"ok": False, "error": "Queue empty"}
-        self._claim()
         if self.active_index < 0:
-            self._refuse_while_out_of_reach()
+            self._claim_to_play()
             # Cold start: no active track but queue exists — start from the top
             log.info("COLD START — playing idx=0 (queue_len=%d)", len(self.queue))
             self._new_intent()
             self._start_load(0)
             self.pause_time = 0.0
             return {"ok": True}
-        try:
-            st = self.host.refresh()
-        except HostError as e:
-            raise self._failed(e) from e
+        st = self._claim(refresh=True)
         paused_long = (
             self.pause_time > 0
             and (self.now() - self.pause_time) > LONG_PAUSE_THRESHOLD
@@ -1242,10 +1304,10 @@ class PlayerCore:
         return {"ok": True}
 
     def _h_pause(self, cmd):
-        following = self._following() is not None
         position = self._pending_seek  # mid-fetch: where the load would have started
         if (self.host.latest or {}).get("state", "stopped") != "stopped":
             self._claim()
+            following = self._following() is not None
             try:
                 st = self.host.pause()
             except HostError as e:
@@ -1620,11 +1682,15 @@ class PlayerCore:
 
     def _h_mark_unavailable(self, cmd):
         # A prefetch failure names the queue entry it was for: if the queue was
-        # replaced meanwhile (same track id, new entry), it is not this entry's.
+        # replaced meanwhile (same track id, new entry), it is not this entry's. Nor does it say
+        # anything of an entry that has become the active one or that the host has fetched.
         entry_id = getattr(cmd, "entry_id", None)
+        held = self._out_next["entry"] if self._out_next and not self._out_dirty else None
         changed = False
         for t in self.queue:
-            if entry_id is not None and t.get("entry_id") != entry_id:
+            if entry_id is not None and (
+                t.get("entry_id") != entry_id or t is held or t is self._active_entry()
+            ):
                 continue
             if t["id"] == cmd.track_id and not t.get("unavailable"):
                 t["unavailable"] = True
@@ -1790,6 +1856,7 @@ def start(
     core.shuffle_enabled = seed_shuffle(core.queue)
     core.volume_match_enabled = volume_match_enabled
     core.volume_match_baseline = volume_match_baseline
+    core.restore_items()
     core._publish()
     core.start()
     threading.Thread(target=_watch_loop, daemon=True, name="host-watch").start()
@@ -1930,7 +1997,8 @@ def _prefetch_pass():
     # A download resolves a manifest, and a playbackinfo request is a playback declaration
     # (it kicks the account's other devices off). Only fetch while there is a playback intent:
     # a restored queue (after a restart) sits IDLE with its active index kept for the next
-    # explicit Play, which nudges this pass again once the core is LOADING.
+    # explicit Play, which nudges this pass again once the core is LOADING, unless the host
+    # still plays (`_take_up_play`).
     if snap["mode"] not in PLAYBACK_INTENT:
         return
 
@@ -1954,6 +2022,9 @@ def _prefetch_pass():
             # track. The nudge that replaced it re-runs us.
             log.info("Prefetch %s cancelled: %s", t["id"], e)
             return
+        except tidal_errors.NotLoggedIn:
+            # This says nothing about the track. The next pass tries again.
+            log.debug("Prefetch %s waits for the TIDAL login", t["id"])
         except Exception as e:
             log.error("Prefetch %s failed: %s", t["id"], e)
             if i != s2["active_index"]:

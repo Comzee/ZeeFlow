@@ -32,6 +32,8 @@
    one-shot setTimeouts only as fallbacks for transitionend.
    ============================================================ */
 
+import { createLargeArt, loadedSrc } from '../core/large-art.js';
+
 const SLOP = 10;            // px before a press becomes a swipe candidate
 const DISTANCE = 64;        // px of travel that commits a swipe
 const FLICK_MIN = 28;       // px: shorter flicks commit if fast enough
@@ -348,11 +350,10 @@ export function initArtViewer({ viewer, stage, img, onClose }) {
         schedule();
     };
 
-    function setSrc(next) {
-        if (next === url) return;
+    const art = createLargeArt((src) => { img.src = src; });
+    function setSrc(next, ready) {
         url = next;
-        delete img.dataset.fbkDone;            // let the global image fallback fire again
-        img.src = next;
+        art.open(next, ready);
     }
     // Grow out of the now-playing art (FLIP on the stage, so the image's own
     // transform stays free for pinch/pan).
@@ -384,13 +385,13 @@ export function initArtViewer({ viewer, stage, img, onClose }) {
         backdropTap = false;
         resetView();
         url = '';
-        img.removeAttribute('src');
+        art.close();
     }
     function open(next, fromEl) {
         if (!next) return;
         if (closing) finishClose();
         resetView();
-        setSrc(next);
+        setSrc(next, loadedSrc(fromEl));
         viewer.hidden = false;
         growFrom(fromEl);
     }

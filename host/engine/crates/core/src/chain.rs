@@ -819,6 +819,17 @@ impl Chain {
         }
     }
 
+    /// The same before anything is made: at that level from the first sample on.
+    pub fn start_at(&mut self, level_db: f32) {
+        self.level_db = level_db;
+        self.lanes.iter_mut().for_each(|l| l.volume.jump(gain::from_db(level_db as f64)));
+    }
+
+    /// The highest gain of the samples to come, unless another level is set: a ramp ends at that level.
+    pub fn loudest_db(&self) -> f32 {
+        self.applied_db().max(self.level_db)
+    }
+
     /// The gain the volume applies to the next sample.
     pub fn applied_db(&self) -> f32 {
         match self.lanes.first() {

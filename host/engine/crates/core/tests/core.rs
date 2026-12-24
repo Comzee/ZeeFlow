@@ -46,6 +46,24 @@ fn an_album_runs_through_without_a_seam() {
     assert_eq!(b.calls().iter().filter(|c| c.starts_with("start")).count(), 1);
 }
 
+/// The ring is filled by its words, not by its blocks, and the chain takes one channel or two in one stream.
+#[test]
+fn very_short_tracks_and_mono_ones_leave_no_gap() {
+    for names in [["a", "s1", "s2", "s3", "m", "b"], ["s1", "s2", "s3", "m", "a", "b"]] {
+        let mut b = Bench::on(PLAIN);
+        let mut want = Vec::new();
+        for n in names {
+            let (seconds, channels) = if n.starts_with('s') { (0.005, 2) } else { (0.8, if n == "m" { 1 } else { 2 }) };
+            want.extend(on_the_wire(&b.track(n, seconds, 44_100, 16, channels), 16, channels));
+        }
+        b.play(&names);
+        b.play_out();
+        assert_same(&b.sent(1), &want);
+        b.assert_no_underrun();
+        assert_eq!((b.opened_streams(), b.engine.waits()), (1, 0));
+    }
+}
+
 /// What the chain of the `full` output should make of a source, computed at once from its parts.
 fn by_hand(samples: &[i32], rate: u32, bits: u32, up: u32, level_db: f64) -> Vec<i32> {
     let mut r = Registry::new();

@@ -451,6 +451,7 @@ fn a_quick_pause_is_the_pattern_of_silence() {
         b.advance(1.0);
         assert!(b.sent(1)[from..].iter().all(|w| *w == silence), "{format}");
         assert_eq!((b.status().position_s, b.status().state), (place, State::Paused));
+        assert_eq!(b.engine.gain(), Gain { applied_db: -20.0, target_db: -20.0 }, "in the silence too");
         b.engine.resume().unwrap();
         b.settle();
         b.advance(1.0);

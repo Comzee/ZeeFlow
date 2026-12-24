@@ -55,7 +55,9 @@ impl PullSource {
                 self.sh.counters.stale_dropped.fetch_add(1, Relaxed);
                 continue;
             }
-            self.sh.counters.sent_db.store(b.meta.applied_db.to_bits(), Relaxed);
+            // Before the next block is entered, so that no block is missing both here and in `Ring::loudest_db`.
+            let sent = &self.sh.counters.sent_db;
+            sent.store(f32::from_bits(sent.load(Relaxed)).max(b.meta.applied_db).to_bits(), Relaxed);
             return Some(b);
         }
     }
@@ -167,6 +169,10 @@ impl PullSource {
 
 impl Source for PullSource {
     fn pull(&mut self, hint_bytes: usize) -> Pull<'_> {
+        // The sender is done with the buffer before this one. A block from before a reset belongs to another stream.
+        if let Some(b) = self.cur.filter(|_| self.resets == self.sh.ring.resets()) {
+            self.sh.counters.sent_db.store(b.meta.applied_db.to_bits(), Relaxed);
+        }
         let filled = if self.sh.cut.load(Acquire) { None } else { self.fill(hint_bytes) };
         if self.sh.cut.load(Acquire) {
             // Not a block: the sender closes the connection, and without the end mark the target drops what it has.

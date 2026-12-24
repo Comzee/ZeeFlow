@@ -38,6 +38,8 @@ pub struct FakeEngine {
     output: Option<Output>,
     profile: Output,
     gain: Gain,
+    /// With `ramps`: the highest level asked for since the clock moved.
+    coming_db: f32,
     generation: u64,
     items: Vec<Item>,
     /// Rows of `items` by id: the current one may be gone after a stop.
@@ -118,6 +120,7 @@ impl FakeEngine {
             output: None,
             profile: Output(0),
             gain: Gain { applied_db: 0.0, target_db: 0.0 },
+            coming_db: f32::NEG_INFINITY,
             generation: 0,
             items: Vec::new(),
             current: None,
@@ -237,6 +240,7 @@ impl FakeEngine {
     pub fn advance(&mut self, seconds: f64) {
         self.observe();
         self.gain.applied_db = self.gain.target_db;
+        self.coming_db = f32::NEG_INFINITY;
         self.observe();
         for left in &mut self.left {
             *left = left.map(|p| PlaysOn { left_s: p.left_s - seconds, ..p }).filter(|p| p.left_s > 0.0);
@@ -444,6 +448,10 @@ impl Engine for FakeEngine {
         self.gain
     }
 
+    fn loudest_db(&self) -> f32 {
+        self.gain.applied_db.max(self.gain.target_db).max(self.coming_db)
+    }
+
     fn set_volume(&mut self, level: Level) -> Result<(), EngineError> {
         let l = &self.limits[self.profile.index()];
         assert!(l.min_db() <= level.db() && level.db() <= l.max_db(), "the control layer sent {level:?}");
@@ -452,7 +460,9 @@ impl Engine for FakeEngine {
         }
         if self.fault != Some(Fault::VolumeIgnored) {
             self.gain.target_db = level.db();
-            if !self.ramps {
+            if self.ramps {
+                self.coming_db = self.coming_db.max(level.db());
+            } else {
                 self.gain.applied_db = level.db();
             }
         }
@@ -470,6 +480,7 @@ impl Engine for FakeEngine {
 
     fn mute_and_retire(&mut self) -> Result<(), EngineError> {
         self.stop();
+        self.coming_db = f32::NEG_INFINITY;
         if self.fault != Some(Fault::MuteKeepsOutput) {
             self.output = None;
         }

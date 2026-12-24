@@ -91,6 +91,8 @@ class HostClient:
         self._command_lock = threading.RLock()
         self._state_lock = threading.Lock()
         self.latest: dict | None = None
+        # the first one that is not `loading`: did the host play when this player started?
+        self.first: dict | None = None
         self.info: dict | None = None
         self.accepted = 0  # commands carried out so far
         self.connected = False  # kept by the watcher: the event stream is up
@@ -108,6 +110,8 @@ class HostClient:
             if old and old["boot_id"] == status["boot_id"] and old["seq"] > status["seq"]:
                 return
             self.latest = status
+            if self.first is None and status.get("state") != "loading":
+                self.first = status
 
     @property
     def holds_session(self) -> bool:
@@ -211,6 +215,8 @@ class HostClient:
         """Make sure this player controls the host, for a user's action. Raises HostRefused
         `session_held` when another player does: ask the user, then `takeover=True`."""
         with self._command_lock:
+            if self.latest is None and self.session_id is not None:
+                self.refresh()  # just started: the saved session may still be the host's
             if self.holds_session:
                 return
             body = {"client_name": self.client_name, "takeover": takeover}

@@ -218,6 +218,7 @@ impl CoreEngine {
                 profile: 0,
                 target_db: level,
                 made_db: None,
+                coming_db: None,
                 tracks: Vec::new(),
                 awaiting: false,
                 marked: false,
@@ -644,13 +645,24 @@ impl Engine for CoreEngine {
     fn gain(&self) -> Gain {
         let streaming = lock(&self.sh.endpoint).as_ref().is_some_and(|e| e.streaming);
         let m = lock(&self.sh.model);
-        // While a stream runs, the gain of the block that is leaving: the ring holds some that were made at a newer one.
+        // While a stream runs, the gain of what is leaving: the ring holds some that were made at a newer one.
         let applied_db = match m.made_db {
             Some(_) if streaming => f32::from_bits(self.sh.counters.sent_db.load(Relaxed)),
             Some(made) => made,
             None => m.target_db,
         };
         Gain { applied_db, target_db: m.target_db }
+    }
+
+    fn loudest_db(&self) -> f32 {
+        // Held to the end: no stream begins between these looks.
+        let ep = lock(&self.sh.endpoint);
+        // The way of a block backwards, or one that moves on meanwhile could be missed. The ring's lock holds the worker off.
+        let _g = self.sh.ring.lock();
+        let m = lock(&self.sh.model);
+        let waiting = self.sh.ring.loudest_db(self.sh.epoch.load(Acquire));
+        let sent = if ep.as_ref().is_some_and(|e| e.streaming) { f32::from_bits(self.sh.counters.sent_db.load(Relaxed)) } else { f32::NEG_INFINITY };
+        m.coming_db.unwrap_or(m.target_db).max(waiting).max(sent)
     }
 
     fn set_volume(&mut self, level: Level) -> Result<(), EngineError> {
@@ -663,6 +675,7 @@ impl Engine for CoreEngine {
             return Err(EngineError::OutOfReach(NO_VOLUME));
         }
         m.target_db = level.db();
+        m.coming_db = m.coming_db.map(|db| db.max(level.db()));
         self.sh.command(m, Cmd::Volume(level.db()));
         Ok(())
     }
@@ -801,7 +814,7 @@ impl Engine for CoreEngine {
         // No play runs, so there is no chain: the next one is made for this output with its volume at this level.
         m.profile = output.index();
         m.target_db = level.db();
-        m.made_db = None;
+        (m.made_db, m.coming_db) = (None, None);
         Ok(())
     }
 

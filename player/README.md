@@ -116,11 +116,14 @@ An album that runs without pauses needs the host to know the next track *before*
 - When the host moves on by itself, its track counter goes up. The core sees that, moves its own marker, and queues the one after. It
   sends no play command.
 - When the host stops, it says why (`stopped_by`). Only `end` moves the queue on. A stop by somebody else stays a stop: never start the next track over it.
+- The player may restart while the host plays on. It saves the items it gave the host, finds the one the host's first status names, and goes on from there without sending
+  anything for it. The next track stays queued if the host has fetched it already. If the host is stopped or paused then, nothing is taken up.
 - Shuffle reorders the queue itself and remembers the old order, so "next" always means the row below.
 - Address queue rows by a fixed entry number, not by position. Otherwise a click hits the wrong row when the list has just changed.
 
 A host fault is not a bad track. If the host does not answer, stop and say so; do not mark the track as broken and skip through the whole
-album.
+album. Ask the host before a new play replaces the queue: if it does not answer, refuse the play and keep the queue. Nor is a login that is not ready yet a reason to mark
+the next track: try again later.
 
 ## Artwork
 

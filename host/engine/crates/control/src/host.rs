@@ -209,8 +209,8 @@ impl Host {
         if e.output_id.is_some_and(|id| id != out.config.id) {
             return failed(format!("the active output is {}", out.config.id));
         }
-        // A ramp that comes down is still loud: the higher of both ends counts.
-        let level = out.level.db().max(engine.gain().applied_db);
+        // What was made louder and has not left yet counts too.
+        let level = out.level.db().max(engine.loudest_db());
         if e.max_level_db.is_some_and(|max| level as f64 > max + ROUNDING_DB as f64) {
             return failed(format!("{} is at {level} dB", out.config.id));
         }
@@ -398,8 +398,8 @@ impl Host {
             if level > ceiling_db {
                 return Err(Refusal::new(409, "above_ceiling", format!("{id} is at {level} dB: lower it first")));
             }
-            if engine.output() == Some(o) && engine.gain().applied_db > ceiling_db {
-                return Err(Refusal::new(409, "above_ceiling", format!("{id} is still coming down from a higher level")).later());
+            if engine.output() == Some(o) && engine.loudest_db() > ceiling_db {
+                return Err(Refusal::new(409, "above_ceiling", format!("{id} still has music on its way out at a higher level")).later());
             }
             if engine.plays_on(o).is_some_and(|p| p.level_db > ceiling_db) {
                 return Err(Refusal::new(409, "above_ceiling", format!("the target of {id} still plays from its memory, at a higher level")).later());

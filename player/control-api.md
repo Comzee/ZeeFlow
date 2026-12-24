@@ -126,7 +126,7 @@ every time.
 - `DELETE` ends it only with the exact generation, and that number is then used up. It needs no session; the same `DELETE` again is fine. So a request that was stuck in the network cannot
   loosen or reopen anything.
 - Setting a guard while the output is louder than its ceiling is refused (`above_ceiling`): set the level first. Louder samples may still be on their way out for a
-  moment: then the refusal has `retryable: true`, and the same request works a little later.
+  moment, also from a raise that was taken back at once: then the refusal has `retryable: true`, and the same request works a little later.
 - Nothing may make sound on that output above the guard, whichever client asks. Stop never ends a guard.
 - The host forgets guards when it restarts. Send `expect.guard_generation` with `play`: without that guard in force the play is refused.
 

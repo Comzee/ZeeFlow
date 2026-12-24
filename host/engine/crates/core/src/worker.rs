@@ -200,6 +200,8 @@ impl Worker {
             Cmd::Volume(db) => {
                 if let Mode::Running(s) = &mut self.mode {
                     s.chain.set_volume(db);
+                    let mut m = lock(&self.sh.model);
+                    m.coming_db = m.coming_db.map(|_| coming_db(&m, &s.chain));
                 }
             }
             Cmd::Pause { on, epoch } => {
@@ -336,8 +338,9 @@ impl Worker {
             let pos = frame_at(m.begun_s, f.rate, track.frames());
             // The level may have moved while the chain was made; its command, if it is still queued, changes nothing more.
             if m.target_db != level {
-                chain.set_volume(m.target_db);
+                chain.start_at(m.target_db);
             }
+            m.coming_db = Some(coming_db(&m, &chain));
             m.tracks = vec![meta.clone()];
             let preload = parts.output.preload;
             m.playing = Some(parts);
@@ -803,8 +806,12 @@ impl Worker {
             }
         }
         let mut m = lock(&self.sh.model);
-        m.made_db = Some(s.chain.applied_db());
-        m.loudest_db = m.loudest_db.max(self.made.applied_db);
+        // After a stop these are no longer this play's.
+        if self.sh.epoch.load(Acquire) == s.epoch {
+            m.made_db = Some(s.chain.applied_db());
+            m.coming_db = Some(coming_db(&m, &s.chain));
+            m.loudest_db = m.loudest_db.max(self.made.applied_db);
+        }
         Ok(())
     }
 
@@ -876,11 +883,16 @@ fn frame_at(position_s: f64, rate_hz: u32, frames: u64) -> u64 {
     ((position_s * rate_hz as f64).round() as u64).min(frames)
 }
 
+/// The highest gain of the blocks to come: the chain's, or a level that waits among the commands.
+fn coming_db(m: &Model, chain: &Chain) -> f32 {
+    m.cmds.iter().fold(chain.loudest_db(), |db, c| if let Cmd::Volume(v) = c { db.max(*v) } else { db })
+}
+
 /// The model of a play that is over. The row stays.
 pub(crate) fn stopped(m: &mut Model) {
     m.state = Transport::Stopped;
     m.tracks.clear();
-    m.made_db = None;
+    (m.made_db, m.coming_db) = (None, None);
     m.output_rate_hz = None;
     (m.awaiting, m.marked) = (false, false);
     m.start_s = None;

@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Gapless: while a track plays, the core keeps the entry after it queued on the host, so the
-host runs into it with no stop in between, and the core follows the host moving on by itself."""
+host runs into it with no stop in between, and the core follows the host moving on by itself, also
+after a restart of the player."""
+
+import json
 
 import pytest
 
-from zeeflow_player import player
+from zeeflow_player import player, state
 from zeeflow_player.host import HostClient
 from zeeflow_player.player import (
     Next,
@@ -16,6 +19,7 @@ from zeeflow_player.player import (
     QueuePlay,
     QueueRemove,
     QueueUndoClear,
+    Resume,
     SetRepeat,
     SetShuffle,
     SetVolumeMatch,
@@ -398,3 +402,277 @@ def test_undo_of_a_clear_while_paused_queues_nothing(rig):
     rig.core.run(QueueUndoClear())
     assert rig.core.snapshot["mode"] == PlayerState.PAUSED
     assert rig.host.calls[mark:] == []
+
+
+# --- the player restarts while the host plays on ---
+
+
+@pytest.fixture
+def restart(rig, monkeypatch):
+    """Ends the player's run and starts the next one, through player.start: the database and the
+    host are as they were, the cache is empty."""
+
+    def again():
+        old, persist = rig.core, rig.core.persist
+        client = HostClient(rig.host.url, session_id=old.host.session_id)
+        client.info = rig.host.info()
+        rig.dl = FakeDownloads()
+        for loop in ("_watch_loop", "_status_loop", "_prefetch_loop"):
+            monkeypatch.setattr(player, loop, lambda: None)
+        monkeypatch.setattr(player, "downloads", None)
+        monkeypatch.setattr(player, "DownloadManager", lambda store: rig.dl)
+        monkeypatch.setattr(state, "host", client)
+        monkeypatch.setattr(player, "PlayerCore", lambda **kw: PlayerCore(persist=persist, **kw))
+        queue = json.loads(json.dumps(old.queue))
+        index = int(persist.settings["active_track_index"])
+        player.start(queue, index, old.repeat_mode, False, 0)
+        rig.core = player.core
+        rig.host.calls.clear()
+
+    return again
+
+
+def test_a_restarted_player_goes_on_with_the_track_the_host_plays(rig, restart):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    restart()
+    snap = rig.poll()
+    assert (snap["active_index"], snap["mode"]) == (0, PlayerState.PLAYING)
+    assert rig.host.calls == []  # the host holds this track and the next one already
+    rig.host.ends()
+    snap = rig.poll()
+    assert (snap["active_index"], snap["mode"]) == (1, PlayerState.PLAYING)
+    rig.dl.cached.add(3)
+    rig.core.run(_SyncNext())
+    assert rig.host.queued == [uri(3)]
+    assert rig.host.loaded == []
+
+
+def test_a_restarted_player_finds_the_host_one_track_further(rig, restart):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    rig.host.ends()
+    restart()
+    snap = rig.poll()
+    assert (snap["active_index"], snap["mode"]) == (1, PlayerState.PLAYING)
+    assert rig.core.persist.settings["active_track_index"] == "1"
+    rig.dl.cached.add(3)
+    rig.core.run(_SyncNext())
+    assert rig.host.queued == [uri(3)]
+
+
+def test_after_a_restart_the_same_track_again_is_queued(rig, restart):
+    rig.setup([1], cached={1})
+    rig.play(0)
+    restart()
+    rig.poll()
+    rig.core.run(QueueAdd(meta=track(1)))
+    player._prefetch_pass()
+    rig.poll()
+    assert rig.host.queued == [uri(1)]
+    rig.host.ends()
+    assert rig.poll()["active_index"] == 1
+
+
+def test_after_a_restart_a_failed_fetch_leaves_the_next_on_the_host(rig, restart, monkeypatch):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    restart()
+    rig.poll()
+
+    def timeout(meta):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(rig.dl, "ensure", timeout)
+    player._prefetch_pass()
+    rig.poll()
+    assert rig.host.queued == [uri(2)]
+    rig.host.ends()
+    snap = rig.poll()
+    assert (snap["active_index"], snap["mode"]) == (1, PlayerState.PLAYING)
+    assert not snap["queue"][1].get("unavailable")  # it plays
+
+
+def test_after_a_restart_a_next_the_host_had_not_fetched_is_sent_again(rig, restart):
+    """The restart emptied the cache it was to come from."""
+    rig.setup([1, 2], cached={1, 2})
+    rig.play(0)
+    held = rig.host.items[1]["item_id"]
+    rig.host.next_load = "loading"
+    restart()
+    rig.poll()
+    assert rig.host.queued == []
+    rig.dl.cached.add(2)
+    rig.core.run(_SyncNext())
+    assert rig.host.queued == [uri(2)]
+    assert rig.host.items[1]["item_id"] != held
+
+
+def test_after_a_restart_a_removed_next_leaves_the_host(rig, restart):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    restart()
+    rig.poll()
+    rig.core.run(QueueRemove(index=1))
+    assert rig.host.queued == []
+
+
+@pytest.mark.parametrize("first", ["stopped", "paused"])
+def test_a_host_that_does_not_play_at_the_start_is_not_followed_later(rig, restart, first):
+    rig.setup([1, 2], cached={1, 2})
+    rig.play(0)
+    rig.host.state = first
+    restart()
+    assert rig.poll()["mode"] == PlayerState.IDLE
+    rig.host.starts()
+    assert rig.poll()["mode"] == PlayerState.IDLE
+    assert rig.host.calls == []
+
+
+def test_a_host_that_is_still_loading_at_the_start_is_followed_once_it_plays(rig, restart):
+    rig.setup([1, 2], cached={1, 2})
+    rig.play(0)
+    rig.host.state = "loading"
+    restart()
+    assert rig.poll()["mode"] == PlayerState.IDLE
+    rig.host.starts()
+    assert rig.poll()["mode"] == PlayerState.PLAYING
+
+
+def test_what_another_player_started_is_not_followed(rig, restart):
+    rig.setup([1, 2], cached={1, 2})
+    rig.play(0)
+    rig.host.items = [{"item_id": "theirs", "url": "http://192.168.1.21:8878/t/1.flac"}]
+    rig.host.current = "theirs"
+    restart()
+    assert rig.poll()["mode"] == PlayerState.IDLE
+
+
+def test_a_play_right_after_the_restart_wins(rig, restart):
+    rig.setup([1, 2, 3], cached={1, 2, 3})
+    rig.play(0)
+    restart()
+    rig.core.host.refresh()  # the watcher has the state, the core has not looked at it yet
+    rig.core.run(QueuePlay(index=2))
+    wait_idle(rig.core)
+    rig.host.starts()
+    snap = rig.poll()
+    assert (snap["active_index"], snap["mode"]) == (2, PlayerState.PLAYING)
+    assert rig.host.loaded == [uri(3)]
+
+
+@pytest.mark.parametrize("command", [QueuePlay(index=2), Resume()])
+def test_a_play_before_the_hosts_first_state_is_no_foreign_session(rig, restart, command):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    restart()
+    rig.core.run(command)
+    wait_idle(rig.core)
+    rig.host.starts()
+    snap = rig.poll()
+    want = 0 if isinstance(command, Resume) else 2
+    assert (snap["active_index"], snap["mode"]) == (want, PlayerState.PLAYING)
+    assert rig.host.named("session") == []
+    assert rig.host.loaded == ([] if want == 0 else [uri(3)])  # Play leaves what plays alone
+
+
+@pytest.mark.parametrize(("command", "want"), [(Next, 3), (Prev, 1)])
+@pytest.mark.parametrize("state_known", [True, False])
+def test_a_skip_right_after_the_restart_counts_from_what_plays(
+    rig, restart, command, want, state_known
+):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    rig.host.ends()  # track 2 plays, the database says track 1
+    restart()
+    if state_known:
+        rig.core.host.refresh()
+    rig.core.run(command())
+    wait_idle(rig.core)
+    assert rig.host.loaded == [uri(want)]
+
+
+def test_a_pause_right_after_the_restart_holds_what_plays(rig, restart):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    rig.host.ends()
+    rig.host.position = 42.0
+    restart()
+    rig.core.host.refresh()
+    rig.core.run(Pause())
+    snap = rig.core.snapshot
+    assert (snap["active_index"], snap["mode"]) == (1, PlayerState.PAUSED)
+    assert snap["paused_position"] == 42.0
+
+
+def test_after_a_restart_a_next_that_cannot_be_replaced_any_more_is_followed(rig, restart):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    rig.host.next_load = "loading"
+    rig.host.refuse["queue"] = (409, "too_late")
+    restart()
+    rig.poll()
+    rig.host.ends()
+    rig.host.refuse.clear()
+    snap = rig.poll()
+    assert (snap["active_index"], snap["mode"]) == (1, PlayerState.PLAYING)
+    rig.dl.cached.add(3)
+    rig.core.run(_SyncNext())
+    assert rig.host.queued == [uri(3)]
+
+
+def test_the_first_state_decides_even_if_the_core_reads_it_late(rig, restart):
+    rig.setup([1, 2], cached={1, 2})
+    rig.play(0)
+    rig.host.state = "paused"
+    restart()
+    rig.core.host.refresh()
+    rig.host.starts()
+    rig.core.host.refresh()  # the core has not looked yet
+    assert rig.poll()["mode"] == PlayerState.IDLE
+
+
+def test_a_late_failed_fetch_does_not_mark_the_track_that_plays_by_now(rig, restart, monkeypatch):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    restart()
+    rig.poll()
+    rig.dl.cached.add(1)
+
+    def slow_and_lost(meta):
+        rig.host.ends()
+        rig.poll()
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(rig.dl, "ensure", slow_and_lost)
+    player._prefetch_pass()
+    wait_idle(rig.core)
+    snap = rig.core.snapshot
+    assert snap["active_index"] == 1
+    assert not snap["queue"][1].get("unavailable")
+
+
+@pytest.mark.parametrize(("command", "loads"), [(Next, [3]), (Prev, [1]), (Resume, [])])
+def test_the_host_moving_on_during_the_read_after_a_restart_counts(
+    rig, restart, monkeypatch, command, loads
+):
+    rig.setup([1, 2, 3], cached={1, 2})
+    rig.play(0)
+    restart()
+    client = rig.core.host
+    client.refresh()
+    read = client.refresh
+
+    def overtaken():
+        answer = read()  # still track 1
+        monkeypatch.setattr(client, "refresh", read)
+        rig.host.ends()
+        read()  # the watcher has track 2 before the core sees the answer
+        return answer
+
+    monkeypatch.setattr(client, "refresh", overtaken)
+    rig.core.run(command())
+    wait_idle(rig.core)
+    assert rig.host.loaded == [uri(i) for i in loads]
+    if command is Resume:
+        assert rig.core.snapshot["active_index"] == 1

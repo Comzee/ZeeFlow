@@ -155,6 +155,18 @@ impl KneeLimiter {
         self.meter
     }
 
+    /// The gain of the next sample that comes out.
+    pub fn gain(&self) -> f64 {
+        self.span.at((self.cursor % self.hop) as f64 / self.hop as f64)
+    }
+
+    /// Where the gain goes if nothing louder follows, with `Hold::Always`: the lowest gain that any input so far needed.
+    /// The other two let go again after their time.
+    pub fn target(&self) -> f64 {
+        let kept = self.memory.as_ref().map_or(1., |m| m.kept.min(m.now));
+        kept.min(demand(self.prior_peak, self.peak)).min(demand(self.peak, 0.))
+    }
+
     fn advance(&mut self) {
         let needed = demand(self.prior_peak, self.peak);
         self.prior_peak = self.peak;

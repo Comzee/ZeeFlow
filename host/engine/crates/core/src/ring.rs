@@ -84,6 +84,8 @@ pub struct Ring {
     entered: AtomicU64,
     /// Counts `reset`s: the consumer drops what it kept of the old contents when this moves.
     resets: AtomicU64,
+    /// Blocks published before the last of them.
+    dropped: AtomicU64,
     lock: Mutex<()>,
 }
 
@@ -97,6 +99,7 @@ impl Ring {
             published: AtomicU64::new(0),
             entered: AtomicU64::new(0),
             resets: AtomicU64::new(0),
+            dropped: AtomicU64::new(0),
             lock: Mutex::new(()),
         }
     }
@@ -156,6 +159,13 @@ impl Ring {
         })
     }
 
+    /// The highest gain in the records of `epoch`, from the block the consumer entered last on. Call with the lock held: the slots stand still.
+    pub fn loudest_db(&self, epoch: u64) -> f32 {
+        let from = self.entered.load(Acquire).saturating_sub(1).max(self.dropped.load(Relaxed));
+        let slots = (from..self.published.load(Acquire)).map(|seq| &self.slots[seq as usize & (SLOTS - 1)]);
+        slots.filter(|s| s.epoch.load(Relaxed) == epoch).map(|s| f32::from_bits(s.gain.load(Relaxed))).fold(f32::NEG_INFINITY, f32::max)
+    }
+
     /// Consumer: the block returned by `next_block` is the one being read now.
     pub fn enter(&self, b: &Block) {
         self.entered.store(b.seq + 1, Release);
@@ -183,7 +193,9 @@ impl Ring {
     pub fn reset(&self) {
         let tail = self.tail.load(Acquire);
         self.head.store(tail, Release);
-        self.entered.store(self.published.load(Acquire), Release);
+        let published = self.published.load(Acquire);
+        self.entered.store(published, Release);
+        self.dropped.store(published, Relaxed);
         self.resets.fetch_add(1, Release);
     }
 

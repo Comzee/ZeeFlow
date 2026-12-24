@@ -1017,6 +1017,9 @@ main {
     flex-shrink: 0;
 }
 
+/* The small cover at the size of the large one (1280 px), so nothing jumps when that arrives. */
+.art-overlay img.waiting { width: min(1280px, 50vw, calc(100vh - 80px)); aspect-ratio: 1; }
+
 .art-overlay .art-meta {
     text-align: left;
     color: var(--text);

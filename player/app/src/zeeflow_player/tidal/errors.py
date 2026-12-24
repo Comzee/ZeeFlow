@@ -16,6 +16,10 @@ class AuthRequired(TidalError):
     status = 503
 
 
+class NotLoggedIn(AuthRequired):
+    """There is no login, or it is not ready yet after a start: nothing was asked of TIDAL."""
+
+
 class NotFound(TidalError):
     """404 from Tidal — includes delisted/geo-blocked content:
     there is no availability flag on fetch, dead tracks just 404."""

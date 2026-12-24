@@ -236,6 +236,19 @@ def test_an_outage_keeps_the_play_and_the_next_state_tells(core, host):
     assert len(host.loaded) == 1
 
 
+@pytest.mark.parametrize(
+    "command", [PlayNew(meta=track(9)), QueueAddBulk(tracks=[track(9)], play=True)]
+)
+def test_a_play_while_the_host_is_away_leaves_the_saved_queue(core, host, command):
+    start(core, host)
+    host.close()
+    with pytest.raises(PlayerError) as e:
+        core.run(command)
+    assert e.value.code == "host_unreachable"
+    assert [t["id"] for t in core.snapshot["queue"]] == [1, 2, 3]
+    assert core.persist.saved_queues == []
+
+
 def test_a_restarted_host_has_stopped_and_nothing_starts_by_itself(core, host):
     start(core, host)
     host.restart()

@@ -7,7 +7,7 @@ Plain HTML, CSS and JavaScript modules. No build step, no framework. The player'
 | --- | --- |
 | `index.html`, `style.css`, `desktop/` | the page for a computer |
 | `mobile.html`, `mobile.css`, `mobile/` | the page for a phone |
-| `core/` | what both share: API calls, the player's state, text formatting, volume, questions, banners |
+| `core/` | what both share: API calls, the player's state, text formatting, volume, quality, large covers, questions, banners |
 | `tokens.css`, `icons.css`, `dialogs.css` | colours and fonts; icons; dialogs. Written once, used by both pages |
 
 How they work:
@@ -23,9 +23,10 @@ How they work:
 - An output whose target plays from its memory ([control API](../../../../control-api.md#an-output-that-plays-from-memory)) cannot be paused, and
   its level and place are locked while it plays (`core/preload.js`). A banner says how long it plays on after a stop.
 - With a password set, an answer "log in first" leads to `/login`, a page the server makes itself.
+- A large cover is shown once it has loaded; until then the small one of the same album, or nothing (`core/large-art.js`).
 - The pages call only the player's server. Cover pictures come from the addresses it gives.
 
-Tests: `tests/test_palette.py`, `tests/test_volume_memory.py`, `tests/test_dsp_panel.py`, `tests/test_progress.py`, `tests/test_preload.py` and `tests/test_bulk_batches.py` in `player/app` (all but the first need `node`).
+Tests: `tests/test_palette.py`, `tests/test_volume_memory.py`, `tests/test_dsp_panel.py`, `tests/test_progress.py`, `tests/test_preload.py`, `tests/test_quality.py`, `tests/test_large_art.py` and `tests/test_bulk_batches.py` in `player/app` (all but the first need `node`).
 
 ## Taken from others
 

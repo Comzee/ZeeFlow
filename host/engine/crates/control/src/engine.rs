@@ -434,6 +434,9 @@ pub trait Engine: Send {
 
     /// The volume stage as it is now.
     fn gain(&self) -> Gain;
+    /// The highest gain, in dB, of anything that leaves the host from now on unless a higher level is asked for: of the samples leaving now, of
+    /// those made and still waiting, and of a ramp or a level that is not carried out yet.
+    fn loudest_db(&self) -> f32;
     /// Sets the level, by a short ramp. The engine checks it again against the limits of its own active output.
     fn set_volume(&mut self, level: Level) -> Result<(), EngineError>;
 

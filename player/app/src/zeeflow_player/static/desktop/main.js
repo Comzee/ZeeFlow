@@ -12,7 +12,9 @@ import { store } from '../core/player-store.js';
 import { esc, PH, fmtDuration, streamInfoText, isHires, formatKey,
          localAudioParts, savedToPlaylistText } from '../core/format.js';
 import { bindActions, initToast, toast, initImageFallback, busyWhile } from '../core/dom.js';
+import { createLargeArt, loadedSrc } from '../core/large-art.js';
 import { createProgress } from '../core/progress.js';
+import { createQuality } from '../core/quality.js';
 import { initDspPanel } from '../core/dsp-panel.js';
 import { initVolumeSlider } from '../core/volume-slider.js';
 import { showBanner, hideBanner } from '../core/banner.js';
@@ -175,11 +177,17 @@ function updateQualityBadge(streamInfo, track) {
 
 // --- Art overlay ---
 
-function openArtOverlay(src, title, artist) {
+const largeArt = createLargeArt((src, isLarge) => {
+    $('art-overlay-img').src = src;
+    $('art-overlay-img').classList.toggle('waiting', !isLarge);
+});
+
+/* `cover`: the small picture that was clicked. */
+function openArtOverlay(cover, src, title, artist) {
     const hires = currentTrack ? (currentTrack.album_art_hires || currentTrack.album_art || '') : '';
     const url = src || hires;
     if (!url) return;
-    $('art-overlay-img').src = url;
+    largeArt.open(url, loadedSrc(cover));
     $('art-overlay-title').textContent = title || (currentTrack && currentTrack.name) || '';
     $('art-overlay-artist').textContent = artist || (currentTrack && currentTrack.artist) || '';
     const details = $('art-overlay-details');
@@ -206,7 +214,10 @@ function openArtOverlay(src, title, artist) {
     $('art-overlay').classList.add('visible');
 }
 
-function closeArtOverlay() { $('art-overlay').classList.remove('visible'); }
+function closeArtOverlay() {
+    $('art-overlay').classList.remove('visible');
+    largeArt.close();
+}
 
 // --- Lyrics ---
 
@@ -285,7 +296,6 @@ async function saveQueueToPlaylist(target) {
 
 // --- Quality / shuffle / repeat / output / volume match ---
 
-let currentQuality = 'hi_res';
 let shuffleEnabled = false;
 let repeatMode = 'off';
 let activeOutput = null;        // a name from /api/output, null until the server says
@@ -293,19 +303,19 @@ let switching = false;          // to activeOutput; a status may still name the 
 let volumeMatch = false;
 let volumeMatchBaseline = 0;
 
-function updateQualityButton() {
-    const btn = $('quality-toggle');
-    btn.textContent = currentQuality === 'hi_res' ? 'HiRes' : 'FLAC';
-    btn.classList.toggle('hires', currentQuality === 'hi_res');
-}
+const quality = createQuality({
+    get: () => api.getQuality({ silent: true }),
+    set: api.setQuality,
+    show(q) {
+        const btn = $('quality-toggle');
+        btn.textContent = q === 'hi_res' ? 'HiRes' : 'FLAC';
+        btn.classList.toggle('hires', q === 'hi_res');
+    },
+});
 
 async function toggleQuality() {
-    const next = currentQuality === 'hi_res' ? 'lossless' : 'hi_res';
-    try {
-        currentQuality = (await api.setQuality(next)).quality;
-        updateQualityButton();
-        toast(currentQuality === 'hi_res' ? 'Quality: Hi-Res' : 'Quality: FLAC');
-    } catch { /* surfaced */ }
+    const q = await quality.toggle();   // a refusal is surfaced by the API layer
+    if (q) toast(q === 'hi_res' ? 'Quality: Hi-Res' : 'Quality: FLAC');
 }
 
 function updateShuffleButton() {
@@ -596,8 +606,8 @@ bindActions({
     'mute': () => volume.toggleMute(),
 
     // overlays / now playing
-    'art-overlay': (el) => openArtOverlay(el.dataset.src, el.dataset.title, el.dataset.artist),
-    'np-art': () => openArtOverlay(),
+    'art-overlay': (el) => openArtOverlay(el, el.dataset.src, el.dataset.title, el.dataset.artist),
+    'np-art': (el) => openArtOverlay(el),
     'art-overlay-close': () => closeArtOverlay(),
     'np-heart': (el) => { if (currentTrack) { heartPop(el); store.toggleFavorite(currentTrack.id); } },
     'np-lyrics': () => openLyrics(),
@@ -669,6 +679,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 checkHealth();
-api.getQuality({ silent: true }).then(d => { currentQuality = d.quality; updateQualityButton(); }).catch(() => {});
+quality.load();
 outputs.load();
 nav.restoreUiState();

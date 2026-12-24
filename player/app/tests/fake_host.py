@@ -57,6 +57,7 @@ class FakeHost:
         self.calls: list[tuple] = []
         self.plays_on: dict[str, int] = {}  # output -> seconds its target plays from memory
         self.refuse: dict[str, tuple[int, str]] = {}  # call name -> (status, code)
+        self.next_load = "ready"  # `load` of the tracks after the current one
         self.streams: list[str | None] = []  # the session each event stream was opened with
         self.drop_answers = 0  # carry out so many commands without answering
         self.open = True
@@ -246,7 +247,13 @@ class FakeHost:
                 "duration_s": self._duration() if loaded else None,
                 "queue": {
                     "revision": self.revision,
-                    "items": [{"item_id": i["item_id"], "load": "ready"} for i in self.items],
+                    "items": [
+                        {
+                            "item_id": i["item_id"],
+                            "load": "ready" if i["item_id"] == self.current else self.next_load,
+                        }
+                        for i in self.items
+                    ],
                 },
                 "outputs": [
                     {

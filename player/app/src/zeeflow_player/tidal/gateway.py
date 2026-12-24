@@ -24,7 +24,7 @@ import requests
 from tidalapi.exceptions import ObjectNotFound, TooManyRequests
 
 from zeeflow_player import auth_tidal, state
-from zeeflow_player.tidal.errors import AuthRequired, NotFound, RateLimited, Upstream
+from zeeflow_player.tidal.errors import AuthRequired, NotFound, NotLoggedIn, RateLimited, Upstream
 
 log = logging.getLogger(__name__)
 
@@ -44,10 +44,10 @@ _sleep = time.sleep  # patchable in tests
 
 
 def session() -> Any:
-    """The live tidalapi session, or AuthRequired while there is none."""
+    """The live tidalapi session, or NotLoggedIn while there is none."""
     s = state.tidal_session
     if s is None:
-        raise AuthRequired("Not logged in to TIDAL (or TIDAL does not answer)")
+        raise NotLoggedIn("Not logged in to TIDAL (or TIDAL does not answer)")
     return s
 
 

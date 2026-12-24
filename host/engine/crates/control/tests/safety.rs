@@ -109,6 +109,14 @@ fn a_guard_waits_for_the_ramp() {
     assert_eq!(get(&p, "retryable"), &Value::Bool(true));
     refused(rig.call("POST", "/v1/transport", &c.body(r#""action":"play","expect":{"max_level_db":-30}"#)), 409, "expectation_failed");
     rig.engine().advance(0.1);
+    // Up and down again at once: neither the level that leaves now nor the one asked for last shows the louder moment between them.
+    ok(volume(&rig, &c.body(r#""level_db":-16,"from_db":-40,"allow_large_step":true"#)));
+    ok(volume(&rig, r#"{"level_db":-40}"#));
+    assert_eq!(rig.engine().gain(), Gain { applied_db: -40.0, target_db: -40.0 });
+    let body = c.body(r#""ceiling_db":-30,"generation":1"#);
+    let p = refused(rig.call("PUT", "/v1/outputs/speakers/guard", &body), 409, "above_ceiling");
+    assert_eq!(get(&p, "retryable"), &Value::Bool(true));
+    rig.engine().advance(0.1);
     ok(rig.call("PUT", "/v1/outputs/speakers/guard", &body));
 }
 

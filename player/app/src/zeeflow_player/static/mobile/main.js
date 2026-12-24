@@ -18,6 +18,7 @@ import { esc, img, PH, fmtDuration, qualityBadge, albumVersionLabel,
          isHires, savedToPlaylistText } from '../core/format.js';
 import { bindActions, initToast, toast, initImageFallback, busyWhile } from '../core/dom.js';
 import { createProgress } from '../core/progress.js';
+import { createQuality } from '../core/quality.js';
 import { initDspPanel } from '../core/dsp-panel.js';
 import { initVolumeSlider } from '../core/volume-slider.js';
 import { showBanner, hideBanner } from '../core/banner.js';
@@ -1051,21 +1052,19 @@ function closeLyrics() { $('lyrics-overlay').hidden = true; }
 
 // ---------- quality ----------
 
-let currentQuality = 'hi_res';
-
-function updateQualityButton() {
-    const b = $('np-quality');
-    if (currentQuality === 'hi_res') { b.textContent = 'HiRes'; b.classList.add('hires'); }
-    else { b.textContent = 'FLAC'; b.classList.remove('hires'); }
-}
+const quality = createQuality({
+    get: () => api.getQuality({ silent: true }),
+    set: api.setQuality,
+    show(q) {
+        const btn = $('np-quality');
+        btn.textContent = q === 'hi_res' ? 'HiRes' : 'FLAC';
+        btn.classList.toggle('hires', q === 'hi_res');
+    },
+});
 
 async function toggleQuality() {
-    const nextQ = currentQuality === 'hi_res' ? 'lossless' : 'hi_res';
-    try {
-        currentQuality = (await api.setQuality(nextQ)).quality;
-        updateQualityButton();
-        toast(currentQuality === 'hi_res' ? 'Quality: Hi-Res' : 'Quality: FLAC');
-    } catch { /* surfaced */ }
+    const q = await quality.toggle();   // a refusal is surfaced by the API layer
+    if (q) toast(q === 'hi_res' ? 'Quality: Hi-Res' : 'Quality: FLAC');
 }
 
 // ---------- shuffle / repeat / output ----------
@@ -1501,7 +1500,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 checkHealth();
-api.getQuality({ silent: true }).then(d => { currentQuality = d.quality; updateQualityButton(); }).catch(() => {});
+quality.load();
 outputs.load();
 
 const start = localStorage.getItem('m_tab');

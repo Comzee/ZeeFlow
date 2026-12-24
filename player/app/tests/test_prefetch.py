@@ -9,10 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from zeeflow_player import player, streamstore
+from zeeflow_player import player, state, streamstore
 from zeeflow_player.host import HostClient
 from zeeflow_player.player import MarkUnavailable, PlayerCore, PlayNew, QueueAddBulk, QueueClear
 from zeeflow_player.state import PlayerState
+from zeeflow_player.tidal import gateway
 
 from .fake_host import FakeHost
 from .fakes import FakeDownloads, FakePersist, follow, wait_idle
@@ -122,6 +123,30 @@ def test_prefetch_failure_still_marks_its_own_entry(monkeypatch):
     q = core.snapshot["queue"]
     assert q[1].get("unavailable")
     assert not q[0].get("unavailable")
+
+
+def test_a_prefetch_before_the_tidal_login_is_ready_marks_nothing(monkeypatch):
+    dl = FakeDownloads()
+    core = make([track(1), track(2)], 0, dl)
+    monkeypatch.setattr(player, "core", core)
+    monkeypatch.setattr(player, "downloads", dl)
+    monkeypatch.setattr(state, "tidal_session", None)
+    dl.cached = {1}
+    fetch = dl.ensure
+
+    def no_session(meta):
+        try:
+            gateway.session()
+        finally:
+            state.tidal_session = object()  # the login is ready a moment too late
+
+    dl.ensure = no_session
+    player._prefetch_pass()
+    settle(core)
+    assert not any(t.get("unavailable") for t in core.snapshot["queue"])
+    dl.ensure = fetch
+    player._prefetch_pass()  # the loop comes round again
+    assert 2 in dl.cached
 
 
 def test_mark_unavailable_with_entry_id_only_hits_that_entry():

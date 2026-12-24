@@ -97,6 +97,8 @@ pub(crate) struct Model {
     /// The level asked for, and the gain the volume applies to the block being made (while a play runs).
     pub target_db: f32,
     pub made_db: Option<f32>,
+    /// The highest gain a block still to be made can have, with every level asked for that the worker has not come to (while a play runs).
+    pub coming_db: Option<f32>,
     /// The tracks of the running play: the one heard and those behind it on their way to the output.
     pub tracks: Vec<TrackMeta>,
     /// The loader's current row is the next one already, although nothing of it was handed to the DSP yet.
@@ -236,7 +238,7 @@ pub(crate) struct Counters {
     pub lost_reason: AtomicI32,
     /// Times the stream carried silence because the next samples had not arrived.
     pub waits: AtomicU64,
-    /// The gain (dB bits) of the block the callback entered last.
+    /// The highest gain (dB bits) of the blocks in the buffer the callback fills now, or filled last: the sender has that one until it asks again.
     pub sent_db: AtomicU32,
 }
 
