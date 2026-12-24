@@ -1,0 +1,22 @@
+(A) correlated alias: gain of the best linear estimate over droop-corrected pass-through, dB (N = -40 dB re S1)
+   alpha0 = S2/S1    bound(rho=0)   rho=0.3   0.6   0.9   0.99   1.0
+     -20 dB            0.04        0.70    2.45    7.79   16.11   20.87
+     -13 dB            0.21        1.14    3.14    8.80   18.35   28.76
+      -6 dB            0.97        2.32    4.62   10.54   20.44   37.53
+       0 dB            3.01        4.56    6.99   13.01   22.99   46.02
+
+(B) gain of the Wiener estimate over PLAIN pass-through, one cell, dB (A = ADC gain, alpha = (S2+N)/S1)
+   A = 0.9: alpha  -40 dB ->  20.0  alpha  -20 dB ->   2.6  alpha  -13 dB ->   0.3  alpha    0 dB ->   2.1
+   A = 0.5: alpha  -40 dB ->  34.0  alpha  -20 dB ->  14.1  alpha  -13 dB ->   7.4  alpha    0 dB ->   0.0
+   A = 0.2: alpha  -40 dB ->  38.1  alpha  -20 dB ->  18.1  alpha  -13 dB ->  11.3  alpha    0 dB ->   1.3
+
+(C) burst of white Gaussian noise, known position; error in 20-22.05 kHz re target there (dB); noise floor -60 dB re in-band density
+   tau (ms)   pass    droop-corr   stationary Wiener   best linear (LTV, knows the envelope)   LTV gain over corr   bound (stationary)
+    0.006    -26.9     -13.5        -20.3                 -54.0                         40.5            1.65
+    0.050    -14.8     -13.7        -15.3                 -50.2                         36.5            1.65
+    0.100    -14.6     -13.7        -15.1                 -51.4                         37.7            1.65
+    0.250    -14.3     -13.7        -14.9                 -50.7                         37.0            1.65
+    0.500    -14.3     -13.7        -14.9                 -41.8                         28.1            1.65
+    1.000    -14.4     -13.7        -14.9                 -32.6                         18.8            1.65
+    2.000    -14.4     -13.7        -14.9                 -21.2                          7.5            1.65
+    5.000    -14.4     -13.7        -14.9                 -16.6                          2.8            1.65

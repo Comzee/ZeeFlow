@@ -1,0 +1,7 @@
+# craven_cost_library.py output (computed here on a local library; aggregates only)
+150 tracks from 53 folders.  What the filter removes, percentiles 5 / 25 / 50 / 75 / 95 / 100
+  strict, 15-20 kHz      peak re track peak:  -39.5  -32.6  -27.0  -22.7  -13.5   -8.2  | rms re track rms:  -64.7  -52.5  -45.9  -39.9  -30.3  -20.0
+  strict18, 18-20 kHz    peak re track peak:  -46.1  -37.7  -31.4  -27.6  -17.1   -9.0  | rms re track rms:  -69.4  -57.0  -51.3  -44.1  -33.6  -22.1
+  R4, 18.4-22.05 kHz     peak re track peak:  -51.9  -42.5  -37.3  -33.6  -21.5  -10.7  | rms re track rms:  -75.9  -66.3  -59.0  -51.6  -41.7  -27.0
+  R3, 20-22.05 kHz       peak re track peak:  -59.2  -49.0  -42.8  -39.0  -28.8  -15.1  | rms re track rms:  -86.6  -76.4  -66.8  -59.0  -47.3  -32.6
+  cut20, above 20 kHz    peak re track peak:  -50.8  -41.3  -35.7  -31.7  -20.0   -9.3  | rms re track rms:  -74.3  -62.9  -55.8  -48.4  -38.7  -24.8

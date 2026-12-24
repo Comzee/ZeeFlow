@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "zeeflow-vm-init"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "init"
+path = "src/main.rs"
+
+[features]
+# The debug variant: console log, a serial shell (busybox from the image), a writable /tmp.
+debug = []
+
+[dependencies]
+libc = "=0.2.191"

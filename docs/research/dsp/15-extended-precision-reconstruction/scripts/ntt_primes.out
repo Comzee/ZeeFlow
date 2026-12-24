@@ -1,0 +1,14 @@
+30-bit, length 2^23 largest primes: 998244353, 897581057, 880803841, 754974721, 645922817, 595591169, 469762049, 377487361, 167772161
+   24-bit input x Q48 taps: 75.1 bits needed (max |y| and sign), 3 primes
+   24-bit input x Q128 taps: 155.1 bits needed (max |y| and sign), 6 primes
+   24-bit input x Q168 taps: 195.1 bits needed (max |y| and sign), 7 primes
+   24-bit input x Q256 taps: 283.1 bits needed (max |y| and sign), None primes
+   128-bit input x Q128 taps: 259.1 bits needed (max |y| and sign), 9 primes
+   168-bit input x Q168 taps: 339.1 bits needed (max |y| and sign), None primes
+50-bit, length 2^24 largest primes: 1125899437080577, 1125899302862849, 1125899286085633, 1125899185422337, 1125898849878017, 1125898346561537, 1125898195566593, 1125897776136193, 1125897625141249
+   24-bit input x Q48 taps: 75.1 bits needed (max |y| and sign), 2 primes
+   24-bit input x Q128 taps: 155.1 bits needed (max |y| and sign), 4 primes
+   24-bit input x Q168 taps: 195.1 bits needed (max |y| and sign), 4 primes
+   24-bit input x Q256 taps: 283.1 bits needed (max |y| and sign), 6 primes
+   128-bit input x Q128 taps: 259.1 bits needed (max |y| and sign), 6 primes
+   168-bit input x Q168 taps: 339.1 bits needed (max |y| and sign), 7 primes

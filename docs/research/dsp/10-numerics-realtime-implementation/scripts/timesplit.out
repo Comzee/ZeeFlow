@@ -1,0 +1,67 @@
+# timesplit.py: one channel cut into segments, each started in the residue class that the input fixes, spliced at the best point of the overlap
+
+## order 7, DSD256, no dither: continuous -210.3 dB  (largest |x_7| 8.88e+04, limit 5.37e+08)
+zero-state starts, no search                :   -77.6 dB
+zero-state starts, search over 2^16         :   -79.8 dB
+residue starts, search over V =       0      :   -75.8 dB   splice error alone   -74.7 dB   exact merges 0 of 15   overhead 1.6 %
+residue starts, search over V =     256      :  -167.7 dB   splice error alone  -151.8 dB   exact merges 0 of 15   overhead 1.7 %
+residue starts, search over V =    1024      :  -179.0 dB   splice error alone  -163.6 dB   exact merges 0 of 15   overhead 2.0 %
+residue starts, search over V =    4096      :  -180.4 dB   splice error alone  -183.6 dB   exact merges 0 of 15   overhead 3.1 %
+residue starts, search over V =   16384      :  -196.9 dB   splice error alone  -198.0 dB   exact merges 0 of 15   overhead 7.8 %
+residue starts, search over V =   65536      :  -202.8 dB   splice error alone  -205.9 dB   exact merges 0 of 15   overhead 26.6 %
+residue starts, search over V =  131072      :  -206.8 dB   splice error alone  -210.8 dB   exact merges 0 of 15   overhead 51.6 %
+
+## order 7, DSD256, RPDF +-0.15 in the loop: continuous -209.5 dB  (largest |x_7| 9.64e+04, limit 5.37e+08)
+zero-state starts, no search                :   -75.8 dB
+zero-state starts, search over 2^16         :   -79.6 dB
+residue starts, search over V =       0      :   -75.1 dB   splice error alone   -74.7 dB   exact merges 0 of 15   overhead 1.6 %
+residue starts, search over V =     256      :  -158.1 dB   splice error alone  -157.1 dB   exact merges 0 of 15   overhead 1.7 %
+residue starts, search over V =    1024      :  -170.2 dB   splice error alone  -176.4 dB   exact merges 0 of 15   overhead 2.0 %
+residue starts, search over V =    4096      :  -178.8 dB   splice error alone  -182.1 dB   exact merges 0 of 15   overhead 3.1 %
+residue starts, search over V =   16384      :  -196.5 dB   splice error alone  -197.3 dB   exact merges 0 of 15   overhead 7.8 %
+residue starts, search over V =   65536      :  -197.9 dB   splice error alone  -200.0 dB   exact merges 0 of 15   overhead 26.6 %
+residue starts, search over V =  131072      :  -204.7 dB   splice error alone  -203.2 dB   exact merges 0 of 15   overhead 51.6 %
+
+## order 7, DSD1024, no dither: continuous -301.6 dB  (largest |x_7| 9e+04, limit 5.37e+08)
+zero-state starts, no search                :   -81.5 dB
+zero-state starts, search over 2^16         :   -89.6 dB
+residue starts, search over V =       0      :   -81.9 dB   splice error alone   -84.7 dB   exact merges 0 of 15   overhead 1.6 %
+residue starts, search over V =     256      :  -184.4 dB   splice error alone  -182.3 dB   exact merges 0 of 15   overhead 1.7 %
+residue starts, search over V =    1024      :  -213.6 dB   splice error alone  -211.8 dB   exact merges 0 of 15   overhead 2.0 %
+residue starts, search over V =    4096      :  -228.2 dB   splice error alone  -225.3 dB   exact merges 0 of 15   overhead 3.1 %
+residue starts, search over V =   16384      :  -250.0 dB   splice error alone  -245.7 dB   exact merges 0 of 15   overhead 7.8 %
+residue starts, search over V =   65536      :  -260.9 dB   splice error alone  -249.2 dB   exact merges 0 of 15   overhead 26.6 %
+residue starts, search over V =  131072      :  -272.6 dB   splice error alone  -268.0 dB   exact merges 0 of 15   overhead 51.6 %
+
+## order 5, DSD256, no dither: continuous -174.7 dB  (largest |x_5| 613, limit 5.37e+08)
+zero-state starts, no search                :   -77.6 dB
+zero-state starts, search over 2^16         :   -79.8 dB
+residue starts, search over V =       0      :   -75.8 dB   splice error alone   -75.7 dB   exact merges 0 of 15   overhead 1.6 %
+residue starts, search over V =     256      :  -174.5 dB   splice error alone  -184.1 dB   exact merges 0 of 15   overhead 1.7 %
+residue starts, search over V =    1024      :  -174.9 dB   splice error alone  -188.8 dB   exact merges 0 of 15   overhead 2.0 %
+residue starts, search over V =    4096      :  -175.0 dB   splice error alone  -198.4 dB   exact merges 0 of 15   overhead 3.1 %
+residue starts, search over V =   16384      :  -175.1 dB   splice error alone  -206.7 dB   exact merges 1 of 15   overhead 7.8 %
+residue starts, search over V =   65536      :  -175.1 dB   splice error alone  -221.3 dB   exact merges 1 of 15   overhead 26.6 %
+residue starts, search over V =  131072      :  -175.2 dB   splice error alone  -225.8 dB   exact merges 2 of 15   overhead 51.6 %
+
+## order 3, DSD256, no dither: continuous -131.6 dB  (largest |x_3| 7.86, limit 5.37e+08)
+zero-state starts, no search                :   -76.1 dB
+zero-state starts, search over 2^16         :   -80.0 dB
+residue starts, search over V =       0      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 1.6 %
+residue starts, search over V =     256      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 1.7 %
+residue starts, search over V =    1024      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 2.0 %
+residue starts, search over V =    4096      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 3.1 %
+residue starts, search over V =   16384      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 7.8 %
+residue starts, search over V =   65536      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 26.6 %
+residue starts, search over V =  131072      :  -131.6 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 51.6 %
+
+## order 2, DSD256, no dither: continuous -105.2 dB  (largest |x_2| 1.87, limit 5.37e+08)
+zero-state starts, no search                :   -76.1 dB
+zero-state starts, search over 2^16         :   -79.8 dB
+residue starts, search over V =       0      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 1.6 %
+residue starts, search over V =     256      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 1.7 %
+residue starts, search over V =    1024      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 2.0 %
+residue starts, search over V =    4096      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 3.1 %
+residue starts, search over V =   16384      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 7.8 %
+residue starts, search over V =   65536      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 26.6 %
+residue starts, search over V =  131072      :  -105.2 dB   splice error alone -3063.2 dB   exact merges 15 of 15   overhead 51.6 %

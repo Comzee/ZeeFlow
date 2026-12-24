@@ -1,0 +1,24 @@
+1. residual of a sine, dB re signal
+   gain error 0.1000 dB  -> -38.7
+   gain error 0.0100 dB  -> -58.8
+   gain error 0.0010 dB  -> -78.8
+   gain error 0.0001 dB  -> -98.8
+   delay error    1e-06 s -> 1k: -44.0  10k: -24.0  20k: -18.0
+   delay error    1e-07 s -> 1k: -64.0  10k: -44.0  20k: -38.0
+   delay error    1e-09 s -> 1k: -104.0  10k: -84.0  20k: -78.0
+   delay error    1e-10 s -> 1k: -124.0  10k: -104.0  20k: -98.0
+   delay error    1e-11 s -> 1k: -144.0  10k: -124.0  20k: -118.0
+2. clock drift with no correction, residual at 10 kHz after T seconds (delay error ppm*T/2 about the middle)
+    0.01 ppm: T=1s -70.1  T=10s -50.1  T=60s -34.5
+    0.10 ppm: T=1s -50.1  T=10s -30.1  T=60s -14.5
+    1.00 ppm: T=1s -30.1  T=10s -10.1  T=60s 5.5
+   10.00 ppm: T=1s -10.1  T=10s 6.0  T=60s 6.0
+3. noise floor of the difference of two captures of a 116.4 dB DAC (upper bound of its noise) through a Cosmos-class ADC
+   one capture -115.6 dBFS, difference of two -112.6 dBFS (20 kHz), music at -20 dBFS rms: null no better than -92.6 dB re music
+   averaging  1 aligned captures of each: -112.6 dBFS
+   averaging  4 aligned captures of each: -118.6 dBFS
+   averaging 16 aligned captures of each: -124.7 dBFS
+   averaging 64 aligned captures of each: -130.7 dBFS
+4. alignment test (synthetic, 10.9 s): true gain -0.3700 dB, delay 2.300 us, drift 0.350 ppm
+   found gain -0.37000 dB, delay 2.30000 us, drift 0.35000 ppm
+   null before -21.3 dB, after -94.2 dB re the signal; noise alone allows -94.0 dB

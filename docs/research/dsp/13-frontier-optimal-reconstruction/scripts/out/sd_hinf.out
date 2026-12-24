@@ -1,0 +1,116 @@
+
+=== model yy-orch, ADC halfband, 16-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -33.4 dB @ 22.05k H2  -47.1 dBFS        -37.7 dB @ 22.05k H2  -66.4 dBFS        -85.2 dB @  0.35k H2  -93.7 dBFS        -33.4 dB @ 22.05k H2  -53.4 dBFS
+ideal LPF 21.025k                           -33.8 dB @ 21.04k H2  -46.5 dBFS        -33.8 dB @ 21.04k H2  -55.6 dBFS        -85.2 dB @  0.35k H2  -93.7 dBFS        -33.8 dB @ 21.04k H2  -51.5 dBFS
+ideal LPF 20k                               -33.0 dB @ 20.00k H2  -45.9 dBFS        -33.0 dB @ 20.00k H2  -52.2 dBFS        -85.2 dB @  0.35k H2  -93.7 dBFS        -33.0 dB @ 20.00k H2  -49.9 dBFS
+Wiener, true ADC model                      -34.6 dB @ 22.05k H2  -47.1 dBFS        -37.7 dB @ 22.05k H2  -64.0 dBFS        -85.2 dB @  0.35k H2  -93.7 dBFS        -34.6 dB @ 22.05k H2  -53.7 dBFS
+Wiener, no-ADC model (YY-type)              -34.0 dB @ 21.36k H2  -46.3 dBFS        -36.4 dB @ 22.05k H2  -53.4 dBFS        -42.2 dB @ 20.00k H2  -58.9 dBFS        -34.0 dB @ 21.36k H2  -51.3 dBFS
+Parrott floor (H-inf optimum)               -34.6 dB @ 22.05k                       -37.7 dB @ 22.05k                       -85.2 dB @  0.35k                       -34.6 dB @ 22.05k               
+  [check] max rel. gap Wiener-floor                               6.12e-16                              7.29e-16                              7.29e-16                              7.29e-16
+   profile sigma_max(E(f)) dB re F(0), case 'acoustic, error weighted to 0-24.1k':
+     f=    4995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -69.1
+     f=   14995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -49.4
+     f=   18995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -43.4
+     f=   19995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -42.2
+     f=   20495  floor   -35.6  LPF22.05   -35.6  LPF21.025   -35.6  LPF20   -33.4  WienerTrue   -35.6  WienerYY   -34.6
+     f=   20995  floor   -35.3  LPF22.05   -35.3  LPF21.025   -35.3  LPF20   -33.8  WienerTrue   -35.3  WienerYY   -34.2
+     f=   21495  floor   -34.9  LPF22.05   -34.9  LPF21.025   -34.2  LPF20   -34.2  WienerTrue   -34.9  WienerYY   -34.1
+     f=   21995  floor   -34.6  LPF22.05   -33.7  LPF21.025   -34.5  LPF20   -34.5  WienerTrue   -34.6  WienerYY   -34.5
+
+=== model yy-orch, ADC halfband, 24-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -33.4 dB @ 22.05k H2  -47.1 dBFS        -37.7 dB @ 22.05k H2  -66.4 dBFS       -131.7 dB @  0.35k H2 -141.8 dBFS        -33.4 dB @ 22.05k H2  -53.5 dBFS
+ideal LPF 21.025k                           -33.8 dB @ 21.04k H2  -46.5 dBFS        -33.8 dB @ 21.04k H2  -55.6 dBFS       -131.7 dB @  0.35k H2 -141.8 dBFS        -33.8 dB @ 21.04k H2  -51.5 dBFS
+ideal LPF 20k                               -33.0 dB @ 20.00k H2  -45.9 dBFS        -33.0 dB @ 20.00k H2  -52.2 dBFS       -131.7 dB @  0.35k H2 -141.8 dBFS        -33.0 dB @ 20.00k H2  -49.9 dBFS
+Wiener, true ADC model                      -34.6 dB @ 22.05k H2  -47.1 dBFS        -37.7 dB @ 22.05k H2  -64.0 dBFS       -133.3 dB @ 19.77k H2 -141.9 dBFS        -34.6 dB @ 22.05k H2  -53.7 dBFS
+Wiener, no-ADC model (YY-type)              -34.0 dB @ 21.36k H2  -46.3 dBFS        -36.4 dB @ 22.05k H2  -53.4 dBFS        -42.2 dB @ 20.00k H2  -58.9 dBFS        -34.0 dB @ 21.36k H2  -51.3 dBFS
+Parrott floor (H-inf optimum)               -34.6 dB @ 22.05k                       -37.7 dB @ 22.05k                      -133.3 dB @ 19.77k                       -34.6 dB @ 22.05k               
+  [check] max rel. gap Wiener-floor                               6.12e-16                              7.29e-16                              5.46e-16                              5.46e-16
+
+=== model yy-orch, ADC sharp, 16-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -34.3 dB @ 21.62k H2  -46.6 dBFS        -34.3 dB @ 21.62k H2  -56.3 dBFS        -85.2 dB @ 19.91k H2  -93.7 dBFS        -34.3 dB @ 21.62k H2  -51.8 dBFS
+ideal LPF 21.025k                           -33.8 dB @ 21.04k H2  -46.5 dBFS        -33.8 dB @ 21.04k H2  -55.5 dBFS        -85.2 dB @ 19.91k H2  -93.7 dBFS        -33.8 dB @ 21.04k H2  -51.5 dBFS
+ideal LPF 20k                               -33.0 dB @ 20.00k H2  -45.9 dBFS        -33.0 dB @ 20.00k H2  -52.2 dBFS        -85.2 dB @ 19.91k H2  -93.7 dBFS        -33.0 dB @ 20.00k H2  -49.9 dBFS
+Wiener, true ADC model                      -34.4 dB @ 21.82k H2  -46.9 dBFS        -34.4 dB @ 21.82k H2  -60.1 dBFS        -85.2 dB @  0.01k H2  -93.7 dBFS        -34.4 dB @ 21.82k H2  -52.8 dBFS
+Wiener, no-ADC model (YY-type)              -34.3 dB @ 21.55k H2  -46.0 dBFS        -34.3 dB @ 21.57k H2  -52.3 dBFS        -42.2 dB @ 20.00k H2  -58.9 dBFS        -34.3 dB @ 21.55k H2  -50.4 dBFS
+Parrott floor (H-inf optimum)               -34.4 dB @ 21.82k                       -34.4 dB @ 21.82k                       -85.2 dB @  0.01k                       -34.4 dB @ 21.82k               
+  [check] max rel. gap Wiener-floor                               4.46e-16                              7.29e-16                              7.29e-16                              7.29e-16
+   profile sigma_max(E(f)) dB re F(0), case 'acoustic, error weighted to 0-24.1k':
+     f=    4995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -69.1
+     f=   14995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -49.4
+     f=   18995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -43.4
+     f=   19995  floor   -85.2  LPF22.05   -85.2  LPF21.025   -85.2  LPF20   -85.2  WienerTrue   -85.2  WienerYY   -42.2
+     f=   20495  floor   -35.6  LPF22.05   -35.6  LPF21.025   -35.6  LPF20   -33.4  WienerTrue   -35.6  WienerYY   -34.6
+     f=   20995  floor   -35.3  LPF22.05   -35.3  LPF21.025   -35.3  LPF20   -33.8  WienerTrue   -35.3  WienerYY   -34.6
+     f=   21495  floor   -35.0  LPF22.05   -34.4  LPF21.025   -34.2  LPF20   -34.2  WienerTrue   -35.0  WienerYY   -34.3
+     f=   21995  floor   -34.5  LPF22.05   -34.5  LPF21.025   -34.5  LPF20   -34.5  WienerTrue   -34.5  WienerYY   -34.5
+
+=== model yy-orch, ADC sharp, 24-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -34.3 dB @ 21.62k H2  -46.6 dBFS        -34.3 dB @ 21.62k H2  -56.3 dBFS       -133.4 dB @ 19.91k H2 -141.9 dBFS        -34.3 dB @ 21.62k H2  -51.8 dBFS
+ideal LPF 21.025k                           -33.8 dB @ 21.04k H2  -46.5 dBFS        -33.8 dB @ 21.04k H2  -55.5 dBFS       -133.4 dB @ 19.91k H2 -141.9 dBFS        -33.8 dB @ 21.04k H2  -51.5 dBFS
+ideal LPF 20k                               -33.0 dB @ 20.00k H2  -45.9 dBFS        -33.0 dB @ 20.00k H2  -52.2 dBFS       -133.4 dB @ 19.91k H2 -141.9 dBFS        -33.0 dB @ 20.00k H2  -49.9 dBFS
+Wiener, true ADC model                      -34.5 dB @ 21.93k H2  -47.0 dBFS        -34.5 dB @ 21.93k H2  -63.9 dBFS       -133.4 dB @ 19.86k H2 -141.9 dBFS        -34.5 dB @ 21.93k H2  -53.3 dBFS
+Wiener, no-ADC model (YY-type)              -34.3 dB @ 21.55k H2  -46.0 dBFS        -34.3 dB @ 21.57k H2  -52.3 dBFS        -42.2 dB @ 20.00k H2  -58.9 dBFS        -34.3 dB @ 21.55k H2  -50.4 dBFS
+Parrott floor (H-inf optimum)               -34.5 dB @ 21.93k                       -34.5 dB @ 21.93k                      -133.4 dB @ 19.86k                       -34.5 dB @ 21.93k               
+  [check] max rel. gap Wiener-floor                               4.46e-16                              7.29e-16                              5.46e-16                              5.46e-16
+
+=== model bright, ADC halfband, 16-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -26.9 dB @ 22.05k H2  -39.1 dBFS        -31.1 dB @ 22.05k H2  -60.1 dBFS        -85.0 dB @  0.35k H2  -93.7 dBFS        -26.9 dB @ 22.05k H2  -47.0 dBFS
+ideal LPF 21.025k                           -27.5 dB @ 21.04k H2  -38.7 dBFS        -27.5 dB @ 21.04k H2  -49.5 dBFS        -85.0 dB @  0.35k H2  -93.7 dBFS        -27.5 dB @ 21.04k H2  -45.2 dBFS
+ideal LPF 20k                               -27.0 dB @ 20.00k H2  -38.3 dBFS        -27.0 dB @ 20.00k H2  -46.2 dBFS        -85.0 dB @  0.35k H2  -93.7 dBFS        -27.0 dB @ 20.00k H2  -43.6 dBFS
+Wiener, true ADC model                      -28.0 dB @ 22.05k H2  -39.1 dBFS        -31.1 dB @ 22.05k H2  -57.7 dBFS        -85.0 dB @ 20.00k H2  -93.7 dBFS        -28.0 dB @ 22.05k H2  -47.2 dBFS
+Wiener, no-ADC model (YY-type)              -27.4 dB @ 21.27k H2  -38.2 dBFS        -29.8 dB @ 22.05k H2  -45.2 dBFS        -34.7 dB @ 20.00k H2  -49.4 dBFS        -27.4 dB @ 21.27k H2  -44.0 dBFS
+Parrott floor (H-inf optimum)               -28.0 dB @ 22.05k                       -31.1 dB @ 22.05k                       -85.0 dB @ 20.00k                       -28.0 dB @ 22.05k               
+  [check] max rel. gap Wiener-floor                               5.63e-16                              9.11e-16                              5.46e-16                              5.46e-16
+   profile sigma_max(E(f)) dB re F(0), case 'acoustic, error weighted to 0-24.1k':
+     f=    4995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -51.0
+     f=   14995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -38.4
+     f=   18995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -35.3
+     f=   19995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -34.7
+     f=   20495  floor   -28.8  LPF22.05   -28.8  LPF21.025   -28.8  LPF20   -27.3  WienerTrue   -28.8  WienerYY   -27.7
+     f=   20995  floor   -28.5  LPF22.05   -28.5  LPF21.025   -28.5  LPF20   -27.5  WienerTrue   -28.5  WienerYY   -27.4
+     f=   21495  floor   -28.3  LPF22.05   -28.3  LPF21.025   -27.8  LPF20   -27.8  WienerTrue   -28.3  WienerYY   -27.4
+     f=   21995  floor   -28.0  LPF22.05   -27.1  LPF21.025   -28.0  LPF20   -28.0  WienerTrue   -28.0  WienerYY   -28.0
+
+=== model bright, ADC halfband, 24-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -26.9 dB @ 22.05k H2  -39.1 dBFS        -31.1 dB @ 22.05k H2  -60.1 dBFS       -131.5 dB @  0.35k H2 -141.8 dBFS        -26.9 dB @ 22.05k H2  -47.0 dBFS
+ideal LPF 21.025k                           -27.5 dB @ 21.04k H2  -38.7 dBFS        -27.5 dB @ 21.04k H2  -49.5 dBFS       -131.5 dB @  0.35k H2 -141.8 dBFS        -27.5 dB @ 21.04k H2  -45.2 dBFS
+ideal LPF 20k                               -27.0 dB @ 20.00k H2  -38.3 dBFS        -27.0 dB @ 20.00k H2  -46.2 dBFS       -131.5 dB @  0.35k H2 -141.8 dBFS        -27.0 dB @ 20.00k H2  -43.6 dBFS
+Wiener, true ADC model                      -28.0 dB @ 22.05k H2  -39.1 dBFS        -31.1 dB @ 22.05k H2  -57.7 dBFS       -133.0 dB @ 19.77k H2 -141.9 dBFS        -28.0 dB @ 22.05k H2  -47.2 dBFS
+Wiener, no-ADC model (YY-type)              -27.4 dB @ 21.27k H2  -38.2 dBFS        -29.8 dB @ 22.05k H2  -45.2 dBFS        -34.7 dB @ 20.00k H2  -49.4 dBFS        -27.4 dB @ 21.27k H2  -44.0 dBFS
+Parrott floor (H-inf optimum)               -28.0 dB @ 22.05k                       -31.1 dB @ 22.05k                      -133.0 dB @ 19.77k                       -28.0 dB @ 22.05k               
+  [check] max rel. gap Wiener-floor                               5.63e-16                              7.29e-16                              7.28e-16                              7.28e-16
+
+=== model bright, ADC sharp, 16-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -27.9 dB @ 21.66k H2  -38.8 dBFS        -27.9 dB @ 21.66k H2  -50.1 dBFS        -85.0 dB @ 19.91k H2  -93.7 dBFS        -27.9 dB @ 21.66k H2  -45.4 dBFS
+ideal LPF 21.025k                           -27.5 dB @ 21.04k H2  -38.7 dBFS        -27.5 dB @ 21.04k H2  -49.3 dBFS        -85.0 dB @ 19.91k H2  -93.7 dBFS        -27.5 dB @ 21.04k H2  -45.1 dBFS
+ideal LPF 20k                               -27.0 dB @ 20.00k H2  -38.3 dBFS        -27.0 dB @ 20.00k H2  -46.2 dBFS        -85.0 dB @ 19.91k H2  -93.7 dBFS        -27.0 dB @ 20.00k H2  -43.6 dBFS
+Wiener, true ADC model                      -27.9 dB @ 21.84k H2  -39.0 dBFS        -27.9 dB @ 21.84k H2  -54.4 dBFS        -85.0 dB @  0.01k H2  -93.7 dBFS        -27.9 dB @ 21.84k H2  -46.4 dBFS
+Wiener, no-ADC model (YY-type)              -27.7 dB @ 20.61k H2  -38.0 dBFS        -27.8 dB @ 21.59k H2  -44.6 dBFS        -34.7 dB @ 20.00k H2  -49.4 dBFS        -27.7 dB @ 20.61k H2  -43.4 dBFS
+Parrott floor (H-inf optimum)               -27.9 dB @ 21.84k                       -27.9 dB @ 21.84k                       -85.0 dB @  0.01k                       -27.9 dB @ 21.84k               
+  [check] max rel. gap Wiener-floor                               4.34e-16                              7.29e-16                              7.29e-16                              7.29e-16
+   profile sigma_max(E(f)) dB re F(0), case 'acoustic, error weighted to 0-24.1k':
+     f=    4995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -51.0
+     f=   14995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -38.4
+     f=   18995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -35.3
+     f=   19995  floor   -85.0  LPF22.05   -85.0  LPF21.025   -85.0  LPF20   -85.0  WienerTrue   -85.0  WienerYY   -34.7
+     f=   20495  floor   -28.8  LPF22.05   -28.8  LPF21.025   -28.8  LPF20   -27.3  WienerTrue   -28.8  WienerYY   -27.7
+     f=   20995  floor   -28.5  LPF22.05   -28.5  LPF21.025   -28.5  LPF20   -27.5  WienerTrue   -28.5  WienerYY   -27.9
+     f=   21495  floor   -28.3  LPF22.05   -28.0  LPF21.025   -27.8  LPF20   -27.8  WienerTrue   -28.3  WienerYY   -27.9
+     f=   21995  floor   -28.0  LPF22.05   -28.0  LPF21.025   -28.0  LPF20   -28.0  WienerTrue   -28.0  WienerYY   -28.0
+
+=== model bright, ADC sharp, 24-bit source.  Worst-case gain sup sigma_max(E) in dB re the model's peak amplitude F(0); per target/weighting
+design                                         acoustic, all freq < 352.8k    bandlimited(fs/2) target, all freq     acoustic, error weighted to 0-20k   acoustic, error weighted to 0-24.1k
+ideal LPF 22.05k                            -27.9 dB @ 21.66k H2  -38.8 dBFS        -27.9 dB @ 21.66k H2  -50.1 dBFS       -133.1 dB @ 19.91k H2 -141.9 dBFS        -27.9 dB @ 21.66k H2  -45.4 dBFS
+ideal LPF 21.025k                           -27.5 dB @ 21.04k H2  -38.7 dBFS        -27.5 dB @ 21.04k H2  -49.3 dBFS       -133.1 dB @ 19.91k H2 -141.9 dBFS        -27.5 dB @ 21.04k H2  -45.1 dBFS
+ideal LPF 20k                               -27.0 dB @ 20.00k H2  -38.3 dBFS        -27.0 dB @ 20.00k H2  -46.2 dBFS       -133.1 dB @ 19.91k H2 -141.9 dBFS        -27.0 dB @ 20.00k H2  -43.6 dBFS
+Wiener, true ADC model                      -28.0 dB @ 21.93k H2  -39.0 dBFS        -28.0 dB @ 21.93k H2  -58.0 dBFS       -133.1 dB @ 19.86k H2 -141.9 dBFS        -28.0 dB @ 21.93k H2  -46.8 dBFS
+Wiener, no-ADC model (YY-type)              -27.7 dB @ 20.61k H2  -38.0 dBFS        -27.8 dB @ 21.59k H2  -44.6 dBFS        -34.7 dB @ 20.00k H2  -49.4 dBFS        -27.7 dB @ 20.61k H2  -43.4 dBFS
+Parrott floor (H-inf optimum)               -28.0 dB @ 21.93k                       -28.0 dB @ 21.93k                      -133.1 dB @ 19.86k                       -28.0 dB @ 21.93k               
+  [check] max rel. gap Wiener-floor                               4.34e-16                              9.11e-16                              7.29e-16                              7.29e-16

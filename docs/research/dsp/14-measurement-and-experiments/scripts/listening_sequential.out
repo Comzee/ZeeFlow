@@ -1,0 +1,31 @@
+1. false alarms when stopping at the first p<0.05, looking after every trial from the 5th
+   up to  16 trials: 0.088
+   up to  25 trials: 0.113
+   up to  50 trials: 0.158
+   up to 100 trials: 0.202
+   up to 200 trials: 0.245
+2. Wald, H1 p1, alpha .05, beta .2, cap 60 (cap reached = not heard)
+   p1 0.70: false alarm 0.043, mean 17.8 trials if inaudible; power 0.795, mean 25.5 trials if p=p1; undecided at the cap 0.026 / 0.051
+   p1 0.75: false alarm 0.045, mean 11.6 trials if inaudible; power 0.847, mean 17.0 trials if p=p1; undecided at the cap 0.003 / 0.006
+   p1 0.80: false alarm 0.049, mean 7.6 trials if inaudible; power 0.860, mean 11.4 trials if p=p1; undecided at the cap 0.000 / 0.000
+3. anytime-valid: stop when the mixture ratio passes 20 (Ville: false alarm under 0.05 whatever the stopping rule)
+   cap  40: false alarm 0.024; power at p=.70 0.561, .75 0.794, .80 0.941, .90 1.000
+   cap  60: false alarm 0.026; power at p=.70 0.729, .75 0.924, .80 0.991, .90 1.000
+   cap 100: false alarm 0.029; power at p=.70 0.929, .75 0.995, .80 1.000, .90 1.000
+   10/20: anytime upper limit p<=0.796 (heard on at most 59 %); fixed-length limit 0.698 (40 %)
+   20/40: anytime upper limit p<=0.727 (heard on at most 45 %); fixed-length limit 0.639 (28 %)
+   30/60: anytime upper limit p<=0.693 (heard on at most 39 %); fixed-length limit 0.613 (23 %)
+   50/100: anytime upper limit p<=0.655 (heard on at most 31 %); fixed-length limit 0.586 (17 %)
+   200/400: anytime upper limit p<=0.584 (heard on at most 17 %); fixed-length limit 0.542 (8 %)
+4. after a Wald stop for 'not heard' (p1 .75): how often the fixed-length 95 % limit misses the true p, among those stops
+   true p 0.55: stops 'not heard' 0.885 of runs; limit misses in 0.000 of those (0.000 of all runs); the anytime limit misses in 0.000 of all runs
+   true p 0.60: stops 'not heard' 0.749 of runs; limit misses in 0.000 of those (0.000 of all runs); the anytime limit misses in 0.000 of all runs
+   true p 0.65: stops 'not heard' 0.543 of runs; limit misses in 0.079 of those (0.043 of all runs); the anytime limit misses in 0.000 of all runs
+   true p 0.70: stops 'not heard' 0.321 of runs; limit misses in 0.084 of those (0.027 of all runs); the anytime limit misses in 0.000 of all runs
+   true p 0.75: stops 'not heard' 0.153 of runs; limit misses in 0.598 of those (0.091 of all runs); the anytime limit misses in 0.000 of all runs
+5. lapses: listener who hears it on every trial but answers at random on a share g of them; power of the fixed 23-trial test (16 right needed) for true p .75
+   g 0.00: p 0.750, power 0.804; trials needed for 0.8: 23
+   g 0.05: p 0.737, power 0.762; trials needed for 0.8: 28
+   g 0.10: p 0.725, power 0.716; trials needed for 0.8: 30
+   g 0.20: p 0.700, power 0.618; trials needed for 0.8: 37
+6. ordered chain, stop at the first pair not heard: familywise false alarm stays at 0.05; power to reach and pass pair m at 0.8 each: 1: 0.80, 2: 0.64, 3: 0.51, 4: 0.41, 5: 0.33

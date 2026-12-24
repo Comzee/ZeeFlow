@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-cascade"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Classic rate-change filters: two recursive ones, a plain FIR in three phases, and a cascade of doublings of any length"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+rustfft = "6.4"
+
+[dev-dependencies]
+dsp-convolver = { path = "../dsp-convolver" }

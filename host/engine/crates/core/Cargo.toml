@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "engine-core"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The host's player core: loader, DSP chain, ring and sender behind the control server's Engine trait"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+# Only for the volume and the fade (dsp_basic::gain) and plain rounding. Every other part comes by name from the registry.
+dsp-basic = { path = "../dsp-basic" }
+# Only for the end of a DSD stream.
+dsp-seam = { path = "../dsp-seam" }
+engine-control = { path = "../control" }
+engine-loader = { path = "../loader" }
+engine-sender = { path = "../sender" }
+
+[dev-dependencies]
+# The limiter that sees both channels, in its place before the quantiser and the modulator.
+dsp-level = { path = "../dsp-level" }
+# The end of a DSD stream, with the modulator that is recommended.
+dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }
+
+[features]
+# Development only: log what the worker does to stderr. Without it the crate writes nothing.
+debug-log = []
+
+# Counts allocations of the whole process: libtest's own threads would be counted too.
+[[test]]
+name = "alloc"
+path = "tests/alloc.rs"
+harness = false

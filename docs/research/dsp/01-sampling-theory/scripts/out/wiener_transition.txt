@@ -1,0 +1,6 @@
+slope +0 dB/oct, noise -60 dB: error re target, 19-22.05k: pass  -13.0 dB, 1/H  -11.8 dB, cut20k   -1.7 dB, Wiener  -13.5 dB | 21-22.05k: pass   -8.4, 1/H   -7.2, cut20k    0.0, Wiener   -8.8
+slope +0 dB/oct, noise -90 dB: error re target, 19-22.05k: pass  -13.0 dB, 1/H  -11.8 dB, cut20k   -1.7 dB, Wiener  -13.5 dB | 21-22.05k: pass   -8.4, 1/H   -7.2, cut20k    0.0, Wiener   -8.8
+slope -12 dB/oct, noise -60 dB: error re target, 19-22.05k: pass  -14.3 dB, 1/H  -13.3 dB, cut20k   -2.2 dB, Wiener  -14.9 dB | 21-22.05k: pass   -8.8, 1/H   -7.8, cut20k    0.0, Wiener   -9.4
+slope -12 dB/oct, noise -90 dB: error re target, 19-22.05k: pass  -14.3 dB, 1/H  -13.3 dB, cut20k   -2.2 dB, Wiener  -14.9 dB | 21-22.05k: pass   -8.8, 1/H   -7.8, cut20k    0.0, Wiener   -9.4
+slope -24 dB/oct, noise -60 dB: error re target, 19-22.05k: pass  -15.7 dB, 1/H  -14.9 dB, cut20k   -2.7 dB, Wiener  -16.4 dB | 21-22.05k: pass   -9.2, 1/H   -8.4, cut20k    0.0, Wiener   -9.9
+slope -24 dB/oct, noise -90 dB: error re target, 19-22.05k: pass  -15.7 dB, 1/H  -14.9 dB, cut20k   -2.7 dB, Wiener  -16.4 dB | 21-22.05k: pass   -9.2, 1/H   -8.4, cut20k    0.0, Wiener   -9.9

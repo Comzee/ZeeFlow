@@ -1,0 +1,98 @@
+Output rate 44100 Hz; last stage modelled at 88200 Hz
+
+== halfband 0.4535/0.5465 (AK5394A/AK5397 sharp, PCM4222 classic): 131 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB    0.00   -0.00   -0.00   -0.43   -1.93   -5.51
+alias dB     -128.3  -112.0  -100.7   -26.3   -14.0    -6.6
+|H(f)|+|H(fs-f)| 1.000 1.000 1.000 1.000 1.000 1.000
+gain at fs/2 = -6.02 dB; -6 dB point = 0.5000 fs = 22.05 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =  -16.2 dB; in 21-22.05k =   -9.6 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =  -17.0 dB; in 21-22.05k =   -9.9 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -18.8 dB; in 21-22.05k =  -10.6 dB
+
+== Cirrus CS5361/CS5381/CS5368 single-speed 0.47/0.58: 87 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB   -0.00    0.00   -0.00   -0.06   -0.45   -1.56
+alias dB      -97.8   -54.3   -23.3    -8.5    -4.4    -1.9
+|H(f)|+|H(fs-f)| 1.000 1.002 1.068 1.368 1.551 1.638
+gain at fs/2 = -1.73 dB; -6 dB point = 0.5174 fs = 22.82 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =   -8.9 dB; in 21-22.05k =   -3.9 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =   -9.8 dB; in 21-22.05k =   -4.3 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -11.7 dB; in 21-22.05k =   -5.1 dB
+
+== AKM AK5578/AK5558 sharp 0.458/0.581: 71 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB    0.00   -0.00    0.00   -0.34   -1.10   -2.58
+alias dB      -96.7   -48.2   -22.6    -9.6    -5.7    -3.0
+|H(f)|+|H(fs-f)| 1.000 1.004 1.074 1.293 1.402 1.452
+gain at fs/2 = -2.78 dB; -6 dB point = 0.5137 fs = 22.65 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =   -9.9 dB; in 21-22.05k =   -4.5 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =  -10.8 dB; in 21-22.05k =   -4.8 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -12.6 dB; in 21-22.05k =   -5.6 dB
+
+== AKM AK5578 slow roll-off 0.26/0.76: 31 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB   -0.77   -1.43   -2.44   -3.89   -4.80   -5.84
+alias dB      -21.0   -16.1   -12.0    -8.7    -7.3    -6.1
+|H(f)|+|H(fs-f)| 1.004 1.005 1.006 1.007 1.007 1.007
+gain at fs/2 = -5.96 dB; -6 dB point = 0.5006 fs = 22.08 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =   -7.5 dB; in 21-22.05k =   -2.8 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =   -8.7 dB; in 21-22.05k =   -3.2 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -11.0 dB; in 21-22.05k =   -4.0 dB
+
+== TI PCM4222 low group delay 0.4167/0.5833: 67 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB    0.00   -0.02   -0.35   -1.86   -3.43   -5.74
+alias dB     -105.4   -52.5   -28.0   -14.3    -9.7    -6.3
+|H(f)|+|H(fs-f)| 1.000 1.000 1.000 1.000 1.000 1.000
+gain at fs/2 = -6.02 dB; -6 dB point = 0.5000 fs = 22.05 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =  -12.9 dB; in 21-22.05k =   -6.0 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =  -13.9 dB; in 21-22.05k =   -6.4 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -15.8 dB; in 21-22.05k =   -7.2 dB
+
+== TI PCM1865 0.454/0.583: 71 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB    0.00   -0.00   -0.00   -0.53   -1.47   -3.16
+alias dB     -123.2   -48.9   -23.9   -10.6    -6.5    -3.6
+|H(f)|+|H(fs-f)| 1.000 1.003 1.063 1.235 1.318 1.355
+gain at fs/2 = -3.38 dB; -6 dB point = 0.5109 fs = 22.53 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =  -10.5 dB; in 21-22.05k =   -4.9 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =  -11.5 dB; in 21-22.05k =   -5.2 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -13.3 dB; in 21-22.05k =   -6.0 dB
+
+== Crystal CS5397 non-aliasing 0.3958/0.4979: 105 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB   -0.33   -4.19  -16.06  -41.49  -64.48  -122.35
+alias dB     -125.7  -117.2  -137.6  -119.5  -120.2  -120.0
+|H(f)|+|H(fs-f)| 0.963 0.618 0.157 0.008 0.001 0.000
+gain at fs/2 = -116.99 dB; -6 dB point = 0.4360 fs = 19.23 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k = -109.1 dB; in 21-22.05k =  -69.8 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k = -110.8 dB; in 21-22.05k =  -70.3 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k = -114.1 dB; in 21-22.05k =  -71.5 dB
+
+== ESS ES9822PRO linear apodizing (-3dB 0.44, -108 at 0.50): 127 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB   -0.00   -0.38   -6.51  -27.18  -47.87  -93.24
+alias dB     -109.3  -135.5  -110.3  -109.2  -113.3  -110.6
+|H(f)|+|H(fs-f)| 0.999 0.957 0.473 0.044 0.004 0.000
+gain at fs/2 = -108.32 dB; -6 dB point = 0.4526 fs = 19.96 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k = -106.3 dB; in 21-22.05k =  -75.6 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k = -107.9 dB; in 21-22.05k =  -76.1 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k = -111.1 dB; in 21-22.05k =  -77.3 dB
+
+== ESS ES9822PRO linear fast (-3dB 0.49, -115 at 0.54): 179 taps at 2fs
+f_out kHz:       18      19      20      21    21.5    22.0
+passband dB   -0.00    0.00   -0.00   -0.15   -1.34   -5.39
+alias dB     -119.9  -122.1  -119.9   -35.5   -16.9    -6.7
+|H(f)|+|H(fs-f)| 1.000 1.000 1.000 1.000 0.999 0.999
+gain at fs/2 = -6.03 dB; -6 dB point = 0.5000 fs = 22.05 kHz
+  model spectrum    6 dB/oct above 4k: alias/signal in 19-22.05k =  -17.3 dB; in 21-22.05k =  -11.0 dB
+  model spectrum   12 dB/oct above 4k: alias/signal in 19-22.05k =  -18.1 dB; in 21-22.05k =  -11.3 dB
+  model spectrum   24 dB/oct above 4k: alias/signal in 19-22.05k =  -19.8 dB; in 21-22.05k =  -12.0 dB
+
+== CIC sinc^5, decimate 8, from 64fs to 8fs (fs = 44.1k)
+  droop at 20.00 kHz: -0.2262 dB
+  droop at 22.05 kHz: -0.2751 dB
+  band folding onto 0-20k around 352.8 kHz: attenuation >= 121.3 dB
+  band folding onto 0-20k around 705.6 kHz: attenuation >= 149.4 dB
+  band folding onto 0-20k around 1058.4 kHz: attenuation >= 161.6 dB

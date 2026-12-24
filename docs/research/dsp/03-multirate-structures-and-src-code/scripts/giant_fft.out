@@ -1,0 +1,10 @@
+44.1k -> 48k, N = 602112 (13.65 s), M = 655360
+  Gaussian-envelope tone     997 Hz: peak error brick -218.6 dB, cosine -219.6 dB, kaiser -219.9 dB
+  Gaussian-envelope tone   15000 Hz: peak error brick -195.1 dB, cosine -195.1 dB, kaiser -195.1 dB
+  Gaussian-envelope tone   19990 Hz: peak error brick -193.8 dB, cosine -193.8 dB, kaiser -193.7 dB
+  switched tone     997 Hz, peak error at least 1, 5, 20, 100, 500 ms inside: brick -73.0 -86.1 -97.9 -111.7 -124.9 | cosine -100.2 -140.7 -175.7 -214.5 -219.5 | kaiser -83.6 -219.6 -219.6 -219.6 -219.6
+  switched tone   15000 Hz, peak error at least 1, 5, 20, 100, 500 ms inside: brick -44.9 -57.9 -69.7 -83.5 -96.8 | cosine -71.6 -112.2 -147.2 -186.6 -198.1 | kaiser -55.3 -195.0 -195.0 -195.0 -198.1
+  switched tone   19990 Hz, peak error at least 1, 5, 20, 100, 500 ms inside: brick -33.5 -46.5 -58.3 -72.1 -85.4 | cosine -53.5 -81.7 -107.6 -143.6 -183.4 | kaiser -42.1 -187.5 -191.6 -191.6 -194.0
+  click on the last sample, brick: level in the first 1 ms -24.6 dB, first 10-20 ms -63.0 dB re the click
+  click on the last sample, cosine: level in the first 1 ms -21.1 dB, first 10-20 ms -128.4 dB re the click
+  click on the last sample, kaiser: level in the first 1 ms -21.0 dB, first 10-20 ms -232.2 dB re the click

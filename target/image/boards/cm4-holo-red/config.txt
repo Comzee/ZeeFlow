@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+# config.txt: what the firmware does before Linux starts (every image of this board; config-live.txt is added for the live image).
+arm_64bit=1
+kernel=kernel8.img
+initramfs initramfs.zst followkernel
+disable_splash=1
+boot_delay=0
+# The chip's own audio output off: the DAC is the only one.
+dtparam=audio=off
+# The LEDs of this carrier: no blinking with the card, network LEDs off.
+dtparam=act_led_trigger=none
+dtparam=act_led_activelow=on
+dtparam=pwr_led_trigger=default-on
+dtparam=pwr_led_activelow=off
+dtparam=eth_led0=4
+dtparam=eth_led1=4
+# Do not add gpu_mem=16: it asks for other firmware files (start4cd.elf), and without them this board does not start and says nothing.

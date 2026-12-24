@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-basic"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A small textbook set of DSP parts: Kaiser filters, volume, limiter, dither, a simple noise shaper"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }

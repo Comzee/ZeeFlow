@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-seam"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Changes in the middle of the music without a gap or a click: another filter, a track of another rate, the end of a DSD stream"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+
+[dev-dependencies]
+dsp-basic = { path = "../dsp-basic" }
+dsp-classic-sinc = { path = "../dsp-classic-sinc" }
+dsp-convolver = { path = "../dsp-convolver" }
+dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }
+dsp-long-sinc = { path = "../dsp-long-sinc" }
+dsp-short = { path = "../dsp-short" }

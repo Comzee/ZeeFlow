@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# zf-upnp-run NAME: keep one service of the UPnP renderer image running, from the inittab: start it, and start it again 3 s
+# after it exits. Our init reboots the system when a respawned program exits 5 times in a minute, which is right for a receiver that
+# cannot run and wrong for a renderer waiting for the network; so the init respawns this loop, which never exits, and the loop starts
+# the program. Everything but the module's refill runs on CPU 0 (the boot line isolates CPU 1; taskset says it again).
+# Output goes to /run/log/NAME.log (RAM; zf-upnp-run trim keeps each file under 1 MiB).
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+name=$1
+mkdir -p /run/log
+case $name in
+    trim)
+        while :; do
+            for f in /run/log/*.log; do
+                [ -f "$f" ] || continue
+                [ "$(stat -c %s "$f")" -gt 1048576 ] || continue
+                tail -c 262144 "$f" > /run/log/.trim && cat /run/log/.trim > "$f"; rm -f /run/log/.trim
+            done
+            sleep 600
+        done ;;
+    mpd) set -- taskset -c 0 /usr/bin/mpd --no-daemon --stderr /run/mpd.conf ;;
+    upmpdcli)
+        # the renderer announces the address it finds at its start: wait for the lease
+        while [ ! -s /run/dhcp.ip ]; do sleep 1; done
+        set -- taskset -c 0 /usr/bin/upmpdcli -c /run/upmpdcli.conf ;;
+    ntpd)
+        # a Pi has no clock that runs without power and TLS needs the date: the lease's time servers when it names any, then public ones.
+        # Asked every 10 s until one answers, then every 6 hours (the image's busybox has no ntpd: usr/bin/zf-sntp is ours).
+        while [ ! -s /run/dhcp.ip ]; do sleep 1; done
+        while :; do
+            # shellcheck disable=SC2046  # the servers are separate words
+            if taskset -c 0 /usr/bin/zf-sntp $(cat /run/dhcp.ntp 2> /dev/null) time.cloudflare.com 0.pool.ntp.org time.google.com >> /run/log/ntpd.log 2>&1; then sleep 21600; else sleep 10; fi
+        done ;;
+    dropbear)
+        # an image with a key takes keys only (-s); one without lets root in with no password (-B) until `zf-upnp passwd` sets one
+        login=-B
+        [ ! -s /root/.ssh/authorized_keys ] || login=-s
+        set -- /usr/sbin/dropbear -F "$login" -j -k -K 15 -p 22 -r /etc/dropbear/dropbear_ed25519_host_key ;;
+    *) echo "zf-upnp-run: unknown service $name" >&2; sleep 3600; exit 1 ;;
+esac
+while :; do
+    echo "zf-upnp-run: starting $*" >> "/run/log/$name.log"
+    "$@" >> "/run/log/$name.log" 2>&1
+    echo "zf-upnp-run: $name exited $?" >> "/run/log/$name.log"
+    sleep 3
+done

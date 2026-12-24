@@ -1,0 +1,41 @@
+14 signals (12 full-scale tones 50 Hz to 23541.6 Hz, one pair, the five tones of ladder_replica.py), 1024 outputs each; rms error dBFS per signal
+
+N = 19777, D = 23.61, beta = pi D/2 = 37.08
+   reference at 640 against 1000 bits: worst difference -3809 dBFS
+   filter alone (640-bit arithmetic)              five tones   -354.0   median   -364.1   worst case   -339.9   largest sample   -333.8
+   binary64, outer taps first                     five tones   -327.6   median   -322.9   worst case   -318.9   largest sample   -305.6
+   binary64, index order                          five tones   -308.5   median   -303.5   worst case   -302.4   largest sample   -290.5
+   24-bit input, plain rounding                   five tones   -148.8   median   -148.8   worst case   -147.6   largest sample   -140.9
+   24-bit input, TPDF dither                      five tones   -145.0   median   -144.6   worst case   -143.7   largest sample   -135.2
+   16-bit input, plain rounding                   five tones   -101.3   median   -101.3   worst case    -99.6   largest sample    -92.5
+   16-bit input, TPDF dither                      five tones    -95.4   median    -96.4   worst case    -95.4   largest sample    -86.2
+
+N = 23841, D = 28.46, beta = pi D/2 = 44.71
+   reference at 640 against 1000 bits: worst difference -3809 dBFS
+   filter alone (640-bit arithmetic)              five tones   -421.0
+   exact integers, 66 x 88 fraction bits -> 88    five tones   -407.8   median   -407.8   worst case   -404.0   largest sample   -395.3
+   exact integers, 65 x 87 fraction bits -> 87    five tones   -402.2   median   -402.3   worst case   -398.3   largest sample   -392.2
+
+N = 48417, D = 57.80, beta = pi D/2 = 90.79
+   reference at 640 against 1000 bits: worst difference -3809 dBFS
+   filter alone (640-bit arithmetic)              five tones   -824.4
+   exact integers, 128 x 128 fraction bits -> 128 five tones   -756.4   median   -749.6   worst case   -747.4   largest sample   -739.1
+   exact integers, 127 x 127 fraction bits -> 127 five tones   -751.5   median   -744.3   worst case   -741.1   largest sample   -730.3
+
+N = 60033, D = 71.66, beta = pi D/2 = 112.57
+   reference at 640 against 1000 bits: worst difference -3809 dBFS
+   filter alone (640-bit arithmetic)              five tones  -1014.5
+   exact integers, 160 x 160 fraction bits -> 160 five tones   -949.4   median   -942.8   worst case   -939.7   largest sample   -931.2
+   exact integers, 167 x 167 fraction bits -> 167 five tones   -990.9   median   -984.5   worst case   -980.3   largest sample   -972.3
+   exact integers, 168 x 168 fraction bits -> 168 five tones   -996.2   median   -990.4   worst case   -987.5   largest sample   -978.4
+   exact integers, 176 x 176 fraction bits -> 176 five tones  -1014.5   median  -1027.0   worst case  -1000.4   largest sample   -994.2
+   24-bit input, plain rounding                   five tones   -148.8   median   -148.8   worst case   -147.6   largest sample   -140.8
+   24-bit input, TPDF dither                      five tones   -143.8   median   -144.5   worst case   -143.8   largest sample   -133.8
+   16-bit input, plain rounding                   five tones   -101.3   median   -101.3   worst case    -99.6   largest sample    -92.5
+   16-bit input, TPDF dither                      five tones    -96.6   median    -96.2   worst case    -95.0   largest sample    -86.3
+
+N = 58817, D = 70.21, beta = pi D/2 = 110.29
+   reference at 640 against 1000 bits: worst difference -3809 dBFS
+   filter alone (640-bit arithmetic)              five tones   -994.7   median  -1012.0   worst case   -980.5   largest sample   -974.3
+   exact integers, 175 x 175 fraction bits -> 175 five tones   -994.7   median  -1012.2   worst case   -980.5   largest sample   -974.3
+   exact integers, 191 x 191 fraction bits -> 191 five tones   -994.7   median  -1012.0   worst case   -980.5   largest sample   -974.3

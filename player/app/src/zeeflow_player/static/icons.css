@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: MIT */
+/* ============================================================
+   ZeeFlow Player — shared icon system. CSS-mask icons over
+   currentColor; the union of what both shells use, defined once.
+   Each SVG file names its source: Feather (MIT) or our own.
+   ============================================================ */
+
+.icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    background: currentColor;
+    -webkit-mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    vertical-align: -0.125em;
+    flex-shrink: 0;
+}
+
+.icon-play { -webkit-mask-image: url('/static/icons/svg/play.svg'); mask-image: url('/static/icons/svg/play.svg'); }
+.icon-pause { -webkit-mask-image: url('/static/icons/svg/pause.svg'); mask-image: url('/static/icons/svg/pause.svg'); }
+.icon-stop { -webkit-mask-image: url('/static/icons/svg/stop.svg'); mask-image: url('/static/icons/svg/stop.svg'); }
+.icon-previous { -webkit-mask-image: url('/static/icons/svg/previous.svg'); mask-image: url('/static/icons/svg/previous.svg'); }
+.icon-next { -webkit-mask-image: url('/static/icons/svg/next.svg'); mask-image: url('/static/icons/svg/next.svg'); }
+.icon-heart { -webkit-mask-image: url('/static/icons/svg/heart-outline.svg'); mask-image: url('/static/icons/svg/heart-outline.svg'); }
+.icon-heart-filled { -webkit-mask-image: url('/static/icons/svg/heart-filled.svg'); mask-image: url('/static/icons/svg/heart-filled.svg'); }
+.icon-volume { -webkit-mask-image: url('/static/icons/svg/volume.svg'); mask-image: url('/static/icons/svg/volume.svg'); }
+.icon-volume-mute { -webkit-mask-image: url('/static/icons/svg/volume-mute.svg'); mask-image: url('/static/icons/svg/volume-mute.svg'); }
+.icon-lyrics { -webkit-mask-image: url('/static/icons/svg/lyrics.svg'); mask-image: url('/static/icons/svg/lyrics.svg'); }
+.icon-search { -webkit-mask-image: url('/static/icons/svg/search.svg'); mask-image: url('/static/icons/svg/search.svg'); }
+.icon-close { -webkit-mask-image: url('/static/icons/svg/close.svg'); mask-image: url('/static/icons/svg/close.svg'); }
+.icon-plus { -webkit-mask-image: url('/static/icons/svg/plus.svg'); mask-image: url('/static/icons/svg/plus.svg'); }
+.icon-chevron-down { -webkit-mask-image: url('/static/icons/svg/chevron-down.svg'); mask-image: url('/static/icons/svg/chevron-down.svg'); }
+.icon-arrow-back { -webkit-mask-image: url('/static/icons/svg/arrow-back.svg'); mask-image: url('/static/icons/svg/arrow-back.svg'); }
+.icon-radio { -webkit-mask-image: url('/static/icons/svg/radio.svg'); mask-image: url('/static/icons/svg/radio.svg'); }
+.icon-shuffle { -webkit-mask-image: url('/static/icons/svg/shuffle.svg'); mask-image: url('/static/icons/svg/shuffle.svg'); }
+.icon-repeat { -webkit-mask-image: url('/static/icons/svg/repeat.svg'); mask-image: url('/static/icons/svg/repeat.svg'); }
+.icon-repeat-one { -webkit-mask-image: url('/static/icons/svg/repeat-one.svg'); mask-image: url('/static/icons/svg/repeat-one.svg'); }
+.icon-settings { -webkit-mask-image: url('/static/icons/svg/settings.svg'); mask-image: url('/static/icons/svg/settings.svg'); }
+.icon-library { -webkit-mask-image: url('/static/icons/svg/library.svg'); mask-image: url('/static/icons/svg/library.svg'); }
+.icon-discover { -webkit-mask-image: url('/static/icons/svg/discover.svg'); mask-image: url('/static/icons/svg/discover.svg'); }
+.icon-folder { -webkit-mask-image: url('/static/icons/svg/folder.svg'); mask-image: url('/static/icons/svg/folder.svg'); }
+.icon-queue { -webkit-mask-image: url('/static/icons/svg/queue.svg'); mask-image: url('/static/icons/svg/queue.svg'); }
+.icon-video { -webkit-mask-image: url('/static/icons/svg/video.svg'); mask-image: url('/static/icons/svg/video.svg'); }
+
+/* A pressed button whose answer is still on its way (busyWhile in core/dom.js) */
+@keyframes busy { from { opacity: 1; } to { opacity: 0.4; } }
+[aria-busy="true"] { animation: busy 0.5s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { [aria-busy="true"] { animation: none; opacity: 0.5; } }

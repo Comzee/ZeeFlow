@@ -1,0 +1,16 @@
+1. edge at fs/4: theorem, isolated-edge formula, Remez, best Kaiser (dB)
+  N=203 D= 4.0: theorem  -70.54  isolated  -70.54  Remez  -71.01  Kaiser  -65.12  Kaiser-isolated  5.42
+  N=203 D= 6.0: theorem  -99.69  isolated  -99.59  Remez -100.01  Kaiser  -94.25  Kaiser-isolated  5.33
+  N=203 D= 8.0: theorem -128.42  isolated -128.12  Remez     nan  Kaiser -122.10  Kaiser-isolated  6.02
+  N=203 D=10.0: theorem -156.98  isolated -156.38  Remez -157.01  Kaiser -150.26  Kaiser-isolated  6.12
+  N=403 D= 4.0: theorem  -70.53  isolated  -70.54  Remez  -71.00  Kaiser  -65.16  Kaiser-isolated  5.38
+  N=403 D= 6.0: theorem  -99.60  isolated  -99.59  Remez  -99.93  Kaiser  -94.09  Kaiser-isolated  5.50
+  N=403 D= 8.0: theorem -128.19  isolated -128.12  Remez -128.39  Kaiser -122.15  Kaiser-isolated  5.98
+  N=403 D=10.0: theorem -156.52  isolated -156.38  Remez     nan  Kaiser -150.38  Kaiser-isolated  6.00
+2. exponent beta/(dw/2) for real filters, and dB error at 200 dB from using pi D/2
+  20-22.05k at 88.2k    : ratio 1.000893  -> +0.18 dB at 200 dB
+  20-22.05k at 705.6k   : ratio 1.000304  -> +0.06 dB at 200 dB
+  21-22.05k at 705.6k   : ratio 1.000076  -> +0.02 dB at 200 dB
+  20-24.1k at 705.6k    : ratio 1.001112  -> +0.22 dB at 200 dB
+  20-60k at 705.6k      : ratio 1.038201  -> +7.64 dB at 200 dB
+  quarter-band 0.2-0.3  : ratio 1.016867  -> +3.37 dB at 200 dB

@@ -1,0 +1,765 @@
+// SPDX-License-Identifier: MIT
+//! The host's player core: what stands behind the control server's `Engine` trait.
+//!
+//! ```text
+//! control calls ──> model, commands ──> worker thread ──> ring ──> pull callback ──> sender
+//!                                       loader's track in RAM, DSP chain    (real-time thread)
+//! ```
+//!
+//! - **The control side** (every `Engine` call) changes the model and hands the worker commands. It never waits for a
+//!   fetch, a filter's design or a connection.
+//! - **The worker** (`worker.rs`) owns the DSP chain (`chain.rs`) and keeps the ring filled.
+//! - **The callback** (`audio.rs`) takes finished words out of the ring (`ring.rs`) when the target asks. It takes no lock
+//!   and allocates nothing.
+//! - **An output is opened by the three steps of `engine_control::engine::activate`** and in no other way. After
+//!   `mute_and_retire` nothing can be sent.
+//!
+//! Which DSP parts there are is the caller's choice: it fills a `dsp_api::Registry`, and [`OutputConfig`] names them.
+
+mod audio;
+mod chain;
+mod choice;
+mod ring;
+mod shared;
+pub mod speed;
+mod worker;
+
+use audio::{Events, PullSource};
+use choice::{Choice, Parts};
+use dsp_api::Registry;
+use engine_control::engine::{Apply, Capabilities, Dsp, DspKind, DspOption, EndpointPermit, Engine, EngineError, Gain, Id, Item, ItemId, Level, Load, Output, OutputLimits, PlaysOn, Start, State, Status};
+use engine_loader::{ListError, Loader, SlotView};
+use engine_sender::{OutputOptions, Sender};
+use ring::Kind;
+use shared::*;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::*};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// The highest rate the sender sends.
+pub const HIGHEST_RATE_HZ: u32 = 768_000;
+/// The name in the config for "no part here".
+pub const NONE: &str = "none";
+
+const TOO_LONG: &str = "the list is longer than max_queue_items";
+
+/// One output: where it is and what is done to its music.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutputConfig {
+    /// For messages.
+    pub id: String,
+    /// `zeeflow:<IPv4>:<port>[?pace=<bytes/s>]`.
+    pub endpoint: String,
+    /// The highest rate its DAC takes. Nothing above it is ever sent; a source above it is refused.
+    pub max_rate_hz: u32,
+    /// The DAC's word length, 16 to 32.
+    pub bits: u32,
+    /// Names from the registry, or [`NONE`]: the choice until the listener makes another. With a filter, music goes out at the
+    /// highest rate up to `max_rate_hz`. The first is for music of 44.1 and 48 kHz, the second for higher rates.
+    pub filter: String,
+    pub filter_hires: String,
+    pub dither: String,
+    /// In this order, after the volume.
+    pub processes: Vec<String>,
+    /// `None`: the DAC takes no DSD.
+    pub dsd: Option<DsdOutput>,
+    /// The format to begin with, by its id for the listener ("pcm384", "source", "dsd256"). `None`: the highest PCM.
+    pub format: Option<String>,
+    pub limits: OutputLimits,
+    /// The target takes the whole track into its memory first (`protocol/design.md`).
+    pub preload: bool,
+}
+
+/// What a DAC takes of DSD.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DsdOutput {
+    /// `Format::DsdU32` (native) or `Format::Dop`.
+    pub wire: engine_sender::Format,
+    /// 64 to 1024, for DSD64 to DSD1024.
+    pub highest: u32,
+    /// The name of the modulator, until the listener chooses another.
+    pub modulator: String,
+}
+
+/// What the engine is made from.
+pub struct Config {
+    /// In the order of the control server's list.
+    pub outputs: Vec<OutputConfig>,
+    pub registry: Registry,
+    pub loader: engine_loader::Config,
+    /// The sender's thread asks for `SCHED_FIFO` 99; a start that does not get it fails.
+    pub realtime: bool,
+    /// The processors the sender's stream thread and its event thread are pinned to.
+    pub output_cpu: Option<u32>,
+    pub event_cpu: Option<u32>,
+    /// Each channel's DSP on a thread of its own.
+    pub two_threads: bool,
+    /// Milliseconds of finished audio kept ready, 100 to 500. A pause or a volume change is heard this much later.
+    pub buffer_ms: u32,
+}
+
+/// The player core.
+pub struct CoreEngine {
+    sh: Arc<Shared>,
+    worker: Option<JoinHandle<()>>,
+    sender: Sender,
+    outputs: Vec<OutputConfig>,
+    registry: Registry,
+    speeds: speed::Speeds,
+    refuse_slow: bool,
+    two_threads: bool,
+    options: OutputOptions,
+    /// The output `enable_endpoint` enabled. Its endpoint is opened at the first play, so the host starts and switches
+    /// outputs with the target switched off.
+    enabled: Option<Output>,
+    capabilities: Capabilities,
+    track_check: engine_loader::Config,
+}
+
+/// Looks an output's parts up and tries them at every rate this output can have, so that a setup that cannot work stops the
+/// host at its start and not the music later. Filters are not designed for it.
+fn parts_of(registry: &Registry, o: &OutputConfig) -> Result<Arc<Parts>, String> {
+    let at = |e: String| format!("output {}: {e}", o.id);
+    if !(44_100..=HIGHEST_RATE_HZ).contains(&o.max_rate_hz) {
+        return Err(at(format!("the highest rate is {} Hz; it can be 44100 to {HIGHEST_RATE_HZ}", o.max_rate_hz)));
+    }
+    Parts::new(registry, o, Choice::of(o).map_err(at)?).map(Arc::new).map_err(at)
+}
+
+impl CoreEngine {
+    /// The engine, muted: `engine_control::engine::activate` brings it to an output.
+    pub fn new(config: Config, sender: Sender) -> Result<CoreEngine, String> {
+        if config.outputs.is_empty() {
+            return Err("there is no output".into());
+        }
+        if !(100..=500).contains(&config.buffer_ms) {
+            return Err(format!("a buffer of {} ms: it can be 100 to 500", config.buffer_ms));
+        }
+        let parts = config.outputs.iter().map(|o| parts_of(&config.registry, o)).collect::<Result<Vec<_>, _>>()?;
+        let level = config.outputs[0].limits.start_db();
+        let sh = Arc::new(Shared {
+            generation: AtomicU64::new(0),
+            epoch: AtomicU64::new(1),
+            ring: ring::Ring::new(),
+            format: AtomicU32::new(engine_sender::Format::PcmS32.code()),
+            counters: Counters { sent_db: AtomicU32::new(level.to_bits()), ..Counters::default() },
+            handed: AtomicU64::new(0),
+            ahead: AtomicU64::new(0),
+            heard: AtomicU64::new(0),
+            cut: AtomicBool::new(false),
+            model: Mutex::new(Model {
+                cmds: VecDeque::new(),
+                issued: 0,
+                done: 0,
+                state: Transport::Stopped,
+                items: Vec::new(),
+                current: None,
+                play_serial: 0,
+                last_error: None,
+                start_paused: false,
+                start_s: None,
+                known: None,
+                far: None,
+                memory: vec![None; parts.len()],
+                first: 0,
+                loudest_db: level,
+                shown: (0, 0.0),
+                begun_s: 0.0,
+                parts,
+                playing: None,
+                profile: 0,
+                target_db: level,
+                made_db: None,
+                tracks: Vec::new(),
+                awaiting: false,
+                marked: false,
+                output_rate_hz: None,
+                frame_hz: 0,
+            }),
+            hist: Mutex::new(VecDeque::with_capacity(512)),
+            changed: Condvar::new(),
+            endpoint: Mutex::new(None),
+            loader: Loader::start(config.loader.clone()),
+            worker: OnceLock::new(),
+            shutdown: AtomicBool::new(false),
+            idle: Mutex::new(0),
+            idle_cv: Condvar::new(),
+            wants_wake: AtomicBool::new(false),
+            target_words: AtomicUsize::new(0),
+        });
+        let settings = worker::Settings { two_threads: config.two_threads, buffer_ms: config.buffer_ms };
+        let threads = |e: std::io::Error| format!("a DSP thread: {e}");
+        let w = worker::Worker::new(sh.clone(), settings).map_err(threads)?;
+        let join = chain::start_thread("dsp-0", move || w.run()).map_err(threads)?;
+        let _ = sh.worker.set(join.thread().clone());
+        Ok(CoreEngine {
+            sh,
+            worker: Some(join),
+            sender,
+            outputs: config.outputs,
+            registry: config.registry,
+            speeds: speed::Speeds::default(),
+            refuse_slow: false,
+            two_threads: config.two_threads,
+            options: OutputOptions { realtime: config.realtime, stream_cpu: config.output_cpu, event_cpu: config.event_cpu },
+            enabled: None,
+            capabilities: Capabilities {
+                formats: vec!["audio/flac".into()],
+                max_queue_items: config.loader.max_entries,
+                max_track_bytes: Some(config.loader.max_body_bytes),
+                features: vec!["trim".into(), "whole_track_in_ram".into()],
+            },
+            track_check: config.loader,
+        })
+    }
+
+    /// What the parts cost on this computer: from now on it is in the options. With `refuse` a choice that is too much for it is
+    /// refused; say so only if it was measured on the processor the DSP runs on.
+    pub fn set_speeds(&mut self, speeds: speed::Speeds, refuse: bool) {
+        self.speeds = speeds;
+        self.refuse_slow = refuse;
+    }
+    fn host(&self) -> choice::Host<'_> {
+        choice::Host { speeds: &self.speeds, refuse_slow: self.refuse_slow, two_threads: self.two_threads }
+    }
+
+    // ---- for tests and diagnostics ----
+
+    /// Waits until every load that is wanted has ended, the end of a stream is known and the worker has nothing left to do: every
+    /// command run, the ring at its target. `false` after `timeout`.
+    pub fn settle(&self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        if !self.sh.loader.wait_idle(timeout) {
+            return false;
+        }
+        // The sender tells of a stream's end a little later, on a thread of its own.
+        while lock(&self.sh.endpoint).as_ref().and_then(|e| e.out.status().ok()).is_some_and(|s| s.disconnects > self.sh.counters.ended.load(Acquire)) {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_micros(100));
+        }
+        let mut idle = lock(&self.sh.idle);
+        // The turn that is under way may have begun before the last change: wait for one that began after it.
+        let start = *idle;
+        while *idle < start + 2 {
+            if Instant::now() >= deadline {
+                return false;
+            }
+            self.sh.wake();
+            idle = self.sh.idle_cv.wait_timeout(idle, Duration::from_millis(5)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+        true
+    }
+    /// The sender this engine opens its outputs on.
+    pub fn sender(&self) -> &Sender {
+        &self.sender
+    }
+    /// Frames of silence made up because the ring was short.
+    pub fn underrun_frames(&self) -> u64 {
+        self.sh.counters.underrun_frames.load(Relaxed)
+    }
+    /// Times the stream carried silence because the next samples had not arrived.
+    pub fn waits(&self) -> u64 {
+        self.sh.counters.waits.load(Relaxed)
+    }
+    /// Bytes of RAM the loader's tracks take now.
+    pub fn held_bytes(&self) -> u64 {
+        self.sh.loader.snapshot().held_bytes
+    }
+
+    // ---- the control side's pieces ----
+
+    /// Everything that plays or loads is given up, now: the epoch moves on (work of the old one is dropped wherever it
+    /// is), the stream ends, the ring is emptied. Returns the new epoch, and the first frame that did not go out.
+    fn silence(&self) -> (u64, Option<shared::Heard>) {
+        let epoch = {
+            let mut m = lock(&self.sh.model);
+            self.sh.follow(&mut m);
+            self.sh.epoch.fetch_add(1, AcqRel) + 1
+        };
+        let mut ep = lock(&self.sh.endpoint);
+        if let Some(e) = ep.as_mut() {
+            e.end(&self.sh);
+        }
+        let left = self.sh.left();
+        if !ep.as_ref().is_some_and(|e| e.streaming) {
+            let _g = self.sh.ring.lock();
+            self.sh.ring.reset();
+        }
+        (epoch, left)
+    }
+
+    /// Opens the enabled output's endpoint unless it is open. Nothing is sent before a stream starts.
+    fn open_endpoint(&self) -> Result<(), EngineError> {
+        let Some(output) = self.enabled else { return Err(EngineError::OutputUnavailable("no output is active")) };
+        let mut ep = lock(&self.sh.endpoint);
+        if ep.is_none() {
+            let o = &self.outputs[output.index()];
+            let source = PullSource::new(self.sh.clone(), o.preload);
+            let out = self
+                .sender
+                .open_output(&o.endpoint, &self.options, source, Events { sh: self.sh.clone() })
+                .map_err(|_| EngineError::OutputUnavailable("the output did not open"))?;
+            // The callbacks of the one before are gone, and this one counts from 0.
+            let c = &self.sh.counters;
+            for n in [&c.ended, &c.played_out, &c.lost] {
+                n.store(0, Release);
+            }
+            *ep = Some(Endpoint { out, streaming: false, preload: o.preload });
+        }
+        Ok(())
+    }
+
+    /// Loads row `id`, of the new list if there is one, and plays it from there. The addresses have been checked.
+    fn play_row(&self, items: Option<&[Item]>, id: ItemId, position_s: f64, paused: bool, new_play: bool) -> Result<(), EngineError> {
+        let (epoch, _) = self.silence();
+        self.play_silenced(lock(&self.sh.model), epoch, items, id, position_s, paused, new_play)
+    }
+
+    /// The same, once everything is silent.
+    #[allow(clippy::too_many_arguments)]
+    fn play_silenced(&self, mut m: MutexGuard<'_, Model>, epoch: u64, items: Option<&[Item]>, id: ItemId, position_s: f64, paused: bool, new_play: bool) -> Result<(), EngineError> {
+        if let Some(items) = items {
+            self.set_list(&mut m, items, Some(id))?;
+        } else {
+            self.sh.loader.select(id.as_str()).map_err(|_| EngineError::NoSuchItem)?;
+        }
+        let known = m.tracks.first().or(m.known.as_ref()).filter(|t| !new_play && t.item_id == id).cloned();
+        worker::begin(&mut m, id, position_s, paused);
+        m.known = known;
+        if new_play {
+            m.play_serial += 1;
+            m.last_error = None;
+        }
+        self.sh.command(m, Cmd::Play { epoch });
+        Ok(())
+    }
+
+    fn check_items(&self, items: &[Item]) -> Result<(), EngineError> {
+        if items.len() > self.capabilities.max_queue_items {
+            return Err(EngineError::Busy(TOO_LONG));
+        }
+        match items.iter().find(|i| self.track_check.check(&i.url).is_err()) {
+            Some(i) => Err(EngineError::UrlNotAllowed(i.item_id)),
+            None => Ok(()),
+        }
+    }
+
+    /// Puts the new list into the loader and the model; with `start`, the loader goes to that row.
+    fn set_list(&self, m: &mut Model, items: &[Item], start: Option<ItemId>) -> Result<(), EngineError> {
+        let list: Vec<_> = items.iter().map(|i| engine_loader::Entry { id: i.item_id.as_str().into(), uri: i.url.clone() }).collect();
+        self.sh.loader.set_list(&list, start.as_ref().map(|s| s.as_str())).map_err(|e| match e {
+            ListError::Refused(i, _) => EngineError::UrlNotAllowed(items[i].item_id),
+            ListError::NoSuchTrack => EngineError::NoSuchItem,
+            ListError::CurrentMissing => EngineError::CurrentMissing,
+            ListError::Full => EngineError::Busy(TOO_LONG),
+        })?;
+        m.items = items.to_vec();
+        Ok(())
+    }
+
+    /// Changes the list around the row that is heard.
+    fn replace_around_current(&self, items: &[Item]) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        self.sh.follow(&mut m);
+        if m.state == Transport::Stopped {
+            self.set_list(&mut m, items, None)?;
+            m.current = m.current.filter(|c| items.iter().any(|i| i.item_id == *c));
+            return Ok(());
+        }
+        let at = items.iter().position(|i| Some(i.item_id) == m.current).ok_or(EngineError::CurrentMissing)?;
+        let next = items.get(at + 1).map(|i| i.item_id);
+        // A track behind the one heard has samples in the ring.
+        if m.tracks.iter().find(|t| Some(t.item_id) != m.current).is_some_and(|fed| next != Some(fed.item_id)) {
+            return Err(EngineError::TooLate);
+        }
+        if m.awaiting && m.loader_row(&self.sh).map(|i| i.item_id) != next {
+            // The loader had gone on to the old next row, but nothing of it was used yet: it goes to the new one, or to none.
+            if next.is_none() {
+                self.sh.loader.stop();
+            }
+            self.set_list(&mut m, items, next)?;
+        } else {
+            self.set_list(&mut m, items, None)?;
+        }
+        drop(m);
+        self.sh.wake();
+        Ok(())
+    }
+
+    fn state_of(m: &Model, heard: Option<Kind>) -> State {
+        match m.state {
+            Transport::Stopped => State::Stopped,
+            Transport::Loading => State::Loading,
+            Transport::Paused => State::Paused,
+            Transport::Playing if heard == Some(Kind::Waiting) => State::Waiting,
+            Transport::Playing => State::Playing,
+        }
+    }
+
+    /// One entry for each row of the queue.
+    fn loads(&self, m: &Model, heard: Option<&TrackMeta>) -> Vec<Load> {
+        let of = |v: &SlotView| match v {
+            SlotView::Loading | SlotView::Streaming(_) => Load::Loading,
+            SlotView::Ready(_) => Load::Ready,
+            SlotView::Failed(_) => Load::Failed,
+            SlotView::Absent | SlotView::Empty | SlotView::Retired => Load::None,
+        };
+        m.items
+            .iter()
+            .zip(self.sh.loader.slots())
+            .map(|(i, slot)| match heard.filter(|t| t.item_id == i.item_id) {
+                // The loader may have let go of it already, for the track after it.
+                Some(t) if t.progress.is_complete() => Load::Ready,
+                Some(t) if t.progress.failure().is_some() => Load::Failed,
+                Some(_) => Load::Loading,
+                None => of(&slot),
+            })
+            .collect()
+    }
+
+    fn pause_command(&self, m: MutexGuard<'_, Model>, on: bool) {
+        let epoch = self.sh.epoch.load(Acquire);
+        self.sh.command(m, Cmd::Pause { on, epoch });
+    }
+}
+
+/// What a target that preloads makes impossible, for people.
+const NO_PAUSE: &str = "this output's target loads the music into its memory and plays it from there: it cannot be paused";
+const NO_SEEK: &str = "the target plays from its memory now and cannot be reached: no seek before it has finished";
+const NO_VOLUME: &str = "this output's target has music in its memory, at the level it was made with: stop, set the level, and play again";
+const NO_SWITCH: &str = "the target plays from its memory now and cannot be reached: ask for the next track (when: next_track)";
+
+impl Drop for CoreEngine {
+    fn drop(&mut self) {
+        self.sh.shutdown.store(true, Release);
+        {
+            let _m = lock(&self.sh.model);
+            self.sh.epoch.fetch_add(1, AcqRel);
+        }
+        self.sh.wake();
+        // The stream first: the callback must not run while the worker and the ring go away.
+        if let Some(mut e) = lock(&self.sh.endpoint).take() {
+            e.end(&self.sh);
+            let _ = e.out.close();
+        }
+        if let Some(w) = self.worker.take() {
+            let _ = w.join();
+        }
+    }
+}
+
+impl Engine for CoreEngine {
+    fn capabilities(&self) -> Capabilities {
+        self.capabilities.clone()
+    }
+
+    fn status(&self) -> Status {
+        let mut m = lock(&self.sh.model);
+        let heard = if matches!(m.state, Transport::Playing | Transport::Paused) { self.sh.follow(&mut m) } else { None };
+        // Between the start of the stream and its first frame the first track stands at its beginning.
+        let track = heard.as_ref().map(|(_, _, t)| t).or(m.tracks.first()).or(m.known.as_ref());
+        let position_s = match (&heard, m.state) {
+            (Some((_, s, _)), _) => *s,
+            (None, Transport::Stopped) => 0.0,
+            // Where it will go on, or begin.
+            (None, _) => m.start_s.unwrap_or(m.begun_s).min(track.map_or(f64::INFINITY, |t| t.duration_s)),
+        };
+        Status {
+            state: Self::state_of(&m, heard.as_ref().map(|(k, _, _)| *k)),
+            play_serial: m.play_serial,
+            current: m.current,
+            position_s,
+            duration_s: track.map(|t| t.duration_s),
+            source: track.map(|t| t.format),
+            output_rate_hz: m.output_rate_hz,
+            underruns: self.sh.counters.underruns.load(Relaxed),
+            loads: self.loads(&m, track),
+            last_error: m.last_error.clone(),
+        }
+    }
+
+    fn set_queue(&mut self, items: &[Item], start: Option<Start>) -> Result<(), EngineError> {
+        self.check_items(items)?;
+        let Some(start) = start else { return self.replace_around_current(items) };
+        if !items.iter().any(|i| i.item_id == start.item_id) {
+            return Err(EngineError::NoSuchItem);
+        }
+        self.open_endpoint()?;
+        self.play_row(Some(items), start.item_id, start.position_s, !start.play, true)
+    }
+
+    fn start(&mut self, start: Start) -> Result<(), EngineError> {
+        if !lock(&self.sh.model).items.iter().any(|i| i.item_id == start.item_id) {
+            return Err(EngineError::NoSuchItem);
+        }
+        self.open_endpoint()?;
+        self.play_row(None, start.item_id, start.position_s, !start.play, true)
+    }
+
+    fn resume(&mut self) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        match m.state {
+            Transport::Playing => Ok(()),
+            Transport::Loading => {
+                m.start_paused = false;
+                Ok(())
+            }
+            Transport::Paused => {
+                m.state = Transport::Playing;
+                self.pause_command(m, false);
+                Ok(())
+            }
+            Transport::Stopped => {
+                let item_id = m.current.ok_or(EngineError::NoSuchItem)?;
+                drop(m);
+                self.start(Start { item_id, position_s: 0.0, play: true })
+            }
+        }
+    }
+
+    fn pause(&mut self) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        match m.state {
+            Transport::Playing if m.far.is_some() => return Err(EngineError::OutOfReach(NO_PAUSE)),
+            Transport::Playing => {
+                m.state = Transport::Paused;
+                self.pause_command(m, true);
+            }
+            // Nothing has reached the target yet, or nothing reaches it any more.
+            Transport::Loading if m.far.is_some() => return Err(EngineError::OutOfReach(NO_PAUSE)),
+            Transport::Loading => m.start_paused = true,
+            Transport::Paused | Transport::Stopped => {}
+        }
+        Ok(())
+    }
+
+    fn seek(&mut self, item_id: ItemId, position_s: f64) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        self.sh.follow(&mut m);
+        if m.state == Transport::Stopped || m.current != Some(item_id) {
+            return Err(EngineError::NotCurrent);
+        }
+        let position_s = position_s.max(0.0);
+        match m.far {
+            Some(Far::PlaysUntil(_)) => return Err(EngineError::OutOfReach(NO_SEEK)),
+            Some(Far::Loading) => {
+                // What it has loaded begins elsewhere: it loads again.
+                drop(m);
+                return self.play_row(None, item_id, position_s, false, false);
+            }
+            None => {}
+        }
+        if m.state == Transport::Loading {
+            m.start_s = Some(position_s);
+            return Ok(());
+        }
+        // The worker reads this track still, or it has gone on: then the track is loaded again and played from there.
+        let reading = m.tracks.last().filter(|t| t.item_id == item_id && !m.awaiting && !m.marked).map(|t| t.serial);
+        match reading {
+            Some(serial) => {
+                let epoch = self.sh.epoch.load(Acquire);
+                self.sh.command(m, Cmd::Seek { serial, position_s, epoch });
+                Ok(())
+            }
+            None => {
+                let paused = m.state == Transport::Paused;
+                drop(m);
+                self.play_row(None, item_id, position_s, paused, false)
+            }
+        }
+    }
+
+    fn preloads(&self, output: Output) -> bool {
+        self.outputs.get(output.index()).is_some_and(|o| o.preload)
+    }
+
+    fn plays_on(&self, output: Output) -> Option<PlaysOn> {
+        let (until, level_db) = (*lock(&self.sh.model).memory.get(output.index())?)?;
+        Some(PlaysOn { left_s: left_s(until)?, level_db })
+    }
+
+    fn stop(&mut self) {
+        self.silence();
+        let mut m = lock(&self.sh.model);
+        self.sh.loader.stop();
+        worker::stopped(&mut m);
+        self.sh.command(m, Cmd::Stop);
+    }
+
+    fn gain(&self) -> Gain {
+        let streaming = lock(&self.sh.endpoint).as_ref().is_some_and(|e| e.streaming);
+        let m = lock(&self.sh.model);
+        // While a stream runs, the gain of the block that is leaving: the ring holds some that were made at a newer one.
+        let applied_db = match m.made_db {
+            Some(_) if streaming => f32::from_bits(self.sh.counters.sent_db.load(Relaxed)),
+            Some(made) => made,
+            None => m.target_db,
+        };
+        Gain { applied_db, target_db: m.target_db }
+    }
+
+    fn set_volume(&mut self, level: Level) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        let limits = self.outputs[m.profile].limits;
+        if level.db() > limits.max_db() || level.db() < limits.min_db() {
+            return Err(EngineError::OutputUnavailable("the level is outside the active output's range"));
+        }
+        if m.far.is_some() {
+            return Err(EngineError::OutOfReach(NO_VOLUME));
+        }
+        m.target_db = level.db();
+        self.sh.command(m, Cmd::Volume(level.db()));
+        Ok(())
+    }
+
+    fn output(&self) -> Option<Output> {
+        self.enabled
+    }
+
+    fn work_generation(&self) -> u64 {
+        self.sh.generation.load(Acquire)
+    }
+
+    fn dsp_options(&self, output: Output) -> Vec<(DspKind, Vec<DspOption>)> {
+        let Some(o) = self.outputs.get(output.index()) else { return Vec::new() };
+        let now = lock(&self.sh.model).parts[output.index()].clone();
+        choice::options(&self.registry, &self.host(), o, &now.choice)
+    }
+
+    fn dsp(&self, output: Output) -> Dsp {
+        let Some(o) = self.outputs.get(output.index()) else { return Dsp::default() };
+        let mut m = lock(&self.sh.model);
+        self.sh.follow(&mut m);
+        Dsp { chosen: m.parts[output.index()].choice.list(o), pending: m.profile == output.index() && m.outdated() }
+    }
+
+    fn set_dsp(&mut self, output: Output, choose: &[(DspKind, Id)], when: Apply) -> Result<(), EngineError> {
+        let Some(o) = self.outputs.get(output.index()) else { return Err(EngineError::OutputUnavailable("there is no such output")) };
+        // Only this call changes the choice, and calls never overlap.
+        let now = lock(&self.sh.model).parts[output.index()].clone();
+        let new = choice::change(&self.registry, &self.host(), o, &now.choice, choose)?;
+        let mut m = lock(&self.sh.model);
+        let differs = |m: &Model| m.tracks.first().is_some_and(|t| m.playing.as_ref().is_some_and(|p| p.choice.at(t.format.rate_hz) != new.choice.at(t.format.rate_hz)));
+        if when == Apply::Now && m.profile == output.index() && matches!(m.far, Some(Far::PlaysUntil(_))) && differs(&m) {
+            return Err(EngineError::OutOfReach(NO_SWITCH));
+        }
+        m.parts[output.index()] = Arc::new(new);
+        if when == Apply::NextTrack || m.profile != output.index() {
+            return Ok(());
+        }
+        self.sh.follow(&mut m);
+        // A play whose chain is not made yet takes the new choice by itself.
+        if !m.outdated() {
+            return Ok(());
+        }
+        let Some(id) = m.current else { return Ok(()) };
+        let paused = match m.state {
+            Transport::Stopped => return Ok(()),
+            Transport::Loading => {
+                let (position_s, paused) = (m.start_s.unwrap_or(m.begun_s), m.start_paused);
+                drop(m);
+                return self.play_row(None, id, position_s, paused, false);
+            }
+            state => state == Transport::Paused,
+        };
+        drop(m);
+        // The target plays out what it has. So it goes on with the first frame that did not go out, which may be in the next track already.
+        let (epoch, left) = self.silence();
+        let mut m = lock(&self.sh.model);
+        if m.state == Transport::Stopped {
+            return Ok(()); // It came to its end by itself.
+        }
+        let next = left.and_then(|l| Some((m.tracks.iter().find(|t| t.serial == l.track)?.clone(), l.pos as f64 / m.frame_hz.max(1) as f64)));
+        let (id, position_s) = match next {
+            Some((t, s)) => {
+                m.play_serial = t.play_serial;
+                m.tracks.retain(|o| o.serial >= t.serial);
+                (t.item_id, s.min(t.duration_s))
+            }
+            None => (m.current.unwrap_or(id), m.start_s.unwrap_or(m.begun_s)),
+        };
+        self.play_silenced(m, epoch, None, id, position_s, paused, false)
+    }
+
+    fn mute_and_retire(&mut self) -> Result<(), EngineError> {
+        // 1. Work of every epoch so far is dropped from here on, wherever it is.
+        {
+            let mut m = lock(&self.sh.model);
+            self.sh.follow(&mut m);
+            self.sh.epoch.fetch_add(1, AcqRel);
+        }
+        // 2. The endpoint is closed before anything else: when this returns Ok, nothing can be sent. A close that fails
+        //    leaves the endpoint as it was, stopped at least, and the call fails.
+        let closed = {
+            let mut ep = lock(&self.sh.endpoint);
+            if let Some(e) = ep.as_mut() {
+                e.end(&self.sh);
+            }
+            match ep.take().map(|e| (e.streaming, e.preload, e.out.close())) {
+                None | Some((_, _, Ok(()))) => {
+                    self.enabled = None;
+                    // The callback is gone, and the ring's lock holds the worker off.
+                    let _g = self.sh.ring.lock();
+                    self.sh.ring.reset();
+                    true
+                }
+                Some((streaming, preload, Err(failed))) => {
+                    *ep = Some(Endpoint { out: failed.output, streaming, preload });
+                    false
+                }
+            }
+        };
+        // 3. Loads are given up and the transport stopped. The worker has let go of the old play when this returns.
+        let mut m = lock(&self.sh.model);
+        self.sh.loader.stop();
+        worker::stopped(&mut m);
+        let n = self.sh.command(m, Cmd::Stop);
+        if !closed {
+            return Err(EngineError::Busy("the output did not close"));
+        }
+        self.sh.wait_done(n);
+        self.sh.generation.fetch_add(1, AcqRel);
+        Ok(())
+    }
+
+    fn load_profile(&mut self, output: Output, level: Level) -> Result<(), EngineError> {
+        let Some(o) = self.outputs.get(output.index()) else { return Err(EngineError::OutputUnavailable("there is no such output")) };
+        if self.enabled.is_some() || lock(&self.sh.endpoint).is_some() {
+            return Err(EngineError::Busy("an output is active"));
+        }
+        if level.db() > o.limits.max_db() || level.db() < o.limits.min_db() {
+            return Err(EngineError::OutputUnavailable("the level is outside the output's range"));
+        }
+        let mut m = lock(&self.sh.model);
+        if m.state != Transport::Stopped {
+            return Err(EngineError::Busy("something plays"));
+        }
+        // No play runs, so there is no chain: the next one is made for this output with its volume at this level.
+        m.profile = output.index();
+        m.target_db = level.db();
+        m.made_db = None;
+        Ok(())
+    }
+
+    fn enable_endpoint(&mut self, permit: EndpointPermit) -> Result<(), EngineError> {
+        let gain = self.gain();
+        let m = lock(&self.sh.model);
+        let level = permit.level().db();
+        let fits = permit.generation() == self.work_generation()
+            && permit.output().index() == m.profile
+            && m.state == Transport::Stopped
+            && self.enabled.is_none()
+            && gain == Gain { applied_db: level, target_db: level };
+        if !fits {
+            return Err(EngineError::Busy("the permit is not for this state"));
+        }
+        drop(m);
+        // Enabled, not opened: the first play opens it.
+        self.enabled = Some(permit.output());
+        Ok(())
+    }
+}

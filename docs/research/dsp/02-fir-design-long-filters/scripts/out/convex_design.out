@@ -1,0 +1,26 @@
+# 1. LP with iterative refinement against quad Remez (stopband depth As, dB)
+   N=121 D=6 K=1: LP    98.26 dB after 2 passes; Remez    98.24
+   N=121 D=10 K=1: LP   154.98 dB after 2 passes; Remez   154.90
+   N=121 D=13.5 K=1: LP   205.28 dB after 2 passes; Remez   205.25
+   N=121 D=12.0 K=1e+06: LP   250.32 dB after 3 passes; Remez   250.29
+   N=201 D=13.5 K=1: LP   204.39 dB after 2 passes; Remez   204.37
+   N=201 D=17.0 K=1: LP   253.86 dB after 2 passes; Remez   253.88
+# 2. 4th-band (Nyquist) constraint h[4j] = 0, cutoff fs/8
+   N=199 D=6, passband weight 1/1: free   99.22 dB stopband, with the Nyquist zeros   99.19
+   N=199 D=6, passband weight 1/10000: free  141.70 dB stopband, with the Nyquist zeros  101.27
+   N=199 D=10, passband weight 1/1: free  157.00 dB stopband, with the Nyquist zeros  156.09
+   N=199 D=10, passband weight 1/10000: free  195.30 dB stopband, with the Nyquist zeros  157.12
+   N=199 D=13.5, passband weight 1/1: free  206.29 dB stopband, with the Nyquist zeros  205.02
+   N=199 D=13.5, passband weight 1/10000: free  243.56 dB stopband, with the Nyquist zeros  206.31
+# 3. pre-ringing limited to |h[n]| <= 1e-5 h[0] beyond T: 44.1k source, x2 stage at 88.2k, passband 20 kHz
+   stopband 22050 Hz, 100 dB: Kaiser (N=277) rings above -100 dB for 1.485 ms; best possible with 281 taps 1.406 ms; at -60 dB 0.964 against 0.941 ms
+   stopband 22050 Hz, 120 dB: Kaiser (N=337) rings above -100 dB for 1.678 ms; best possible with 281 taps 1.689 ms; at -60 dB 1.032 against 0.941 ms
+   stopband 24100 Hz, 100 dB: Kaiser (N=139) rings above -100 dB for 0.760 ms; best possible with 281 taps 0.624 ms; at -60 dB 0.533 against 0.488 ms
+   stopband 24100 Hz, 120 dB: Kaiser (N=169) rings above -100 dB for 0.850 ms; best possible with 281 taps 0.692 ms; at -60 dB 0.578 against 0.533 ms
+# 4. smallest step overshoot with passband 0-20 kHz to 1e-4 and stopband 1e-4 from f2, 88.2k, N = 121
+   f2 = 22050: infeasible at N = 121
+   f2 = 24100 Hz: smallest overshoot 6.78 %
+   f2 = 28000 Hz: smallest overshoot 5.47 %
+   f2 = 34000 Hz: smallest overshoot 4.63 %
+   f2 = 40000 Hz: smallest overshoot 2.54 %
+   f2 = 44000 Hz: smallest overshoot 0.66 %

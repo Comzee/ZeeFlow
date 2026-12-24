@@ -1,0 +1,5 @@
+-ffp-contract=off            of 1000000 random pairs: TwoSum wrong 0, Dekker product wrong 0 (worst relative error 0.0e+00), FMA product wrong 0
+GCC default                  of 1000000 random pairs: TwoSum wrong 0, Dekker product wrong 0 (worst relative error 0.0e+00), FMA product wrong 0
+-std=c11                     of 1000000 random pairs: TwoSum wrong 0, Dekker product wrong 0 (worst relative error 0.0e+00), FMA product wrong 0
+-ffast-math                  of 1000000 random pairs: TwoSum wrong 937525, Dekker product wrong 0 (worst relative error 0.0e+00), FMA product wrong 0
+-mfpmath=387 -mno-fma        of 1000000 random pairs: TwoSum wrong 937306, Dekker product wrong 999996 (worst relative error 1.1e-16), FMA product wrong 0

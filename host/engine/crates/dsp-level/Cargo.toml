@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-level"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Volume without clicks, limiters that never let a peak pass, loudness and true peak of tracks, and advice on levels"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+
+[dev-dependencies]
+dsp-basic = { path = "../dsp-basic" }

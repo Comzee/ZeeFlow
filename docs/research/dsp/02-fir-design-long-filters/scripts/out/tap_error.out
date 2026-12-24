@@ -1,0 +1,9 @@
+# error spectra re passband gain; reference = 80-bit arithmetic, same constants
+everything in double (the kernel as built)           tap rms 7.94e-17  spectrum max  -268.0 dB, median  -319.2 dB; lines 199511 Hz -268.0, 156511 Hz -268.1, 334523 Hz -269.6, 328077 Hz -269.6
+window only in double                                tap rms 3.68e-18  spectrum max  -318.0 dB, median  -332.2 dB; lines 21500 Hz -318.0, 346836 Hz -318.9, 284691 Hz -320.7, 286219 Hz -322.4
+sinc only in double                                  tap rms 7.93e-17  spectrum max  -268.1 dB, median  -319.4 dB; lines 199511 Hz -268.1, 156511 Hz -268.1, 334523 Hz -269.6, 328077 Hz -269.6
+  only the argument X = k*C/R rounded                tap rms 7.93e-17  spectrum max  -268.1 dB, median  -319.4 dB; lines 199511 Hz -268.1, 156511 Hz -268.1, 334523 Hz -269.6, 328077 Hz -269.6
+  only sin(X) rounded to double                      tap rms 1.05e-18  spectrum max  -333.1 dB, median  -344.0 dB; lines 4092 Hz -333.1, 4142 Hz -333.3, 4042 Hz -333.4, 4227 Hz -333.4
+taps computed in 80 bits, rounded once to double     tap rms 1.39e-18  spectrum max  -330.0 dB, median  -340.8 dB; lines 85787 Hz -330.0, 85694 Hz -330.1, 86873 Hz -330.1, 89843 Hz -330.2
+# the argument's rounding error itself: X_d - X, units of ulp(X):
+   rms 0.289 ulp (uniform would be 0.289)

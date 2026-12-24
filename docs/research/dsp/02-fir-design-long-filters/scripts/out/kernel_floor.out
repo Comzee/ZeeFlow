@@ -1,0 +1,66 @@
+## C1: 12207 taps, cutoff 21533.5 Hz, beta 28.0316
+   all double, ordinary argument                                                          largest  -278.0 dB, median  -311.9
+   sine argument exact, rest double: I0 of a double argument                              largest  -294.4 dB, median  -312.0
+   sine argument exact, window: I0 of the exact argument                                  largest  -321.7 dB, median  -334.8
+   sine argument exact, window: scipy i0, argument exact to 80 bits then rounded          largest  -303.4 dB, median  -312.9
+   sine argument exact, window: exp(-b t^2/(1+q)) I0e                                     largest  -320.5 dB, median  -332.3
+   only the window in double: I0 of a double argument                                     largest  -294.2 dB, median  -312.2
+   only the window in double: I0 of the exact argument                                    largest  -333.8 dB, median  -347.5
+   only the window in double: scipy i0, argument exact to 80 bits then rounded            largest  -303.5 dB, median  -313.1
+   only the window in double: exp(-b t^2/(1+q)) I0e                                       largest  -323.8 dB, median  -337.8
+   only the sine in double, argument exact                                                largest  -322.8 dB, median  -337.6
+   80 bits, rounded once                                                                  largest  -332.2 dB, median  -342.6
+## Nyquist-centred: 4097 taps, cutoff 22050.0 Hz, beta 36.03125
+   all double, ordinary argument                                                          largest  -294.3 dB, median  -308.4
+   sine argument exact, rest double: I0 of a double argument                              largest  -294.5 dB, median  -308.8
+   sine argument exact, window: I0 of the exact argument                                  largest  -328.0 dB, median  -338.3
+   sine argument exact, window: scipy i0, argument exact to 80 bits then rounded          largest  -296.3 dB, median  -310.3
+   sine argument exact, window: exp(-b t^2/(1+q)) I0e                                     largest  -322.0 dB, median  -330.6
+   only the window in double: I0 of a double argument                                     largest  -294.7 dB, median  -308.8
+   only the window in double: I0 of the exact argument                                    largest  -333.4 dB, median  -343.8
+   only the window in double: scipy i0, argument exact to 80 bits then rounded            largest  -296.2 dB, median  -310.4
+   only the window in double: exp(-b t^2/(1+q)) I0e                                       largest  -321.0 dB, median  -331.1
+   only the sine in double, argument exact                                                largest  -330.2 dB, median  -339.9
+   80 bits, rounded once                                                                  largest  -333.7 dB, median  -342.9
+## Nyquist-centred: 65537 taps, cutoff 22050.0 Hz, beta 36.65
+   all double, ordinary argument                                                          largest  -275.5 dB, median  -308.9
+   sine argument exact, rest double: I0 of a double argument                              largest  -293.0 dB, median  -309.6
+   sine argument exact, window: I0 of the exact argument                                  largest  -326.4 dB, median  -336.7
+   sine argument exact, window: scipy i0, argument exact to 80 bits then rounded          largest  -297.8 dB, median  -309.4
+   sine argument exact, window: exp(-b t^2/(1+q)) I0e                                     largest  -316.1 dB, median  -332.9
+   only the window in double: I0 of a double argument                                     largest  -293.0 dB, median  -309.6
+   only the window in double: I0 of the exact argument                                    largest  -333.7 dB, median  -346.3
+   only the window in double: scipy i0, argument exact to 80 bits then rounded            largest  -297.8 dB, median  -309.4
+   only the window in double: exp(-b t^2/(1+q)) I0e                                       largest  -316.9 dB, median  -331.3
+   only the sine in double, argument exact                                                largest  -330.1 dB, median  -339.8
+   80 bits, rounded once                                                                  largest  -331.0 dB, median  -342.0
+## Nyquist-centred: 1048577 taps, cutoff 22050.0 Hz, beta 36.65
+   all double, ordinary argument                                                          largest  -251.6 dB, median  -313.4
+   sine argument exact, rest double: I0 of a double argument                              largest  -295.8 dB, median  -320.0
+   sine argument exact, window: I0 of the exact argument                                  largest  -325.4 dB, median  -338.5
+   sine argument exact, window: scipy i0, argument exact to 80 bits then rounded          largest  -296.3 dB, median  -319.5
+   sine argument exact, window: exp(-b t^2/(1+q)) I0e                                     largest  -314.5 dB, median  -326.4
+   only the window in double: I0 of a double argument                                     largest  -295.8 dB, median  -320.3
+   only the window in double: I0 of the exact argument                                    largest  -334.6 dB, median  -345.0
+   only the window in double: scipy i0, argument exact to 80 bits then rounded            largest  -296.4 dB, median  -319.6
+   only the window in double: exp(-b t^2/(1+q)) I0e                                       largest  -315.3 dB, median  -329.0
+   only the sine in double, argument exact                                                largest  -330.0 dB, median  -339.8
+   80 bits, rounded once                                                                  largest  -329.0 dB, median  -344.6
+## Nyquist-centred: 1048577 taps, cutoff 22050.0 Hz, beta 21.257
+   all double, ordinary argument                                                          largest  -249.2 dB, median  -314.2
+   sine argument exact, rest double: I0 of a double argument                              largest  -301.0 dB, median  -318.4
+   sine argument exact, window: I0 of the exact argument                                  largest  -327.3 dB, median  -340.2
+   sine argument exact, window: scipy i0, argument exact to 80 bits then rounded          largest  -300.8 dB, median  -319.3
+   sine argument exact, window: exp(-b t^2/(1+q)) I0e                                     largest  -319.3 dB, median  -331.8
+   only the window in double: I0 of a double argument                                     largest  -301.0 dB, median  -318.6
+   only the window in double: I0 of the exact argument                                    largest  -334.3 dB, median  -346.9
+   only the window in double: scipy i0, argument exact to 80 bits then rounded            largest  -300.8 dB, median  -319.5
+   only the window in double: exp(-b t^2/(1+q)) I0e                                       largest  -319.7 dB, median  -333.0
+   only the sine in double, argument exact                                                largest  -330.0 dB, median  -339.8
+   80 bits, rounded once                                                                  largest  -331.2 dB, median  -344.4
+## Nyquist-centred, HFT248D window: 1048577 taps, cutoff 22050.0 Hz, beta 0
+   all double, ordinary argument                                                          largest  -254.8 dB, median  -319.5
+   sine argument exact, rest double: cosine sum in double                                 largest  -318.3 dB, median  -331.8
+   only the window in double: cosine sum in double                                        largest  -318.3 dB, median  -332.4
+   only the sine in double, argument exact                                                largest  -330.0 dB, median  -339.8
+   80 bits, rounded once                                                                  largest  -330.0 dB, median  -342.4

@@ -1,0 +1,37 @@
+30 genuine high-rate recordings from 19 folders; flat 16-bit dither at -139.8 dBFS/Hz
+source density at 21.9-22.2 kHz above 16-bit dither, dB, percentiles 5/25/50/75/95: 18 28 35 38 48
+
+A. Nyquist-notch decision, share of recordings (notch / no notch / cannot tell)
+   converter                      truth  | 16-bit TPDF         | 24-bit              | D at 24 bits: 5 / 50 / 95 %
+   ADC half-band 0.4535/0.5465    folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.8 /  -0.7 /   0.4
+   ADC Cirrus 0.47/0.58           folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.6 /  -0.4 /   0.5
+   ADC AKM 0.458/0.581            folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.7 /  -0.5 /   0.4
+   Saracon                        folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -0.7 /   0.4 /   1.4
+   RX 12 default                  folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.2 /  -0.0 /   0.9
+   Pro Tools                      folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -0.3 /   0.9 /   1.9
+   Pyramix default                folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.8 /  -0.6 /   0.5
+   FinalCD gentle                 folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.5 /  -0.4 /   0.5
+   FFmpeg default                 folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -2.4 /  -1.3 /  -0.2
+   Live 12                        folds  |    0% /  100% /    0% |    0% /  100% /    0% |  -1.2 /  -0.1 /   0.9
+   WaveLab best                   clean  |   90% /    0% /   10% |  100% /    0% /    0% |  65.9 /  82.8 /  96.8
+   r8brain Pro 99 %               clean  |   90% /    0% /   10% |  100% /    0% /    0% |  65.8 /  82.7 /  96.7
+   FinalCD sharp                  clean  |   90% /    0% /   10% |  100% /    0% /    0% |  60.6 /  62.9 /  64.0
+   libsoxr HQ                     empty  |    0% /    0% /  100% |  100% /    0% /    0% |  32.1 /  50.3 /  62.2
+   Logic                          empty  |   10% /    0% /   90% |  100% /    0% /    0% |  42.6 /  60.7 /  72.7
+   16 bits: folding converter called 'notch' (false clean) 0.0 %; clean converter called 'no notch' (false fold) 0.0 %; undecided: folding 0.0 %, clean 10.0 %
+   24 bits: folding converter called 'notch' (false clean) 0.0 %; clean converter called 'no notch' (false fold) 0.0 %; undecided: folding 0.0 %, clean 0.0 %
+
+B. Which filter? Linear discriminant on eight residuals (19-22.04 kHz), 24 bits, each recording tested by a rule trained on the others
+   half-band ADC vs Cirrus ADC                 : first class missed  20.0 %, second class missed  13.3 %   (coin toss: 50 %)
+   half-band ADC vs Saracon                    : first class missed  20.0 %, second class missed  23.3 %   (coin toss: 50 %)
+   half-band ADC vs RX default                 : first class missed  30.0 %, second class missed  33.3 %   (coin toss: 50 %)
+   any ADC vs mastering SRC with -6 dB edge    : first class missed  21.1 %, second class missed  13.3 %   (coin toss: 50 %)
+   folding vs clean and full                   : first class missed   0.0 %, second class missed   0.0 %   (coin toss: 50 %)
+   empty vs all others                         : first class missed   0.0 %, second class missed   0.0 %   (coin toss: 50 %)
+
+C. Real decimation of one recording (88.2 -> 44.1 kHz), and the same file clipped afterwards: D and decision at 24 bits
+   ADC half-band 0.4535/0.5465    formula D   0.3; decimated D   1.3 (no notch) ; clipped by 6 dB   0.9 (no notch) ; clipped by 12 dB  -0.4 (no notch)
+   Saracon                        formula D   1.5; decimated D   2.5 (no notch) ; clipped by 6 dB   2.0 (no notch) ; clipped by 12 dB   0.2 (no notch)
+   Pyramix default                formula D   0.7; decimated D   1.6 (no notch) ; clipped by 6 dB   1.4 (no notch) ; clipped by 12 dB   0.5 (no notch)
+   WaveLab best                   formula D  93.6; decimated D  90.6 (notch) ; clipped by 6 dB  15.0 (no notch) ; clipped by 12 dB   5.8 (no notch)
+   FinalCD sharp                  formula D  64.1; decimated D  44.9 (notch) ; clipped by 6 dB  14.9 (no notch) ; clipped by 12 dB   5.8 (no notch)

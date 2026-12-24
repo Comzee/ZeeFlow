@@ -1,0 +1,31 @@
+check: SVF vs RBJ impulse response, peak: max |diff| = 1.02e-15
+check: SVF vs RBJ impulse response, hpf: max |diff| = 3.80e-16
+RMS of round-off error (dBFS, input: noise -20 dBFS RMS + tone -6 dBFS); 24-bit TPDF floor for reference: -144.5 dBFS RMS (0.5 LSB, LSB = 2^-23)
+fs=44.1k peak 30 Hz Q2 +6 dB: f32-DF1   -75.7 f32-DF2   -90.9 f32-DF2T   -76.5 f32-SVF  -158.3 f64-DF1  -249.5 f64-DF2  -265.5 f64-DF2T  -250.7 f64-SVF  -332.9
+fs=44.1k peak 10 Hz Q4 +6 dB: f32-DF1   -57.9 f32-DF2   -73.7 f32-DF2T   -58.2 f32-SVF  -159.5 f64-DF1  -234.4 f64-DF2  -248.3 f64-DF2T  -232.5 f64-SVF  -334.2
+fs=44.1k HPF 20 Hz Q0.7071: f32-DF1   -77.9 f32-DF2   -88.1 f32-DF2T   -78.5 f32-SVF  -155.1 f64-DF1  -251.4 f64-DF2  -262.7 f64-DF2T  -253.5 f64-SVF  -329.8
+fs=44.1k peak 1 kHz Q2 +6 dB: f32-DF1  -117.7 f32-DF2  -108.3 f32-DF2T  -117.8 f32-SVF  -138.5 f64-DF1  -292.3 f64-DF2  -282.9 f64-DF2T  -292.5 f64-SVF  -313.0
+fs=705.6k peak 30 Hz Q2 +6 dB: f32-DF1   -40.8 f32-DF2   -53.2 f32-DF2T   -42.7 f32-SVF  -154.7 f64-DF1  -213.1 f64-DF2  -225.1 f64-DF2T  -214.9 f64-SVF  -329.4
+fs=705.6k peak 10 Hz Q4 +6 dB: f32-DF1   -18.9 f32-DF2   -17.7 f32-DF2T    -9.9 f32-SVF  -159.1 f64-DF1  -200.8 f64-DF2  -211.5 f64-DF2T  -203.3 f64-SVF  -332.2
+fs=705.6k HPF 20 Hz Q0.7071: f32-DF1   -44.7 f32-DF2   -55.7 f32-DF2T   -45.8 f32-SVF  -146.6 f64-DF1  -215.6 f64-DF2  -223.0 f64-DF2T  -217.3 f64-SVF  -322.1
+fs=705.6k peak 1 kHz Q2 +6 dB: f32-DF1   -81.1 f32-DF2   -60.7 f32-DF2T   -81.5 f32-SVF  -126.4 f64-DF1  -255.7 f64-DF2  -235.3 f64-DF2T  -256.3 f64-SVF  -301.1
+
+Coefficient rounding: realised gain at f0 and largest response error 5 Hz..20 kHz (dB), from rounded coefficients evaluated exactly
+fs=44.1k peak 30 Hz Q2 +6 dB: f32-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 8.09e-03 dB; f64-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 0.00e+00 dB;
+fs=44.1k peak 10 Hz Q4 +6 dB: f32-DF coef: gain@f0 +6.0276 (ideal +6.0000), max err 4.46e-01 dB; f64-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 0.00e+00 dB;
+fs=44.1k HPF 20 Hz Q0.7071: f32-DF coef: gain@f0 -3.0104 (ideal -3.0103), max err 6.23e-02 dB; f64-DF coef: gain@f0 -3.0103 (ideal -3.0103), max err 0.00e+00 dB;
+fs=44.1k peak 1 kHz Q2 +6 dB: f32-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 2.75e-05 dB; f64-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 0.00e+00 dB;
+fs=705.6k peak 30 Hz Q2 +6 dB: f32-DF coef: gain@f0 +2.1757 (ideal +6.0000), max err 4.04e+00 dB; f64-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 0.00e+00 dB;
+fs=705.6k peak 10 Hz Q4 +6 dB: f32-DF coef: gain@f0 +0.3776 (ideal +6.0000), max err 5.62e+00 dB; f64-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 0.00e+00 dB;
+fs=705.6k HPF 20 Hz Q0.7071: f32-DF coef: gain@f0 -4.4301 (ideal -3.0103), max err 5.33e+00 dB; f64-DF coef: gain@f0 -3.0103 (ideal -3.0103), max err 0.00e+00 dB;
+fs=705.6k peak 1 kHz Q2 +6 dB: f32-DF coef: gain@f0 +6.0001 (ideal +6.0000), max err 6.88e-03 dB; f64-DF coef: gain@f0 +6.0000 (ideal +6.0000), max err 0.00e+00 dB;
+
+Pole distance from z=1 and float32 spacing near a2 ~ 1:
+fs=44.1k peak 30 Hz Q2 +6 dB: |1-p| = 4.273e-03, a1 = -1.998469914952, a2 = 0.998488170547, ulp32(a1) = 1.2e-07
+fs=44.1k peak 10 Hz Q4 +6 dB: |1-p| = 1.425e-03, a1 = -1.999745839237, a2 = 0.999747868918, ulp32(a1) = 1.2e-07
+fs=44.1k HPF 20 Hz Q0.7071: |1-p| = 2.847e-03, a1 = -1.995970179636, a2 = 0.995978283051, ulp32(a1) = 1.2e-07
+fs=44.1k peak 1 kHz Q2 +6 dB: |1-p| = 1.406e-01, a1 = -1.931201779044, a2 = 0.950970036039, ulp32(a1) = 1.2e-07
+fs=705.6k peak 30 Hz Q2 +6 dB: |1-p| = 2.671e-04, a1 = -1.999905372002, a2 = 0.999905443363, ulp32(a1) = 1.2e-07
+fs=705.6k peak 10 Hz Q4 +6 dB: |1-p| = 8.905e-05, a1 = -1.999984232010, a2 = 0.999984239939, ulp32(a1) = 1.2e-07
+fs=705.6k HPF 20 Hz Q0.7071: |1-p| = 1.781e-04, a1 = -1.999748135889, a2 = 0.999748167603, ulp32(a1) = 1.2e-07
+fs=705.6k peak 1 kHz Q2 +6 dB: |1-p| = 8.898e-03, a1 = -1.996773795303, a2 = 0.996852964422, ulp32(a1) = 1.2e-07

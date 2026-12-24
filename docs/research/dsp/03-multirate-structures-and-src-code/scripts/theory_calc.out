@@ -1,0 +1,61 @@
+A. polyphase-IIR half-band 44.1k->88.2k, passband 20 kHz, image stopband from 24.1 kHz (transition 0.04649 of fs)
+   att(dB)  order  coefs(mults per 2 outputs)  achieved  passband group delay min..max (us)  max GD variation 0-20k (us)  | Kaiser FIR half-band taps, MAC/output (symmetric)
+       96     17      8                         104.1     41.75 ..  200.08                      158.33 (0-10k:  12.01)| N=135, ~35 MAC/out (odd phase 34 after symmetry folding)
+      120     21     10                         130.0     51.56 ..  246.60                      195.04 (0-10k:  14.83)| N=179, ~46 MAC/out (odd phase 45 after symmetry folding)
+      150     25     12                         155.9     61.38 ..  293.20                      231.83 (0-10k:  17.65)| N=235, ~60 MAC/out (odd phase 59 after symmetry folding)
+      180     29     14                         181.8     71.19 ..  339.86                      268.66 (0-10k:  20.47)| N=315, ~80 MAC/out (odd phase 79 after symmetry folding)
+
+B. coefficient-table interpolation: worst-case error (L1 of the kernel error / DC gain, dB) vs table phases per zero crossing
+   Kaiser-sinc prototype, 64 zero crossings per side, beta 17, cutoff 0.95. Rows: interpolation order; columns: phases P
+   order      16      32      64     128     256     512    1024    2048    4096
+       0   -15.0   -21.0   -27.0   -33.0   -39.0   -45.1   -51.1   -57.1   -63.1
+       1   -42.6   -54.7   -66.7   -78.7   -90.8  -102.8  -114.9  -126.9  -139.0
+       2   -64.3   -82.4  -100.4  -118.5  -136.6  -154.3  -169.7  -177.1  -177.7
+       3   -88.1  -112.2  -136.2  -160.3  -176.6  -177.8  -177.8  -177.8  -177.8
+
+C. Lagrange (odd order) as the last stage after K-fold oversampling from 44.1k (no pre-emphasis):
+   gain at 20 kHz, and worst image of 0-20 kHz content (images at m*K*44.1k +- f)
+   order 1 K=  2: 20 kHz   -1.495 dB, worst image   -22.8 dB
+   order 1 K=  4: 20 kHz   -0.369 dB, worst image   -36.1 dB
+   order 1 K=  8: 20 kHz   -0.092 dB, worst image   -48.9 dB
+   order 1 K= 16: 20 kHz   -0.023 dB, worst image   -61.4 dB
+   order 1 K= 32: 20 kHz   -0.006 dB, worst image   -73.7 dB
+   order 3 K=  2: 20 kHz   -0.459 dB, worst image   -31.7 dB
+   order 3 K=  4: 20 kHz   -0.033 dB, worst image   -56.4 dB
+   order 3 K=  8: 20 kHz   -0.002 dB, worst image   -81.2 dB
+   order 3 K= 16: 20 kHz   -0.000 dB, worst image  -105.7 dB
+   order 3 K= 32: 20 kHz   -0.000 dB, worst image  -130.0 dB
+   order 5 K=  2: 20 kHz   -0.163 dB, worst image   -40.3 dB
+   order 5 K=  4: 20 kHz   -0.003 dB, worst image   -76.1 dB
+   order 5 K=  8: 20 kHz   -0.000 dB, worst image  -112.7 dB
+   order 5 K= 16: 20 kHz   -0.000 dB, worst image  -149.2 dB
+   order 5 K= 32: 20 kHz   -0.000 dB, worst image  -185.6 dB
+   order 7 K=  2: 20 kHz   -0.061 dB, worst image   -48.6 dB
+   order 7 K=  4: 20 kHz   -0.000 dB, worst image   -95.4 dB
+   order 7 K=  8: 20 kHz   -0.000 dB, worst image  -143.8 dB
+   order 7 K= 16: 20 kHz   -0.000 dB, worst image  -192.4 dB
+   order 7 K= 32: 20 kHz   -0.000 dB, worst image  -240.7 dB
+
+D. CIC (M=1) as the final x8 interpolator 88.2k -> 705.6k after a sharp x2 stage (band 0-20 kHz):
+   N=2: droop at 20k  -1.472 dB, worst image   -22.5 dB | sharpened 3H^2-2H^3: droop  -0.5868 dB, worst image   -36.0 dB
+   N=3: droop at 20k  -2.208 dB, worst image   -33.8 dB | sharpened 3H^2-2H^3: droop  -1.1951 dB, worst image   -58.2 dB
+   N=4: droop at 20k  -2.944 dB, worst image   -45.1 dB | sharpened 3H^2-2H^3: droop  -1.9428 dB, worst image   -80.6 dB
+   N=5: droop at 20k  -3.680 dB, worst image   -56.3 dB | sharpened 3H^2-2H^3: droop  -2.7987 dB, worst image  -103.2 dB
+   N=6: droop at 20k  -4.416 dB, worst image   -67.6 dB | sharpened 3H^2-2H^3: droop  -3.7407 dB, worst image  -125.7 dB
+   Same integrator-comb seen from other input rates Fi (continuous limit, sinc^N): droop at 20k and worst image of 0-20k, dB PER ORDER
+     Fi =    88.2k: droop  -0.7475, image   -11.4 | order for 150 dB: 14, its droop -10.465 dB
+     Fi =   176.4k: droop  -0.1844, image   -18.0 | order for 150 dB: 9, its droop -1.660 dB
+     Fi =   352.8k: droop  -0.0460, image   -24.5 | order for 150 dB: 7, its droop -0.322 dB
+     Fi =   705.6k: droop  -0.0115, image   -30.7 | order for 150 dB: 5, its droop -0.057 dB
+     Fi =  1411.2k: droop  -0.0029, image   -36.9 | order for 150 dB: 5, its droop -0.014 dB
+     Fi =  2822.4k: droop  -0.0007, image   -42.9 | order for 150 dB: 4, its droop -0.003 dB
+
+E. ASRC: rms timing error dt of the computed output instants that gives an error of E dB re a full-scale 20 kHz sine
+   (error amplitude = 2*pi*f*dt for small dt)
+    -100 dB: dt =    79.5775 ps;  as a fraction of a 44.1k period 3.509e-06; uniform step  275.6644 ps = 16.3 fractional bits (rms of a step is step/sqrt(12))
+    -120 dB: dt =     7.9577 ps;  as a fraction of a 44.1k period 3.509e-07; uniform step   27.5664 ps = 19.6 fractional bits (rms of a step is step/sqrt(12))
+    -144 dB: dt =     0.5021 ps;  as a fraction of a 44.1k period 2.214e-08; uniform step    1.7393 ps = 23.6 fractional bits (rms of a step is step/sqrt(12))
+    -150 dB: dt =     0.2516 ps;  as a fraction of a 44.1k period 1.110e-08; uniform step    0.8717 ps = 24.6 fractional bits (rms of a step is step/sqrt(12))
+    -180 dB: dt =     0.0080 ps;  as a fraction of a 44.1k period 3.509e-10; uniform step    0.0276 ps = 29.6 fractional bits (rms of a step is step/sqrt(12))
+   Ratio estimate: a constant ratio error r gives a timing ramp r*t; over a 1 s averaging window the phase must be
+   corrected continuously, so the estimator's phase noise (not its mean ratio) is what maps into dt above.

@@ -1,0 +1,5 @@
+# built images: they hold the private SSH key of a board
+out/
+*.vfat
+*.img
+*.settings

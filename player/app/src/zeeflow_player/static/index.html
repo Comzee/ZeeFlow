@@ -1,0 +1,159 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeeFlow Player</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/icons.css">
+<link rel="stylesheet" href="/static/dialogs.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<a class="skip-link" href="#btn-pp" data-action="skip-to-player">Skip to player</a>
+
+<header>
+    <div class="app-logo"><img src="/static/logo.svg" alt="ZeeFlow"></div>
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search tracks, albums, artists...">
+        <button data-action="search-go">Search</button>
+    </div>
+    <button class="quality-toggle" id="quality-toggle" data-action="quality-toggle" title="Toggle audio quality" aria-label="Toggle audio quality">FLAC</button>
+</header>
+
+<div class="tabs">
+    <button class="tab active" data-action="tab" data-tab="results" id="tab-results">Results</button>
+    <button class="tab" data-action="tab" data-tab="library" id="tab-library">Library</button>
+    <button class="tab" data-action="tab" data-tab="discover" id="tab-discover">Discover</button>
+    <button class="tab" data-action="tab" data-tab="local" id="tab-local">Local</button>
+    <button class="tab" data-action="tab" data-tab="youtube" id="tab-youtube">YouTube</button>
+    <button class="tab" data-action="tab" data-tab="queue" id="tab-queue">Queue <span id="queue-count"></span></button>
+</div>
+
+<main>
+    <div id="results-view">
+        <div class="empty-state no-spinner" id="welcome-msg"><span class="icon icon-search"></span>Search for music to get started</div>
+    </div>
+    <div id="library-view" style="display:none">
+        <div class="library-sub-nav">
+            <button class="lib-tab active" data-action="lib-section" data-section="tracks" id="lib-tab-tracks">Tracks</button>
+            <button class="lib-tab" data-action="lib-section" data-section="albums" id="lib-tab-albums">Albums</button>
+            <button class="lib-tab" data-action="lib-section" data-section="artists" id="lib-tab-artists">Artists</button>
+            <button class="lib-tab" data-action="lib-section" data-section="playlists" id="lib-tab-playlists">Playlists</button>
+        </div>
+        <div id="library-tracks"></div>
+        <div id="library-albums" style="display:none"></div>
+        <div id="library-artists" style="display:none"></div>
+        <div id="library-playlists" style="display:none"></div>
+    </div>
+    <div id="discover-view" style="display:none">
+        <div class="library-sub-nav">
+            <button class="lib-tab active" data-action="disc-section" data-section="mixes" id="disc-tab-mixes">Mixes</button>
+            <button class="lib-tab" data-action="disc-section" data-section="browse" id="disc-tab-browse">Browse</button>
+            <button class="lib-tab" data-action="disc-section" data-section="genres" id="disc-tab-genres">Genres</button>
+        </div>
+        <div id="discover-mixes"></div>
+        <div id="discover-browse" style="display:none"></div>
+        <div id="discover-genres" style="display:none"></div>
+    </div>
+    <div id="local-view" style="display:none">
+        <div id="local-breadcrumb" class="local-breadcrumb"></div>
+        <div id="local-content"></div>
+    </div>
+    <div id="youtube-view" style="display:none">
+        <div class="youtube-input-row">
+            <input type="text" id="youtubeInput" placeholder="Paste a YouTube video or playlist URL...">
+            <button data-action="youtube-resolve">Look Up</button>
+        </div>
+        <div id="youtube-content"></div>
+    </div>
+    <div id="queue-view" style="display:none"></div>
+</main>
+
+<footer class="now-playing">
+    <div class="np-track">
+        <img id="np-art" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>" alt=""
+             data-action="np-art" role="button" tabindex="0" title="Click for full album art" aria-label="Show full album art">
+        <div class="np-info">
+            <div class="np-title" id="np-title">Not playing</div>
+            <div class="np-artist" id="np-artist"></div>
+            <span class="quality-badge" id="np-quality-badge" style="display:none"></span>
+        </div>
+        <button class="np-heart" id="np-heart" data-action="np-heart" title="Favorite" aria-label="Favorite" style="display:none"><span class="icon icon-heart"></span></button>
+        <button class="np-lyrics-btn" id="np-lyrics" data-action="np-lyrics" title="Lyrics" aria-label="Lyrics" style="display:none"><span class="icon icon-lyrics"></span></button>
+        <button class="np-radio-btn" id="np-radio" data-action="np-radio" title="Play similar" aria-label="Play similar" style="display:none"><span class="icon icon-radio"></span></button>
+    </div>
+    <div class="transport">
+        <button class="btn-shuffle" id="btn-shuffle" data-action="shuffle" title="Shuffle the queue" aria-label="Shuffle the queue" aria-pressed="false"><span class="icon icon-shuffle"></span></button>
+        <button id="btn-prev" data-action="prev" title="Previous (Shift+←)" aria-label="Previous" aria-keyshortcuts="Shift+ArrowLeft" disabled><span class="icon icon-previous"></span></button>
+        <button class="btn-play-pause" id="btn-pp" data-action="play-pause" title="Play/Pause (Space)" aria-label="Play/Pause" aria-keyshortcuts="Space"><span class="icon icon-play"></span></button>
+        <button id="btn-next" data-action="next" title="Next (Shift+→)" aria-label="Next" aria-keyshortcuts="Shift+ArrowRight" disabled><span class="icon icon-next"></span></button>
+        <button class="btn-repeat" id="btn-repeat" data-action="repeat" title="Repeat" aria-label="Repeat"><span class="icon icon-repeat"></span></button>
+        <button class="btn-stop" data-action="stop" title="Stop" aria-label="Stop"><span class="icon icon-stop"></span></button>
+    </div>
+    <div class="progress-ctrl">
+        <span class="progress-time" id="progress-pos">0:00</span>
+        <input type="range" class="progress-slider" id="progress-slider"
+               min="0" max="1" step="1" value="0" aria-label="Seek" title="Seek (←/→ jump 10s)">
+        <span class="progress-time right" id="progress-len">0:00</span>
+    </div>
+    <div class="volume-ctrl">
+        <span class="volume-icon" id="volume-icon" data-action="mute" role="button" tabindex="0" aria-label="Mute"><span class="icon icon-volume"></span></span>
+        <input type="range" class="volume-slider" id="volume-slider"
+               min="-60" max="0" step="1" value="-60" aria-label="Volume">
+        <span class="volume-db" id="volume-db">– dB</span>
+        <button class="vol-match" id="vol-match" data-action="vol-match"
+                title="ReplayGain volume matching — even out loudness across tracks"
+                aria-label="ReplayGain volume matching">RG</button>
+        <span class="vol-base" id="vol-base" hidden>
+            <button class="vol-base-step" data-action="vol-base" data-delta="-1" aria-label="Lower reference level">−</button>
+            <span class="vol-base-db" id="vol-base-db">0 dB</span>
+            <button class="vol-base-step" data-action="vol-base" data-delta="1" aria-label="Raise reference level">+</button>
+        </span>
+    </div>
+    <div class="output-switch" id="output-switch" title="Audio output" hidden></div>
+    <button class="sound-btn" id="sound-btn" data-action="sound" title="Sound: filter, dither, output format" aria-label="Sound settings" hidden><span class="icon icon-settings"></span></button>
+</footer>
+
+<div class="art-overlay" id="art-overlay" data-action="art-overlay-close">
+    <img id="art-overlay-img" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>" alt="">
+    <div class="art-meta">
+        <div class="art-meta-title" id="art-overlay-title"></div>
+        <div class="art-meta-artist" id="art-overlay-artist"></div>
+        <div class="art-meta-details" id="art-overlay-details"></div>
+    </div>
+</div>
+
+<div class="lyrics-overlay" id="lyrics-overlay" style="display:none">
+    <div class="lyrics-modal">
+        <div class="lyrics-header">
+            <span id="lyrics-title"></span>
+            <button data-action="lyrics-close" aria-label="Close lyrics"><span class="icon icon-close"></span></button>
+        </div>
+        <div class="lyrics-body" id="lyrics-body"></div>
+    </div>
+</div>
+
+<div class="lyrics-overlay" id="save-pl-overlay" style="display:none">
+    <div class="lyrics-modal" role="dialog" aria-modal="true" aria-labelledby="save-pl-title">
+        <div class="lyrics-header">
+            <span id="save-pl-title">Save queue to a playlist</span>
+            <button data-action="save-pl-close" aria-label="Close"><span class="icon icon-close"></span></button>
+        </div>
+        <div class="lyrics-body save-pl-body">
+            <div class="youtube-input-row save-pl-new">
+                <input type="text" id="save-pl-name" maxlength="100" placeholder="New playlist name" aria-label="New playlist name">
+                <button data-action="save-pl-new">Save as new playlist</button>
+            </div>
+            <div class="save-pl-label">Or add to one of your playlists</div>
+            <div id="save-pl-list"></div>
+        </div>
+    </div>
+</div>
+
+<script type="module" src="/static/desktop/main.js"></script>
+</body>
+</html>

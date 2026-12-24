@@ -1,0 +1,35 @@
+1. One stage, 1,048,576 taps at the output rate (a 'sinc-M'-sized filter), 44.1k -> L*44.1k
+   per output sample flops and per-second GFLOP/s per channel; latency = block (plus N/2 group delay for linear phase)
+   L=  8 fs_out=   352.8k  direct   262144 fl/out =    92.48 GF/s | OLS(M=2^21)    218 fl/out =  0.077 GF/s, block    2972 ms | OLS+spectral replication    124 fl/out =  0.044 GF/s
+   L= 16 fs_out=   705.6k  direct   131072 fl/out =    92.48 GF/s | OLS(M=2^21)    218 fl/out =  0.154 GF/s, block    1486 ms | OLS+spectral replication    118 fl/out =  0.083 GF/s
+   L= 32 fs_out=  1411.2k  direct    65536 fl/out =    92.48 GF/s | OLS(M=2^21)    218 fl/out =  0.308 GF/s, block     743 ms | OLS+spectral replication    115 fl/out =  0.163 GF/s
+   L= 64 fs_out=  2822.4k  direct    32768 fl/out =    92.48 GF/s | OLS(M=2^21)    218 fl/out =  0.615 GF/s, block     372 ms | OLS+spectral replication    114 fl/out =  0.322 GF/s
+   L=128 fs_out=  5644.8k  direct    16384 fl/out =    92.48 GF/s | OLS(M=2^21)    218 fl/out =  1.231 GF/s, block     186 ms | OLS+spectral replication    114 fl/out =  0.641 GF/s
+   L=256 fs_out= 11289.6k  direct     8192 fl/out =    92.48 GF/s | OLS(M=2^21)    218 fl/out =  2.461 GF/s, block      93 ms | OLS+spectral replication    113 fl/out =  1.279 GF/s
+
+2. Partitioned (UPOLS) at 16x, N = 1,048,576: cost against block latency
+   P=    1 B= 1048576 ( 1486.08 ms):      218 fl/out =   0.154 GF/s (with replication   0.083)
+   P=    4 B=  262144 (  371.52 ms):      222 fl/out =   0.157 GF/s (with replication   0.093)
+   P=   16 B=   65536 (   92.88 ms):      298 fl/out =   0.210 GF/s (with replication   0.153)
+   P=   64 B=   16384 (   23.22 ms):      662 fl/out =   0.467 GF/s (with replication   0.417)
+   P=  256 B=    4096 (    5.80 ms):     2178 fl/out =   1.537 GF/s (with replication   1.493)
+   P= 1024 B=    1024 (    1.45 ms):     8310 fl/out =   5.864 GF/s (with replication   5.826)
+   P= 4096 B=     256 (    0.36 ms):    32986 fl/out =  23.275 GF/s (with replication  23.244)
+   (a non-uniform partition, Gardner 1995 / Garcia 2002 / Wefers' NUPOLS, gets the small-block latency at close to the large-block cost: see the doc)
+
+3. Same time span (1.486 s of sinc) realised as one stage or as a cascade, 44.1k -> 705.6k
+   one stage x16, 1048576 taps: direct 131072 fl per 705.6k output
+   x2 (131072 taps @88.2k) then x8 (146 taps @705.6k, 150 dB): direct   16422 fl/out; with FFT first stage     56 fl/out
+   x2 (131072 taps @88.2k) then x8 (177 taps @705.6k, 180 dB): direct   16430 fl/out; with FFT first stage     64 fl/out
+   x2 (131072 taps @88.2k) then x8 (197 taps @705.6k, 200 dB): direct   16434 fl/out; with FFT first stage     68 fl/out
+   x8 (524288 taps @352.8k) then x2 (24 taps, 150 dB): direct   65560 fl/out; with FFT first stage     83 fl/out
+   x8 (524288 taps @352.8k) then x2 (29 taps, 180 dB): direct   65566 fl/out; with FFT first stage     89 fl/out
+   x8 (524288 taps @352.8k) then x2 (32 taps, 200 dB): direct   65568 fl/out; with FFT first stage     91 fl/out
+
+4. To DSD-style rates: 44.1k -> 256x (11.2896 MHz) PCM before a modulator
+   first x8 FFT (524288 taps) then x32 direct (358 taps, 12/phase, 150 dB):   0.04 +   0.27 GF/s
+   first x8 FFT (524288 taps) then x32 direct (434 taps, 14/phase, 180 dB):   0.04 +   0.32 GF/s
+   one stage x256 (16777216 taps = 2^24.0) FFT:   1.51 GF/s, FFT size 2^25, direct  1479.8 GF/s
+   first x16 FFT (1048576 taps) then x16 direct (169 taps, 11/phase, 150 dB):   0.08 +   0.25 GF/s
+   first x16 FFT (1048576 taps) then x16 direct (205 taps, 13/phase, 180 dB):   0.08 +   0.29 GF/s
+   one stage x256 (16777216 taps = 2^24.0) FFT:   1.51 GF/s, FFT size 2^25, direct  1479.8 GF/s

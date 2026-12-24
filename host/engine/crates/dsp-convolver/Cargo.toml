@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-convolver"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Runs any FIR at any whole-number rate ratio on a stream, by dot products or by transform, whichever is faster"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+realfft = "3.5"

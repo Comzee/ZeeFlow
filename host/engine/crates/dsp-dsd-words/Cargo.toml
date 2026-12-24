@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dsd-words"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "One-bit DSD modulators that write whole words of 2, 4 or 8 bits with a fixed number of edges, for converters whose edges are not perfect"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+num-complex = "0.4"
+
+[dev-dependencies]
+dsp-dsd-meter = { path = "../dsp-dsd-meter" }

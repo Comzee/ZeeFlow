@@ -1,0 +1,42 @@
+# tail_and_shape.py output (computed here)
+
+## 1. Tail envelopes, 20-22.05 kHz at 88.2k (dB re peak, maximum over a 0.15 ms window), and the tail's strongest frequency
+  Kaiser 120 dB, 337 taps      stop -119.5 dB: 0.25ms -31, 0.5ms -40, 0.75ms -48, 1ms -58, 1.2ms -67, 1.5ms -86, 1.7ms -102; end tap -146 dB; tail peak 21025 Hz
+  PM equal ripple, 311 taps    stop -116.5 dB: 0.25ms -31, 0.5ms -41, 0.75ms -49, 1ms -59, 1.2ms -68, 1.5ms -89, 1.7ms -109; end tap -129 dB; tail peak 21025 Hz
+  PM 225, .01 dB/120 dB        stop -120.8 dB: 0.25ms -32, 0.5ms -43, 0.75ms -52, 1ms -65, 1.2ms -67, 1.5ms -, 1.7ms -; end tap -92 dB; tail peak 20604 Hz
+
+## 2. Ring above -100 dB (ms, one side; for minimum phase the post side) x transition width (kHz)
+  20-22.05k: p=1: pre 1.68 post 1.68 (post x D = 3.44, sum x D = 6.88); p=0.5: pre 1.26 post 2.36 (post x D = 4.83, sum x D = 7.41); p=0: pre 0.09 post 3.03 (post x D = 6.22, sum x D = 6.40)
+  21-22.05k: p=1: pre 3.15 post 3.15 (post x D = 3.30, sum x D = 6.61); p=0.5: pre 2.23 post 4.48 (post x D = 4.70, sum x D = 7.05); p=0: pre 0.09 post 5.85 (post x D = 6.14, sum x D = 6.23)
+  21.5-22.05k: p=1: pre 5.73 post 5.73 (post x D = 3.15, sum x D = 6.30); p=0.5: pre 3.87 post 8.28 (post x D = 4.55, sum x D = 6.68); p=0: pre 0.09 post 10.83 (post x D = 5.96, sum x D = 6.01)
+  18.4-22.05k: p=1: pre 0.95 post 0.95 (post x D = 3.48, sum x D = 6.95); p=0.5: pre 0.78 post 1.34 (post x D = 4.88, sum x D = 7.72); p=0: pre 0.09 post 1.72 (post x D = 6.29, sum x D = 6.60)
+  20-24.1k: p=1: pre 0.85 post 0.85 (post x D = 3.49, sum x D = 6.97); p=0.5: pre 0.69 post 1.20 (post x D = 4.90, sum x D = 7.74); p=0: pre 0.08 post 1.51 (post x D = 6.21, sum x D = 6.53)
+  16-28k: p=1: pre 0.31 post 0.31 (post x D = 3.67, sum x D = 7.35); p=0.5: pre 0.28 post 0.41 (post x D = 4.97, sum x D = 8.30); p=0: pre 0.07 post 0.51 (post x D = 6.12, sum x D = 6.94)
+
+## 3. Pre-ring extent (ms before the peak above -60/-80 dB) of a 21.0-22.05 kHz linear filter for 44.1k inputs with different spectra
+  single sample (flat)                           1.76 / 2.59
+  two-sample average (falls to 0 at 22.05k)      0.48 / 1.60
+  first difference (rises to +6 dB at 22.05k)    2.01 / 2.75
+  8-cycle 20 kHz burst, Hann                     2.45 / 3.06
+  8-cycle 21.5 kHz burst, Hann                   2.61 / 3.17
+  5 kHz-wide pulse                               0.30 / 0.34
+
+## 4a. dCS F5 at 192k in, measured -0.4/-1.6/-6.5 dB at 10/20/40 kHz: shapes scaled to -1.6 dB at 20 kHz
+  Gaussian                     -0.40   -1.60   -6.40  -14.40  -25.60  -36.86   dB at 10/20/40/60/80/96 kHz
+  cubic B-spline (sinc^4)      -0.40   -1.60   -6.59  -15.67  -30.63  -50.37   dB at 10/20/40/60/80/96 kHz
+  triangle (sinc^2)            -0.39   -1.60   -6.81  -17.59  -47.23  -38.58   dB at 10/20/40/60/80/96 kHz
+  Bessel, 6th order            -0.39   -1.60   -7.00  -17.63  -29.87  -38.59   dB at 10/20/40/60/80/96 kHz
+
+## 4b. y = x + 1e-3 x^2 + 1e-3 x^3 applied to a zero-order hold of 19+20 kHz at 44.1k equals the hold of the same function of the samples
+  44.1k samples of g(x), times sinc(f/fs): 1k -72.0, 4.1k -78.2, 5.1k -72.2, 6.1k -78.3, 13.9k -82.0, 14.9k -82.3 dBFS;  max |g(hold(x)) - hold(g(x))| = 0.0e+00
+
+## 5a. Energy outside |f| <= W, summed directly outside the band (N = 1001)
+  NW=4: DPSS   -95.3 dB (Slepian's asymptote   -92.1), Kaiser   -93.4, best Gaussian   -61.3
+  NW=6: DPSS  -149.0 dB (Slepian's asymptote  -145.8), Kaiser  -146.5, best Gaussian   -89.1
+  NW=8: DPSS  -202.9 dB (Slepian's asymptote  -199.8), Kaiser  -199.8, best Gaussian  -117.2
+  NW=10: DPSS  -256.9 dB (Slepian's asymptote  -253.9), Kaiser  -252.6, best Gaussian  -144.9
+
+## 5b. Gaussian- against Kaiser-windowed sinc, same length and stopband: transition measured from -0.01 dB, or symmetric (ripple = stopband)
+  N=255, 100 dB: from -0.01 dB: 2070 / 2996 Hz (x1.45); symmetric: 2239 / 3486 Hz (x1.56)
+  N=1023, 140 dB: from -0.01 dB: 698 / 1124 Hz (x1.61); symmetric: 803 / 1435 Hz (x1.79)
+  N=2047, 180 dB: from -0.01 dB: 432 / 697 Hz (x1.61); symmetric: 521 / 926 Hz (x1.78)

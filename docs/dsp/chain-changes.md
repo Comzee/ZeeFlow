@@ -1,0 +1,127 @@
+# Changes in the middle of the music
+
+`Status: built and measured by us` (digital measurements; the player core uses `end_dsd`, **not yet `Seam`**). Code: [`host/engine/crates/dsp-seam`](../../host/engine/crates/dsp-seam/src/lib.rs). The core that plays today: [`host/engine/crates/core`](../../host/engine/crates/core/README.md).
+
+A player is a chain: decode, filter, volume, corrections, dither or DSD modulator, output. The steps themselves have pages of their own. This page is about the moments at which the chain *changes*: you try another filter, a track of another rate follows, a DSD stream ends. Without special care each of them is a gap or a click.
+
+## What there is
+
+| Part | What it does | What you gain | What you pay |
+| --- | --- | --- | --- |
+| **`Seam`** with `fade` 20 ms | another filter while the music runs | compare two filters without a gap: nothing above −149 dBFS is added | both filters run for 20 ms; 20 ms more delay all the time |
+| **`Seam`** with `fade` 0 | the next track has another source rate, the output rate stays (44.1 kHz, then 88.2 kHz, both to 705.6) | an album of mixed rates without a gap, exact to −301 dB | the same 20 ms of delay |
+| **`end_dsd`** | ends a DSD stream | the click at the end falls from −36 to −75 dB at DSD64, from −50 to −93 at DSD256 (`seven-pair`) | about 14 ms of silence at the end of the stream |
+
+All three are meant as defaults; the figures are in the table. What the core does today: another filter, or a track of another rate, starts a new stream with a short gap; a DSD stream that plays out ends with `end_dsd`; one that you stop is cut at whatever bit it has reached.
+
+## Another filter, another rate
+
+**The idea.** A filter begins before its first sample and ends after its last: it rings. Put two outputs end to end and both rings are cut off. The right answer is their *sum*: the end of the old one lies over the beginning of the new one. This is exact, because filtering a sum is the same as summing the filtered parts.
+
+- **Between two tracks** the old filter gets its music, the new one gets its own, and the overlap is added.
+- **In the middle of a track** the old filter gets the music times a weight that falls from 1 to 0 in 20 ms, and the new one gets the rest. What is faded is the *input*. Each filter sees a smooth end or beginning.
+
+A 1 kHz tone at half level, 44.1 to 705.6 kHz. The loudest thing above 3 kHz around the change, in dBFS (−150 is the floor of the measurement); `cargo run --release --example filters -- kaiser closed-linear`:
+
+| From, to | At once | 1 ms | 5 ms | 20 ms |
+| --- | --- | --- | --- | --- |
+| `kaiser` to `closed-linear` | −46 | −134 | −150 | −150 |
+| `kaiser-long` to `quick-linear` | −38 | −126 | −149 | −150 |
+| `closed-linear` to `closed-minimum` | −16 | −91 | −133 | −149 |
+| `deep-linear` to `deep-minimum` | −16 | −88 | −130 | −149 |
+| `closed-long-linear` to `gauss-early` | −57 | −139 | −150 | −150 |
+| `closed-linear` to itself | −150 | −150 | −150 | −150 |
+
+From a linear-phase to a minimum-phase filter the tone's phase moves a little during the change. That is the difference between the filters, not a fault.
+
+**How it fits any filter.** Our filters give their output with the delay taken off, so nothing comes before the first sample. To get the beginning, `Seam` feeds zeros ahead of the music, and zeros behind it for the end. No filter had to be changed, and it works with [the engine](resampling.md), the [adjustable convolver](convolver.md) and anything else that is a `Resampler`.
+
+**The reserve.** What the next filter may still change cannot be given out yet, so the last 20 ms are held back. That holds all the ringing of filters up to 40 ms long. Of longer ones the weakest part is cut off. A larger reserve holds more and costs as much delay.
+
+**Limits.** Whole ratios only (every rate in its own family). The filter must be made beforehand, on another thread: a long one takes seconds. The replaced one comes back through `take_retired`, to be thrown away elsewhere. One change at a time.
+
+```rust
+let mut left = Seam::new(filter, 16, 705_600 / 50);              // per channel; reserve 20 ms in output samples
+left.feed(&input, &mut output);
+left.change(Next { filter: other, ratio: 16, fade: 882 })?;      // from the next sample on, over 20 ms of source
+left.end(&mut output);                                           // exactly 16 outputs per input have come out
+```
+
+## The end of a DSD stream
+
+**The problem.** A DSD stream is music plus very loud noise above hearing. It stays above hearing only while it runs on. Stop it at any bit, let the silence pattern follow, and the balance of the noise is left open. That is a click.
+
+**What we tried first** was to wait up to 4 ms for the byte at which the noise adds up to least. While music plays this works well. At the end of a stream, in silence, it lowers the click by 0 to 1 dB in the median, by up to 4 in the worst case:
+
+| Loudest moment below 20 kHz, median / worst of 40 ends, dB | Cut at once | Best byte of 4 ms | `end_dsd` | Never ended |
+| --- | --- | --- | --- | --- |
+| `simple-2`, DSD64 | −37 / −28 | −37 / −31 | **−65 / −61** | −66 / −63 |
+| `seven-single`, DSD64 | −36 / −27 | −37 / −31 | **−71 / −60** | −109 / −107 |
+| `seven-pair`, DSD64 | −36 / −27 | −37 / −31 | **−75 / −63** | −117 / −115 |
+| `seven-pair`, DSD128 | −43 / −35 | −43 / −37 | **−83 / −75** | −151 / −148 |
+| `seven-pair`, DSD256 | −50 / −39 | −51 / −43 | **−93 / −84** | −154 / −152 |
+
+0 dB is a sine at 0 dBFS. `cargo run --release --example clicks`
+
+**Why waiting fails.** In silence the bits are the noise, all +1 or −1. Eight of them add up to an even number. So the sum at the end of every byte is an even number plus one fixed fraction, which the music left behind. If the fraction is 0.6, no byte is better than 0.6.
+
+**What `end_dsd` does.** It reads the fraction off 2 ms of silence. Then it feeds the modulator a very slow swell whose sum is just that fraction: 9 ms long, at most −76 dBFS at DSD64, and next to nothing above 250 Hz. After it there are bytes at which the sum is nought, and it ends at the one where the next sum is smallest too. No clock, no state from before is needed: it looks at the bits only.
+
+Then comes the byte `0x69`, over and over. Of all 256 bytes only it and its inverse have as many ones as zeros *and* balanced first and second moments, so it adds nothing of its own, wherever it starts.
+
+The modulators that look ahead give their last 2048 bits only when that much silence has been fed after the music. `end_dsd` expects this to have happened.
+
+## What the core could take over
+
+Proposals, in the order in which we would do them. Each stands alone.
+
+1. **`end_dsd` at the end of a DSD stream: done.** When the queue has played out, or the next track needs a new stream, the core feeds as much silence as the modulator says it holds back (`Modulator::delay`), and the `end_bytes(rate)` bytes of `end_dsd` follow: 14 ms at DSD64, 12.5 at DSD256. Not at a stop, a new play or another filter with "now": there the stream is cut at once. The modulator is ahead by all the music that waits in the ring, so a quiet end could come only behind that, up to 0.4 s later.
+2. **`Seam` in place of `Exact`** for the filter. Then a chosen filter is heard at once without a new stream, if the output rate stays; and a track of another rate needs a new stream only if the output rate changes.
+3. **A list of the DAC's rates** in place of `max_rate_hz` alone, for example `rates_hz = [48000, 96000, 192000]`. Some devices take only one family, or leave out 176.4. Today such a play fails when the target refuses the rate.
+4. **A rule for the case that no rate of the source's family fits**, see below.
+5. **Say what would help.** When a setting is refused, try single changes (another filter, format, rate) and name those that work. Each piece of advice has then been tried. With single changes alone 40 % of the refusals in our tests stayed without advice; pairs that begin with the format or the rule covered the rest.
+
+### Which rate to send
+
+| Rule | Takes | 48 kHz music, limit 705.6 kHz, DAC takes both families |
+| --- | --- | --- |
+| **own family** (recommended, what the core does) | the highest rate up to the limit in the source's family | 384 kHz |
+| as needed | the highest rate up to the limit that the DAC takes and the filter reaches, from either family | 705.6 kHz |
+| fixed | the wanted rate or nothing | refuses if the filter cannot reach it |
+
+Three details that matter:
+
+- **Compare multiples, not hertz.** 705.6 and 768 kHz are both 16 times their base. In a draw the source's own family wins: its ratio is a whole number, which costs half to a tenth of the time ([figures](resampling.md)) and loses nothing. A rule that takes the highest number sends CD music to 768 kHz, at the ratio 2560/147.
+- **Write a wish as `16x` or `DSD256`**, not in hertz. A limit of 705,600 shuts out 768,000, so 48 kHz music falls to 384.
+- **"As needed" is for DACs that lack a family.** Where both are there, its extra rate costs the broken ratio.
+
+## Where every idea comes from
+
+| Idea or constant | Source |
+| --- | --- |
+| The end of one filtered part lies over the beginning of the next | overlap-add, common knowledge |
+| Fade the input and not the output; 20 ms; zeros ahead and behind; the reserve | worked out here: [`filters.rs`](../../host/engine/crates/dsp-seam/examples/filters.rs), [`seam.rs`](../../host/engine/crates/dsp-seam/tests/seam.rs) |
+| Shape of the fade | quintic smoothstep, common knowledge |
+| A cut DSD stream clicks; wait for a better moment | J. Reiss, M. Sandler, "Digital audio effects applied directly on a DSD bitstream", 7th Conference on Digital Audio Effects (DAFx), Naples 2004, section 3.6 |
+| The two sums as the measure | worked out here: [`clicks.rs`](../../host/engine/crates/dsp-seam/examples/clicks.rs) |
+| The sum of the bits is even whatever is decided | [parallel-modulators.md](../research/dsp/10-numerics-realtime-implementation/parallel-modulators.md), section 4 |
+| The swell that takes the fraction away | new here: [`quiet_end.rs`](../../host/engine/crates/dsp-seam/src/quiet_end.rs) |
+| `0x69` for silence | DSD file formats ask for equal ones and zeros; that it is the only one with balanced moments was found here (a test goes through all bytes) |
+| Three rate rules, a filter for 1x and one for higher rates | the settings in the [HQPlayer Desktop manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, sections 4.2 and 4.4; the order by multiples is ours |
+
+## What else we built, and why it is not here
+
+We built two complete chains from settings file to output, both with simple stand-ins for the filters. The core plays, is tested against a real target, and knows our real filters, so neither replaces it.
+
+- **One time line.** A *front* per track (filters) writes onto a common line of output samples, and a *back* (volume, dither) never notices a track change. This is where `Seam` comes from. It also changed modulators under running music. That is left out: the modulators that look ahead give their bits later than their input, and the sums then no longer fit. Fade out, end, begin again.
+- **Blocks on order.** Every call hands in one block, with a time budget, and collects it later; a pause freezes the music and modulates silence with a second modulator. Clean, and exact in 61,346 compared words, but a track of another rate always meant a new chain, and its rule preferred 768 to 705.6 kHz for CD music.
+- **Threads.** One job per channel and stage, handed out by a counter. Waiting for *every* helper at the end of a block made two threads slower than one on a busy machine (1.5 against 2.2 times real time); waiting only for jobs that were taken cured it. The core's two threads with one job each do not have this problem.
+- **100 ms of silence** ahead of the first sound, for DACs that mute while they lock. We do not know how long real ones need.
+
+## Open
+
+- What a given DAC does by itself when a stream ends. Many mute.
+- Listening comparisons: open. `clicks` and `filters` write out the figures.
+- `Seam` with filters of seconds: the reserve cuts most of their ringing. We tested up to `closed-long-linear`.
+- `Seam` has not run inside the player yet. `end_dsd` has: over 40 ends through the whole chain at DSD64 the click is −74 / −60 dB with `seven-pair` (cut at once −37 / −27) and −65 / −62 with `simple-2`, the same bits native and as DoP (`cargo test -p engine-core --test dsd`).
+- A stop still clicks, on top of the step in the music itself.

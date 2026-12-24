@@ -1,0 +1,7 @@
+# modblock.py: plain loop vs block state-space form, 7th-order 1-bit, DSD256, 2^23 samples, one thread
+plain loop          :   7.38 ns/sample  in-band  -210.2 dB  max|v| 1.12
+block form, P =  4 :  10.63 ns/sample  in-band  -210.2 dB  max|v| 1.11  bits equal to plain: 56.89 %, first difference at sample 1865
+block form, P =  8 :  10.22 ns/sample  in-band  -210.6 dB  max|v| 1.12  bits equal to plain: 56.87 %, first difference at sample 1865
+block form, P = 16 :  10.87 ns/sample  in-band  -210.3 dB  max|v| 1.13  bits equal to plain: 56.92 %, first difference at sample 1653
+block form, P = 32 :  11.40 ns/sample  in-band  -210.3 dB  max|v| 1.12  bits equal to plain: 56.90 %, first difference at sample 1865
+block form, P =  8, unrolled in registers:   7.59 ns/sample  in-band  -210.6 dB  bits equal to plain: 56.87 %

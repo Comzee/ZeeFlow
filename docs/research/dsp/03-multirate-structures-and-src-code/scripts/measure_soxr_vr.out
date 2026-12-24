@@ -1,0 +1,9 @@
+44100->88200 soxr VHQ (cr64)       rip0-20k= 2.68e-08dB g20k=   0.000 g21k=  -4.085 g22.05k= -180.16 f-3dB=   20948 worst>22.05k= -175.0 >24.1k= -185.3 >26k= -188.2 (@24.2k) span=  5.454ms pre=  2.721ms taps(>-140dB)=481
+44100->88200 soxr VHQ|SOXR_VR (vr32) rip0-20k= 5.07e-02dB g20k=  -0.050 g21k= -11.763 g22.05k= -122.35 f-3dB=   20578 worst>22.05k= -122.2 >24.1k= -122.2 >26k= -122.2 (@25.4k) span=  2.732ms pre=  1.361ms taps(>-140dB)=241
+44100->88200 soxr MQ|SOXR_VR (vr32) rip0-20k= 5.07e-02dB g20k=  -0.050 g21k= -11.763 g22.05k= -122.35 f-3dB=   20578 worst>22.05k= -122.2 >24.1k= -122.2 >26k= -122.2 (@25.4k) span=  2.732ms pre=  1.361ms taps(>-140dB)=241
+44100->705600 soxr VHQ (cr64)      rip0-20k= 1.84e-08dB g20k=   0.000 g21k=  -4.061 g22.05k= -185.06 f-3dB=   20950 worst>22.05k= -180.7 >24.1k= -185.7 >26k= -185.7 (@159.1k) span=  5.585ms pre=  2.792ms taps(>-140dB)=3941
+44100->705600 soxr VHQ|SOXR_VR (vr32) rip0-20k= 5.05e-02dB g20k=  -0.050 g21k= -11.771 g22.05k= -122.54 f-3dB=   20578 worst>22.05k= -118.6 >24.1k= -118.6 >26k= -118.6 (@88.1k) span=  2.783ms pre=  1.390ms taps(>-140dB)=1964
+44100->705600 soxr MQ|SOXR_VR (vr32) rip0-20k= 5.05e-02dB g20k=  -0.050 g21k= -11.771 g22.05k= -122.54 f-3dB=   20578 worst>22.05k= -118.6 >24.1k= -118.6 >26k= -118.6 (@88.1k) span=  2.783ms pre=  1.390ms taps(>-140dB)=1964
+44100->48000 soxr VHQ (cr64): 17833 samples out (non-integer ratio: impulse not LTI, not analysed)
+44100->48000 soxr VHQ|SOXR_VR (vr32): 17833 samples out (non-integer ratio: impulse not LTI, not analysed)
+44100->48000 soxr MQ|SOXR_VR (vr32): 17833 samples out (non-integer ratio: impulse not LTI, not analysed)

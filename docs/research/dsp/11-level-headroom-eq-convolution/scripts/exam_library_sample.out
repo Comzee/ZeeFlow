@@ -1,0 +1,16 @@
+library: 1243 tracks with a true peak, 79 folders; rows carried over by the repair: 629
+  over 0 dBFS: 53.66  (95 % interval, resampling folders: 41.91 to 64.19)
+  over +1: 14.00  (95 % interval, resampling folders: 4.42 to 24.20)
+  over +3: 0.97  (95 % interval, resampling folders: 0.00 to 2.54)
+  mean per-track cut, dB: 0.44  (95 % interval, resampling folders: 0.23 to 0.65)
+  99th percentile, dB: 2.90  (95 % interval, resampling folders: 1.67 to 3.95)
+  without the lossy-decoded group (n=1121): over 0 48.8 %, over +1 8.7 %, over +3 0.9 %, mean cut 0.34 dB
+re-measured 48 tracks (40 random, 8 highest), 3.7 h of audio, 389 s; 24 of them were carried-over rows
+  scan again - stored     : median +0.000, min +0.000, max +0.000 dB; |d| > 0.05 dB on 0 tracks
+  SoX 16x - stored        : median -0.000, min -0.072, max +0.018 dB; |d| > 0.05 dB on 2 tracks
+  ffmpeg ebur128 - stored : median -0.007, min -0.589, max +0.066 dB; |d| > 0.05 dB on 14 tracks
+  random sample, share over +0 dBFS: stored 52.5 %, SoX 52.5 %; whole library 53.7 %
+  random sample, share over +1 dBFS: stored 5.0 %, SoX 5.0 %; whole library 14.0 %
+  random sample, share over +3 dBFS: stored 0.0 %, SoX 0.0 %; whole library 1.0 %
+  random sample, mean per-track cut: stored 0.24, SoX 0.24 dB; library 0.44
+  highest track: stored +4.83 (6 min long); re-measured set max: stored +4.832, again +4.832, SoX +4.823

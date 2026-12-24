@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-plateau"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Low-pass filters with a straight, deep fall, and two that hear whether the top of the band needs cleaning"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+
+[dev-dependencies]
+dsp-convolver = { path = "../dsp-convolver" }

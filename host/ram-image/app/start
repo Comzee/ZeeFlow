@@ -1,0 +1,4 @@
+#!/bin/busybox sh
+# Stand-in for your host program: answers every TCP connection on port 18080 with facts about the system.
+# Replace the "app" directory with your own: a static binary (or a script) named "start", and its config.
+exec nc -lk -p 18080 -e /app/status

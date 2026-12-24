@@ -1,0 +1,35 @@
+# library_census.py output (computed here from a local library; aggregates only)
+1267 FLAC files; 552 probed, 388 skipped (other rate, too short); 164 tracks analysed from 56 folders; word length 16 bits: 156, 24 bits: 8
+
+## Long-term spectral density, dB re the track's own density at 1 kHz: percentiles 5 / 25 / 50 / 75 / 95
+  16-17 kHz                            -59.5    -42.3    -35.7    -31.1    -23.4
+  19-20 kHz                            -67.2    -50.8    -43.9    -36.8    -25.1
+  20-21 kHz                            -68.6    -55.9    -47.9    -41.2    -28.9
+  21.0-21.06 kHz  (a 21 kHz edge)      -81.4    -65.5    -54.9    -46.1    -31.7
+  21.95-22.05 kHz                      -87.7    -72.6    -61.9    -52.9    -41.1
+
+## Absolute density, dBFS per Hz; and above flat dither of the file's own word length
+  21.0-21.06 kHz                      -137.4   -119.6   -110.0   -100.9    -87.6
+  21.95-22.05 kHz                     -141.3   -127.7   -116.2   -106.9    -93.9
+  21.95-22.05 kHz above dither          -1.4     13.0     24.9     33.8     58.7
+  21.0-21.06 kHz above dither            2.3     20.1     30.9     41.7     69.8
+
+## Band edge: lowest frequency at which the density is 20 dB below its value 1 kHz lower
+   14.0-16.50 kHz:   1.8 % of tracks
+   16.5-19.00 kHz:   1.2 % of tracks
+   19.0-20.00 kHz:   0.0 % of tracks
+   20.0-20.50 kHz:   2.4 % of tracks
+   20.5-21.00 kHz:  13.4 % of tracks
+   21.0-21.50 kHz:  10.4 % of tracks
+   21.5-22.05 kHz:   0.6 % of tracks
+  no such edge below 22.0 kHz:  70.1 %
+
+## Share of tracks whose level at 21.95-22.05 kHz is more than 10 dB above dither / within 10 dB / and the same at 21.0-21.06 kHz
+  Nyquist: 80 % / 20 %;  21.0 kHz: 90 % / 10 %
+
+## Topic 12's classes
+  edge <= 20.5k with a cliff over 40 dB: 0 %; edge below 21.5k and under -30 dB at 21.5k: 20 %; occupied to 21.9k or more: 77 %; other: 3 %
+  edge frequency: 20550.0  21950.0  21950.0  21950.0  21950.0
+
+## Loudest single 93 ms block at 21.0-21.06 kHz re the loudest block at 1 kHz (transients drive the edge): percentiles
+    -84.9    -65.5    -53.5    -44.8    -32.0

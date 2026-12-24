@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: MIT
+  The host VM for libvirt (virsh, virt-manager) and unRAID's XML view. Copy it and change: the CPU numbers (../../clean-vm.md, step 3),
+  the bridge, zf.ip and zf.gw, and the release directory. Then: virsh define my-vm.xml && virsh start zeeflow-host
+  An update and the way back are another directory in <kernel> and <initrd>: virsh define again, virsh destroy, virsh start. -->
+<domain type='kvm'>
+  <name>zeeflow-host</name>
+  <memory unit='GiB'>4</memory>
+  <memoryBacking><nosharepages/><locked/></memoryBacking>
+  <vcpu placement='static'>4</vcpu>
+  <cputune>
+    <!-- one physical CPU for each virtual one; the network and emulator threads beside the first -->
+    <vcpupin vcpu='0' cpuset='4'/>
+    <vcpupin vcpu='1' cpuset='5'/>
+    <vcpupin vcpu='2' cpuset='6'/>
+    <vcpupin vcpu='3' cpuset='7'/>
+    <emulatorpin cpuset='4'/>
+    <!-- the last one is the sender's -->
+    <vcpusched vcpus='3' scheduler='fifo' priority='10'/>
+  </cputune>
+  <os>
+    <type arch='x86_64' machine='q35'>hvm</type>
+    <kernel>/var/lib/zeeflow/r1/bzImage</kernel>
+    <initrd>/var/lib/zeeflow/r1/initramfs.cpio.zst</initrd>
+    <cmdline>console=ttynull quiet loglevel=0 panic=-1 zf.ip=192.168.1.50/24 zf.gw=192.168.1.1</cmdline>
+  </os>
+  <features><acpi/><apic/><pmu state='off'/></features>
+  <cpu mode='host-passthrough'/>
+  <clock offset='utc'><timer name='hpet' present='no'/></clock>
+  <on_reboot>restart</on_reboot>
+  <on_crash>restart</on_crash>
+  <devices>
+    <controller type='usb' model='none'/>
+    <interface type='bridge'><source bridge='br0'/><model type='virtio'/></interface>
+    <console type='pty'/>
+    <memballoon model='none'/>
+  </devices>
+</domain>

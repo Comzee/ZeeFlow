@@ -1,0 +1,34 @@
+# fft_error_inputs.py: binary64 overlap-save error against the exact convolution, by input and library
+# input            library        rms      max   in-band       C    max/bound
+
+## K = 2^16, N = 16384 taps, bracket 192 u
+  white            pocketfft   -311.7   -299.1    -315.8    1.01     -69.1 dB
+  white            FFTW        -311.5   -297.5    -315.1    1.03     -67.5 dB
+  pink             pocketfft   -318.1   -303.5    -321.8    0.96     -67.5 dB
+  pink             FFTW        -318.0   -305.1    -321.7    0.97     -69.1 dB
+  DC               pocketfft   -322.1   -319.1    -432.4    0.18     -93.8 dB
+  DC               FFTW        -322.1   -319.1    -432.4    0.18     -93.8 dB
+  square 50 Hz     pocketfft   -308.4   -296.2    -312.7    0.86     -70.9 dB
+  square 50 Hz     FFTW        -307.1   -294.5    -310.6    1.00     -69.2 dB
+  7 clicks         pocketfft   -334.9   -313.1    -339.8    0.91     -60.7 dB
+  7 clicks         FFTW        -334.1   -309.5    -338.0    1.00     -57.2 dB
+  -90 dB + click   pocketfft   -344.4   -313.1    -348.9    0.87     -51.7 dB
+  -90 dB + click   FFTW        -344.0   -313.1    -346.2    0.91     -51.7 dB
+  sign-matched     pocketfft   -310.6   -298.3    -318.9    0.70     -73.0 dB
+  sign-matched     FFTW        -310.9   -295.0    -318.5    0.67     -69.7 dB
+
+## K = 2^18, N = 65536 taps, bracket 215 u
+  white            pocketfft   -311.0   -296.8    -314.6    1.04     -73.8 dB
+  white            FFTW        -311.0   -296.8    -314.5    1.04     -73.8 dB
+  pink             pocketfft   -318.9   -305.1    -322.5    1.04     -74.2 dB
+  pink             FFTW        -318.8   -305.1    -323.0    1.05     -74.2 dB
+  DC               pocketfft   -322.1   -319.1    -570.6    0.17    -100.8 dB
+  DC               FFTW        -322.1   -319.1    -564.8    0.17    -100.8 dB
+  square 50 Hz     pocketfft   -306.5   -292.6    -309.8    1.00     -74.4 dB
+  square 50 Hz     FFTW        -306.6   -294.0    -309.1    1.00     -75.7 dB
+  7 clicks         pocketfft   -340.3   -313.1    -345.0    0.92     -61.7 dB
+  7 clicks         FFTW        -339.7   -309.5    -344.0    0.99     -58.2 dB
+  -90 dB + click   pocketfft   -349.5   -317.2    -354.4    0.91     -56.8 dB
+  -90 dB + click   FFTW        -350.1   -319.1    -355.5    0.85     -58.7 dB
+  sign-matched     pocketfft   -309.8   -296.8    -318.0    0.71     -78.6 dB
+  sign-matched     FFTW        -309.9   -294.0    -317.3    0.71     -75.7 dB

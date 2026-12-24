@@ -1,0 +1,526 @@
+// SPDX-License-Identifier: MIT
+//! The whole host as a user runs it: the program with a config file and the real sender, a FLAC file served over HTTP, commands
+//! over the control API, and the reference receiver (`protocol/reference/`) as the target. What the receiver wrote is compared
+//! with the music.
+//!
+//! These tests need the real sender library, python3 and some seconds of real time, so they run only when asked:
+//!
+//! ```sh
+//! ../sender/build.sh --out /var/tmp/zfsender
+//! ZF_SENDER_LIB_DIR=/var/tmp/zfsender cargo test -p zeeflow-host --test whole_host -- --ignored
+//! ```
+
+#[path = "../../loader/tests/common/flac.rs"]
+#[allow(dead_code)]
+mod flac;
+#[path = "../../loader/tests/common/server.rs"]
+#[allow(dead_code)]
+mod server;
+
+use flac::{Lies, Spec, encode, encode_samples};
+use server::Server;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+const REFERENCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../protocol/reference/zeeflow_receiver.py");
+const TOKEN: &str = "0123456789abcdef0123456789abcdef";
+
+/// A program that ends with the test.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+struct Rig {
+    server: Server,
+    receiver: Running,
+    port: String,
+    host: Running,
+    config: PathBuf,
+    control: String,
+    wav: PathBuf,
+    session: String,
+    /// What the receiver says, which it does at the end.
+    said: BufReader<std::process::ChildStdout>,
+}
+
+/// A port nobody listens on now.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
+
+impl Rig {
+    fn new(name: &str, output: &str, receiver_options: &[&str]) -> Rig {
+        assert!(!engine_sender::LINKED_FAKE, "this needs the real sender: see the head of tests/whole_host.rs");
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+        let wav = dir.join(format!("{name}.wav"));
+        let (receiver, said, target) = Self::receive(&wav, "0", receiver_options);
+
+        let server = Server::start();
+        let control = format!("127.0.0.1:{}", free_port());
+        let config = dir.join(format!("{name}.toml"));
+        let text = format!(
+            "[control]\nlisten = \"{control}\"\ntoken = \"{TOKEN}\"\n[source]\nallow = \"{}\"\n[output.dac]\naddress = \"zeeflow:127.0.0.1:{target}\"\n{output}\n",
+            server.origin()
+        );
+        std::fs::write(&config, text).unwrap();
+        // What a run before this one chose.
+        let _ = std::fs::remove_file(config.with_extension("state.json"));
+        let host = Self::run(&config);
+        let mut rig = Rig { server, receiver, port: target, host, config, control, wav, session: String::new(), said };
+        let answer = rig.ask("POST", "/v1/session", "{\"client_name\": \"test\"}");
+        rig.session = field(&answer, "session_id").trim_matches('"').to_string();
+        rig
+    }
+
+    /// The receiver, what it says, and its port.
+    fn receive(wav: &Path, port: &str, options: &[&str]) -> (Running, BufReader<std::process::ChildStdout>, String) {
+        let mut receiver = Command::new("python3")
+            .args(["-I", "-B", "-u", REFERENCE, "--bind", "127.0.0.1", "--port", port, "--out"])
+            .arg(wav)
+            .args(options)
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("python3");
+        let mut said = BufReader::new(receiver.stdout.take().unwrap());
+        let receiver = Running(receiver);
+        let mut line = String::new();
+        said.read_line(&mut line).unwrap();
+        let port = line.trim().rsplit(':').next().unwrap().to_string();
+        (receiver, said, port)
+    }
+
+    fn run(config: &Path) -> Running {
+        Running(Command::new(env!("CARGO_BIN_EXE_zeeflow-host")).arg("--config").arg(config).spawn().unwrap())
+    }
+
+    /// One call of the control API; the body of a good answer.
+    fn ask(&mut self, method: &str, path: &str, body: &str) -> String {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut stream = loop {
+            match TcpStream::connect(&self.control) {
+                Ok(s) => break s,
+                Err(e) => {
+                    assert!(self.host.0.try_wait().unwrap().is_none(), "the host ended");
+                    assert!(Instant::now() < deadline, "the host does not answer: {e}");
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+            }
+        };
+        let head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            self.control,
+            body.len()
+        );
+        stream.write_all((head + body).as_bytes()).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        assert!(answer.starts_with("HTTP/1.1 20"), "{method} {path}: {answer}");
+        answer.split_once("\r\n\r\n").unwrap().1.to_string()
+    }
+
+    /// Serves the tracks and starts them as one queue.
+    fn start(&mut self, tracks: &[&[u8]]) {
+        let mut items = Vec::new();
+        for (i, bytes) in tracks.iter().enumerate() {
+            self.server.ok(&format!("/t/{i}.flac"), bytes);
+            items.push(format!("{{\"item_id\": \"e{i}\", \"url\": \"{}\", \"mime\": \"audio/flac\"}}", self.server.url(&format!("/t/{i}.flac"))));
+        }
+        let queue = format!(
+            "{{\"session_id\": \"{}\", \"command_id\": \"c-0001-play\", \"queue_revision\": 0, \"items\": [{}], \"start\": {{\"item_id\": \"e0\", \"play\": true}}}}",
+            self.session,
+            items.join(", ")
+        );
+        self.ask("PUT", "/v1/queue", &queue);
+    }
+
+    /// Plays the tracks and returns the words the receiver wrote, once it has played them out. For a receiver with `--once`.
+    fn play(mut self, tracks: &[&[u8]]) -> Vec<i32> {
+        self.start(tracks);
+        self.finish()
+    }
+
+    /// Waits until the receiver has played the stream out, and returns its words.
+    fn finish(&mut self) -> Vec<i32> {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while self.receiver.0.try_wait().unwrap().is_none() {
+            let s = self.ask("GET", "/v1/status", "");
+            assert_eq!(field(&s, "last_error"), "null", "{s}");
+            assert!(Instant::now() < deadline, "it does not end: {s}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let mut said = String::new();
+        self.said.read_to_string(&mut said).unwrap();
+        assert!(said.contains(" underruns=0 ") && said.contains(" ends_end=1 ") && said.contains("errors_timeout=0"), "{said}");
+        // A target that preloads may play faster in a test than the host reckons.
+        let s = loop {
+            let s = self.ask("GET", "/v1/status", "");
+            if field(&s, "state") == "\"stopped\"" || Instant::now() > deadline {
+                break s;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!((field(&s, "state"), field(&s, "underruns")), ("\"stopped\"".into(), "0".into()), "{s}");
+        self.written().expect("a whole file").1
+    }
+
+    /// Ends the receiver; what it said up to here.
+    fn target_said(&mut self) -> String {
+        let _ = self.receiver.0.kill();
+        let mut said = String::new();
+        self.said.read_to_string(&mut said).unwrap();
+        said
+    }
+
+    /// The rate and the words of the last stream; `None` while the receiver still writes it.
+    fn written(&self) -> Option<(u32, Vec<i32>)> {
+        // 44 bytes of header, then 32-bit stereo. The length is put into the header at the end.
+        let wav = std::fs::read(&self.wav).ok().filter(|w| w.len() > 44)?;
+        let words = |b: &[u8]| b.chunks_exact(4).map(|b| i32::from_le_bytes(b.try_into().unwrap())).collect();
+        if &wav[..4] != b"RIFF" {
+            // Native DSD is written as it comes.
+            return Some((0, words(&wav)));
+        }
+        assert_eq!(&wav[36..40], b"data");
+        let number = |at: usize| u32::from_le_bytes(wav[at..at + 4].try_into().unwrap());
+        (number(40) as usize == wav.len() - 44).then(|| (number(24), words(&wav[44..])))
+    }
+}
+
+/// The value of a simple field, as text. Enough for these answers.
+fn field(json: &str, name: &str) -> String {
+    let key = format!("\"{name}\":");
+    let at = json.find(&key).unwrap_or_else(|| panic!("no {name} in {json}")) + key.len();
+    json[at..].trim_start().split([',', '}']).next().unwrap().trim().to_string()
+}
+
+#[track_caller]
+fn assert_same(got: &[i32], want: &[i32]) {
+    if let Some(i) = got.iter().zip(want).position(|(a, b)| a != b) {
+        panic!("word {i} of {} is {}, not {}", want.len(), got[i], want[i]);
+    }
+    assert_eq!(got.len(), want.len(), "the stream has another length");
+}
+
+const DSP_OFF: &str = "max_rate_hz = 192000\nbits = 32\nvolume_start_db = 0";
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn with_dsp_off_the_target_gets_the_file_bit_for_bit() {
+    // Two tracks of different word length, one stream.
+    let a = encode(&Spec::new(44_100, 16, 2, 100_001));
+    let b = encode(&Spec { seed: 2, ..Spec::new(44_100, 24, 2, 70_003) });
+    let got = Rig::new("dsp-off", DSP_OFF, &["--once"]).play(&[&a.bytes, &b.bytes]);
+    let want: Vec<i32> = a.samples.iter().map(|s| s << 16).chain(b.samples.iter().map(|s| s << 8)).collect();
+    assert_same(&got, &want);
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn a_target_that_preloads_gets_every_bit_too() {
+    let a = encode(&Spec::new(96_000, 24, 2, 288_001));
+    let got = Rig::new("preload", &format!("{DSP_OFF}\npreload = true"), &["--once", "--preload", "--speed", "20"]).play(&[&a.bytes]);
+    assert_same(&got, &a.samples.iter().map(|s| s << 8).collect::<Vec<_>>());
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn a_tone_goes_through_the_whole_dsp() {
+    // At -20 dB, from 44.1 to 352.8 kHz.
+    let track = tones(44_100, 132_300);
+    let output = "max_rate_hz = 384000\nbits = 24\nfilter = \"kaiser\"\ndither = \"tpdf\"\nprocesses = [\"limiter-patient\"]\nvolume_start_db = -20";
+    let got = Rig::new("dsp-on", output, &["--once"]).play(&[&track.bytes]);
+    assert_eq!(got.len(), 2 * 132_300 * 8, "every source sample becomes 8");
+    assert_tones(&got, 352_800, 0);
+}
+
+/// 1 kHz left, 3 kHz right, half of full scale.
+fn tone(n: usize, channel: usize, rate: u32) -> f64 {
+    0.5 * (std::f64::consts::TAU * [1000.0, 3000.0][channel] * n as f64 / rate as f64).sin()
+}
+
+fn tones(rate: u32, frames: usize) -> flac::Flac {
+    let samples = (0..2 * frames).map(|i| (tone(i / 2, i % 2, rate) * 8_388_608.0).round() as i32).collect();
+    encode_samples(&Spec::new(rate, 24, 2, frames), samples, Lies::default())
+}
+
+/// The tones at -20 dB in 24 bits, from frame `from` of the track on.
+#[track_caller]
+fn assert_tones(got: &[i32], rate: u32, from: usize) {
+    // Away from the ends, where the tone is switched on and off, each sample is the tone's own value at that moment: within
+    // two steps of 24 bits, which is what the dither may do, and a little for the filter.
+    let step = 1.0 / 8_388_608.0;
+    let edge = 2 * (rate / 20) as usize;
+    let mut worst = 0f64;
+    for (i, w) in got.iter().enumerate().take(got.len() - edge).skip(edge) {
+        assert_eq!(w & 0xFF, 0, "more than 24 bits");
+        worst = worst.max((*w as f64 / 2f64.powi(31) - 0.1 * tone(from + i / 2, i % 2, rate)).abs());
+    }
+    assert!(worst < 2.5 * step, "off by {:.2} steps of 24 bits", worst / step);
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn another_filter_during_a_play_goes_on_at_the_same_place_and_is_kept() {
+    let output = "max_rate_hz = 384000\nbits = 24\nfilter = \"kaiser\"\ndither = \"tpdf\"\nvolume_start_db = -20";
+    let mut rig = Rig::new("switch", output, &[]);
+    rig.start(&[&tones(44_100, 44_100 * 4).bytes]);
+    let seconds = |s: &str| field(s, "position_s").parse::<f64>().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let before = loop {
+        let s = rig.ask("GET", "/v1/status", "");
+        if seconds(&s) > 1.0 {
+            break s;
+        }
+        assert!(Instant::now() < deadline, "{s}");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(field(&before, "output_rate_hz"), "352800");
+
+    let choose = "\"choose\": {\"filter_1x\": \"kaiser-long\", \"format\": \"pcm96\"}, \"when\": \"now\"";
+    let body = format!("{{\"session_id\": \"{}\", \"command_id\": \"c-0002-dsp\", {choose}}}", rig.session);
+    rig.ask("PUT", "/v1/outputs/dac/dsp", &body);
+    // The place never goes back, and the length stays known, also while the track loads again.
+    let mut place = seconds(&before);
+    let after = loop {
+        let s = rig.ask("GET", "/v1/status", "");
+        assert_eq!(field(&s, "last_error"), "null", "{s}");
+        if field(&s, "state") == "\"stopped\"" {
+            break s;
+        }
+        assert!(seconds(&s) >= place - 0.001 && field(&s, "duration_s") == field(&before, "duration_s"), "after {place}: {s}");
+        place = seconds(&s);
+        assert!(Instant::now() < deadline, "{s}");
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    assert_eq!((field(&after, "play_serial"), field(&after, "underruns")), (field(&before, "play_serial"), "0".into()));
+    let (rate, got) = loop {
+        match rig.written() {
+            Some((88_200, got)) => break (88_200, got),
+            other => assert!(Instant::now() < deadline, "the second stream did not come: {:?}", other.map(|o| o.0)),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    // The second stream is the rest of the track, to its last sample.
+    let from = 4 * rate as usize - got.len() / 2;
+    let began = from as f64 / rate as f64 - seconds(&before);
+    assert!((0.0..0.5).contains(&began), "it went on {began} s after the place it had reached");
+    assert_tones(&got, rate, from);
+
+    // Nothing was left out and nothing came twice: the frames of both streams are the whole track, to one sample of it.
+    let frames: Vec<f64> = rig.target_said().lines().filter_map(|l| l.strip_prefix("stream over: ")?.split(' ').next()?.parse().ok()).collect();
+    assert_eq!(frames.len(), 2);
+    let sum = frames[0] / 8.0 + frames[1] / 2.0;
+    assert!((sum - 4.0 * 44_100.0).abs() <= 1.0, "{sum} source samples were heard of {}", 4 * 44_100);
+
+    // The program starts again with the same choice.
+    let _ = rig.host.0.kill();
+    let _ = rig.host.0.wait();
+    rig.host = Rig::run(&rig.config);
+    let s = rig.ask("GET", "/v1/outputs/dac/dsp", "");
+    assert!(s.contains("\"kept\":true") && s.contains("\"chosen\":\"kaiser-long\"") && s.contains("\"chosen\":\"pcm96\""), "{s}");
+}
+
+/// The size of the part of `x` at `hz`.
+fn size(x: &[f64], hz: f64, rate: f64) -> f64 {
+    let n = x.len() as f64;
+    let (s, c) = x.iter().enumerate().fold((0.0, 0.0), |(s, c), (i, x)| {
+        let (w, a) = (1.0 - (std::f64::consts::TAU * i as f64 / n).cos(), std::f64::consts::TAU * hz * i as f64 / rate);
+        (s + x * w * a.sin(), c + x * w * a.cos())
+    });
+    2.0 * f64::hypot(s, c) / n
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn dsd_arrives_native_and_inside_pcm() {
+    let track = tones(44_100, 44_100);
+    for (way, name, frame_hz) in [("native", "dsd-native", 352_800usize), ("dop", "dsd-dop", 705_600)] {
+        let output = format!("max_rate_hz = 768000\nbits = 24\nfilter = \"kaiser\"\nprocesses = [\"limiter-patient\"]\nvolume_start_db = -20\ndsd = \"{way}\"\nmodulator = \"seven-pair\"\nformat = \"dsd256\"");
+        let mut rig = Rig::new(name, &output, &["--once"]);
+        rig.start(&[&track.bytes]);
+        let words = rig.finish();
+        // The host ends the noise without a click in 17,704 bytes of each channel, 12.5 ms. The sender puts 100 ms of silence before all that and 20 ms after it.
+        let ending = 17_704 * 8 / (11_289_600 / frame_hz);
+        assert_eq!(words.len() / 2, frame_hz + ending + frame_hz / 10 + frame_hz / 50, "{way}");
+        let bytes = |channel: usize| -> Vec<u8> {
+            let words = words.iter().skip(channel).step_by(2);
+            if way == "native" {
+                return words.flat_map(|w| w.to_le_bytes()).collect();
+            }
+            words.enumerate().flat_map(|(i, w)| {
+                let [_, late, early, marker] = w.to_le_bytes();
+                assert_eq!(marker, [0x05, 0xFA][i % 2], "the marker of frame {i}");
+                [early, late]
+            }).collect()
+        };
+        for (channel, hz) in [1000.0, 3000.0].into_iter().enumerate() {
+            let bits: Vec<f64> = bytes(channel).iter().flat_map(|b| (0..8).rev().map(move |i| if b >> i & 1 == 1 { 1.0 } else { -1.0 })).collect();
+            let (rate, lead) = (11_289_600.0, 1_128_960);
+            assert!(size(&bits[..lead / 2], hz, rate) < 1e-4, "{way}: it does not begin with silence");
+            // Half of full scale at -20 dB, at 50 % modulation for full scale.
+            let level = size(&bits[lead..lead + 11_289_600], hz, rate);
+            assert!((level / 0.025 - 1.0).abs() < 0.001, "{way}, {hz} Hz: {level}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn a_tone_setup_from_the_config_is_heard() {
+    // Beside the config, as its relative path says. 1 kHz is left, 3 kHz is right: only left has the bell.
+    std::fs::write(Path::new(env!("CARGO_TARGET_TMPDIR")).join("my.tone"), "pipe in0 > peak f=1000 q=1 g=-6 > out0\npipe in1 > out1\n").unwrap();
+    let mut rig = Rig::new("tone", "max_rate_hz = 44100\nbits = 24\nvolume_max_db = 0\nvolume_start_db = 0\nprocesses = [\"my-room\", \"limiter\"]\n[tone]\nmy-room = \"my.tone\"", &["--once"]);
+    rig.start(&[&tones(44_100, 44_100).bytes]);
+    let words = rig.finish();
+    for (channel, hz, want) in [(0, 1000.0, 0.5 * 10f64.powf(-6.0 / 20.0)), (1, 3000.0, 0.5)] {
+        let x: Vec<f64> = words.iter().skip(channel).step_by(2).map(|w| *w as f64 / 2_147_483_648.0).collect();
+        let level = size(&x, hz, 44_100.0);
+        assert!((level / want - 1.0).abs() < 0.001, "{hz} Hz: {level}, not {want}");
+    }
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn a_switch_that_takes_long_shows_the_place_all_the_time() {
+    let mut rig = Rig::new("slow-switch", "max_rate_hz = 384000\nbits = 24\nfilter = \"kaiser\"", &[]);
+    rig.start(&[&tones(44_100, 44_100 * 4).bytes]);
+    let place = |s: &str| field(s, "position_s").parse::<f64>().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut before = rig.ask("GET", "/v1/status", "");
+    while place(&before) < 1.0 {
+        assert!(Instant::now() < deadline, "{before}");
+        std::thread::sleep(Duration::from_millis(20));
+        before = rig.ask("GET", "/v1/status", "");
+    }
+    // 16 million taps at the lowest rate: most of a second to make.
+    let choose = "\"choose\": {\"filter_1x\": \"sinh-sinc-16m\", \"format\": \"pcm96\"}, \"when\": \"now\"";
+    let body = format!("{{\"session_id\": \"{}\", \"command_id\": \"c-0002-dsp\", {choose}}}", rig.session);
+    rig.ask("PUT", "/v1/outputs/dac/dsp", &body);
+    let (mut last, mut loading) = (place(&before), 0);
+    loop {
+        let s = rig.ask("GET", "/v1/status", "");
+        let state = field(&s, "state");
+        assert!(place(&s) >= last - 0.001 && place(&s) < 4.0 && field(&s, "duration_s") == field(&before, "duration_s"), "after {last}: {s}");
+        last = place(&s);
+        match &state[..] {
+            "\"loading\"" => loading += 1,
+            _ if loading > 0 && field(&s, "output_rate_hz") == "88200" => break,
+            _ => {}
+        }
+        assert!(Instant::now() < deadline, "{s}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(loading > 10, "only {loading} looks at the switch itself");
+}
+
+/// A target that loads the stream into its memory, plays it from there, and has no connection by then.
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn a_target_that_preloads_does_what_the_host_says() {
+    const PRELOAD: &str = "max_rate_hz = 768000\nbits = 24\nfilter = \"kaiser\"\npreload = true";
+    let command = |rig: &Rig, rest: &str| format!("{{\"session_id\": \"{}\", \"command_id\": \"c-0002-xxxx\"{rest}}}", rig.session);
+    let until = |rig: &mut Rig, state: &str| {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let s = rig.ask("GET", "/v1/status", "");
+            if field(&s, "state") == format!("\"{state}\"") {
+                return s;
+            }
+            assert!(Instant::now() < deadline, "it is never {state}: {s}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let long = tones(44_100, 44_100 * 120).bytes;
+    let loading = |rig: &mut Rig| {
+        rig.start(&[&long]);
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while field(&rig.ask("GET", "/v1/status", ""), "output_rate_hz") == "null" {
+            assert!(Instant::now() < deadline, "the stream does not begin");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Some of it is in the target's memory then.
+        std::thread::sleep(Duration::from_millis(200));
+        let s = rig.ask("GET", "/v1/status", "");
+        assert_eq!((field(&s, "state"), field(&s, "position_s"), field(&s, "output_rate_hz")), ("\"loading\"".into(), "0".into(), "705600".into()), "this test wants it to be loading still: {s}");
+    };
+
+    // A stop while it loads: it never plays.
+    let mut rig = Rig::new("far-stop", PRELOAD, &["--preload"]);
+    loading(&mut rig);
+    rig.ask("POST", "/v1/stop", &command(&rig, ""));
+    let s = rig.ask("GET", "/v1/status", "");
+    assert_eq!((field(&s, "state"), field(&s, "last_error")), ("\"stopped\"".into(), "null".into()));
+    std::thread::sleep(Duration::from_millis(300));
+    let said = rig.target_said();
+    assert!(said.contains(" dropped, ") && !said.contains("playing"), "{said}");
+
+    // A switch while it loads: it drops that and loads again, from the beginning.
+    let mut rig = Rig::new("far-switch", PRELOAD, &["--preload"]);
+    loading(&mut rig);
+    let choose = ", \"choose\": {\"format\": \"pcm96\"}, \"when\": \"now\"";
+    rig.ask("PUT", "/v1/outputs/dac/dsp", &command(&rig, choose));
+    let s = until(&mut rig, "playing");
+    assert_eq!((field(&s, "last_error"), field(&s, "output_rate_hz")), ("null".into(), "88200".into()));
+    // Now it plays, and a stop does not reach it. The host says so.
+    rig.ask("POST", "/v1/stop", &command(&rig, "").replace("0002", "0003"));
+    let s = rig.ask("GET", "/v1/status", "");
+    assert_eq!((field(&s, "state"), field(&s, "last_error")), ("\"stopped\"".into(), "null".into()));
+    assert!((100..=120).contains(&field(&s, "plays_on_s").parse::<u32>().unwrap()), "{s}");
+    let said = rig.target_said();
+    let lines: Vec<&str> = said.lines().collect();
+    assert!(lines.len() == 2 && lines[0].contains(" dropped, ") && lines[1].starts_with(&format!("preloaded {} frames", 120 * 88_200)), "{said}");
+
+    // The target is restarted, which silences it. The host cannot know that, but it tries: the play works, and nothing is left of the old one.
+    drop(std::mem::replace(&mut rig.receiver, Running(Command::new("true").spawn().unwrap())));
+    let (receiver, said, _) = Rig::receive(&rig.wav, &rig.port, &["--preload"]);
+    (rig.receiver, rig.said) = (receiver, said);
+    assert_ne!(field(&rig.ask("GET", "/v1/status", ""), "plays_on_s"), "null");
+    rig.ask("POST", "/v1/transport", &command(&rig, ", \"action\": \"play\"").replace("0002", "0004"));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let mut gone = false;
+    loop {
+        let s = rig.ask("GET", "/v1/status", "");
+        assert_eq!(field(&s, "last_error"), "null", "{s}");
+        if field(&s, "state") == "\"playing\"" {
+            break;
+        }
+        // The figure of the old play ends as soon as the target takes the new one.
+        gone |= field(&s, "plays_on_s") == "null";
+        assert!(!gone || field(&s, "plays_on_s") == "null", "{s}");
+        assert!(Instant::now() < deadline, "it does not play: {s}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(gone, "the old play counts on");
+
+    // Two tracks of two rates: each is played to its end, and shown while it plays.
+    let mut rig = Rig::new("far-two", PRELOAD, &["--preload"]);
+    rig.start(&[&tones(44_100, 44_100 * 2).bytes, &tones(48_000, 48_000 * 2).bytes]);
+    let began = Instant::now();
+    let mut seen = Vec::new();
+    loop {
+        let s = rig.ask("GET", "/v1/status", "");
+        assert_eq!(field(&s, "last_error"), "null", "{s}");
+        let now = (field(&s, "state"), field(&s, "current_item_id"));
+        if seen.last() != Some(&now) {
+            seen.push(now);
+        }
+        if seen.len() > 2 && field(&s, "state") == "\"stopped\"" {
+            break;
+        }
+        assert!(began.elapsed().as_secs() < 30, "{s}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let seen: Vec<String> = seen.iter().map(|(state, item)| format!("{state} {item}").replace('"', "")).collect();
+    assert_eq!(seen, ["loading e0", "playing e0", "loading e1", "playing e1", "stopped e1"]);
+    std::thread::sleep(Duration::from_millis(500));
+    let said = rig.target_said();
+    assert_eq!(said.matches("played to the end").count(), 2, "{said}");
+}

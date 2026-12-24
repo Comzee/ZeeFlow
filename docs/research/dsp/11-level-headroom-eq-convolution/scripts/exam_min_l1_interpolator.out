@@ -1,0 +1,20 @@
+1. beta < 1/2: primal LP (lower) and dual on the line (upper, band continuous, eta 1e-6)
+  20k@88.2k    beta=0.4535: LP +2.1086 dB; dual +2.3644, +2.2089, +2.1509 dB; LP at t0 = .3 .4 .45 .475: +1.793 +2.030 +2.089 +2.104
+  20k@96k      beta=0.4167: LP +1.7765 dB; dual +1.9492, +1.8532, +1.8061 dB; LP at t0 = .3 .4 .45 .475: +1.508 +1.710 +1.760 +1.772
+  20k@176.4k   beta=0.2268: LP +0.5431 dB; dual +0.6536, +0.5822, +0.5598 dB; LP at t0 = .3 .4 .45 .475: +0.458 +0.522 +0.538 +0.542
+  20k@192k     beta=0.2083: LP +0.4626 dB; dual +0.5403, +0.4939, +0.4753 dB; LP at t0 = .3 .4 .45 .475: +0.390 +0.444 +0.458 +0.461
+  20k@44.1k    beta=0.9070: LP +7.8658 dB; dual +8.7040, +8.1672, +7.9938 dB; LP at t0 = .3 .4 .45 .475: +6.871 +7.623 +7.806 +7.851
+  13.23k@44.1k beta=0.6000: LP +3.6465 dB; dual +3.8212, +3.7086, +3.6686 dB; LP at t0 = .3 .4 .45 .475: +3.125 +3.518 +3.614 +3.639
+2. trapezoid h = sinc(2 fc t) sinc(D t) (straight-line transition fp -> fs_, untruncated), worst phase of 64
+  20.0 -> 24.10 kHz: 2.4743 (+7.87 dB)
+  20.0 -> 23.00 kHz: 2.5243 (+8.04 dB)
+  20.0 -> 22.05 kHz: 2.4743 (+7.87 dB)
+  20.0 -> 21.00 kHz: 2.6799 (+8.56 dB)
+3. linear program against Kaiser, R = 4, pass +-1e-4, stop 1e-4 (-80 dB) and 1e-5 (-100 dB)
+  stop 24.10k, 185 taps (23 samples a side): Kaiser +8.56 dB (pass -69, stop -69 dB); LP at -80 dB: infeasible or timed out [0 s]
+  stop 24.10k, 233 taps (29 samples a side): Kaiser +8.79 dB (pass -85, stop -86 dB); LP +8.67 dB (pass -80, stop -80 dB) [1 s]
+  stop 24.10k, 377 taps (47 samples a side): Kaiser +9.26 dB (pass -130, stop -132 dB); LP +8.18 dB (pass -80, stop -80 dB) [5 s]
+  stop 24.10k, 285 taps (36 samples a side): Kaiser +8.99 dB (pass -102, stop -103 dB); LP +8.93 dB (pass -100, stop -100 dB) [2 s]
+  stop 24.10k, 377 taps (47 samples a side): Kaiser +9.26 dB (pass -130, stop -132 dB); LP +8.52 dB (pass -100, stop -100 dB) [6 s]
+  stop 22.05k, 433 taps (54 samples a side): Kaiser +8.46 dB (pass -80, stop -80 dB); LP +8.44 dB (pass -80, stop -80 dB) [9 s]
+  stop 22.05k, 553 taps (69 samples a side): Kaiser +8.62 dB (pass -99, stop -100 dB); LP +8.23 dB (pass -80, stop -80 dB) [14 s]

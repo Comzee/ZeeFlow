@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-edge-sinc"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Linear-phase sinc filters that keep the band right up to its edge, for any ratio, up and down"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }

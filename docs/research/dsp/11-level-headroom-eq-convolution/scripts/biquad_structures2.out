@@ -1,0 +1,14 @@
+check CPL: impulse response vs direct form, max |diff| 2.0e-16
+check CPL1: impulse response vs direct form, max |diff| 1.9e-16
+check LAT: impulse response vs direct form, max |diff| 2.9e-16
+check NLAT: impulse response vs direct form, max |diff| 2.0e-16
+check DF1e: impulse response vs direct form, max |diff| 1.5e-16
+RMS round-off error (dBFS) and, in brackets, the realised gain error at f0 from float32 coefficients (dB)
+fs=44.1k peak 30 Hz Q2 +6 dB: f32-CPL -155.5 [+0.000] f32-CPL1 -155.6 [+0.000] f32-LAT -121.7 [+0.000] f32-NLAT -154.2 [+0.000] f32-DF1e -77.8 [-0.000] f64-CPL -330.1 f64-CPL1 -330.2 f64-LAT -297.1 f64-NLAT -328.8 f64-DF1e -252.0
+fs=44.1k peak 10 Hz Q4 +6 dB: f32-CPL -155.6 [+0.000] f32-CPL1 -155.7 [+0.000] f32-LAT -100.3 [-0.000] f32-NLAT -153.2 [+0.000] f32-DF1e -61.4 [+0.028] f64-CPL -330.2 f64-CPL1 -330.3 f64-LAT -290.3 f64-NLAT -328.9 f64-DF1e -232.6
+fs=44.1k HPF 20 Hz Q0.7071: f32-CPL -155.0 [-0.000] f32-CPL1 -155.5 [+0.000] f32-LAT -117.1 [+0.014] f32-NLAT -153.8 [+0.000] f32-DF1e -81.2 [-0.000] f64-CPL -329.6 f64-CPL1 -330.0 f64-LAT -292.6 f64-NLAT -328.5 f64-DF1e -255.3
+fs=44.1k peak 1 kHz Q2 +6 dB: f32-CPL -142.5 [+0.000] f32-CPL1 -145.3 [-0.000] f32-LAT -123.1 [+0.000] f32-NLAT -140.4 [-0.000] f32-DF1e -120.1 [-0.000] f64-CPL -317.1 f64-CPL1 -319.9 f64-LAT -297.7 f64-NLAT -314.9 f64-DF1e -294.5
+fs=705.6k peak 30 Hz Q2 +6 dB: f32-CPL -152.3 [-0.001] f32-CPL1 -155.3 [+0.000] f32-LAT -58.4 [-3.826] f32-NLAT -124.2 [-0.001] f32-DF1e -45.2 [+2.791] f64-CPL -326.0 f64-CPL1 -329.8 f64-LAT -267.3 f64-NLAT -325.4 f64-DF1e -219.9
+fs=705.6k peak 10 Hz Q4 +6 dB: f32-CPL -155.5 [+0.009] f32-CPL1 -155.5 [+0.000] f32-LAT -79.9 [-5.623] f32-NLAT -154.4 [+0.009] f32-DF1e -26.3 [+9.552] f64-CPL -330.1 f64-CPL1 -330.2 f64-LAT -265.3 f64-NLAT -328.6 f64-DF1e -202.5
+fs=705.6k HPF 20 Hz Q0.7071: f32-CPL -152.5 [-0.001] f32-CPL1 -153.9 [-0.000] f32-LAT -78.5 [+4.259] f32-NLAT -149.7 [+0.001] f32-DF1e -47.3 [-0.000] f64-CPL -326.0 f64-CPL1 -328.2 f64-LAT -260.9 f64-NLAT -323.9 f64-DF1e -217.6
+fs=705.6k peak 1 kHz Q2 +6 dB: f32-CPL -131.1 [+0.000] f32-CPL1 -134.9 [-0.000] f32-LAT -90.2 [+0.000] f32-NLAT -131.2 [+0.000] f32-DF1e -84.0 [+0.000] f64-CPL -306.1 f64-CPL1 -309.8 f64-LAT -264.9 f64-NLAT -305.8 f64-DF1e -259.3

@@ -1,0 +1,70 @@
+#!/bin/busybox sh
+# PID 1: the whole system is this script, one static busybox and the program in /app.
+# The network address comes from the kernel command line:  zf.ip=192.168.1.50/24 zf.gw=192.168.1.1
+export PATH=/bin
+/bin/busybox --install -s /bin
+
+mount -t proc -o nosuid,nodev,noexec proc /proc
+mount -t sysfs -o nosuid,nodev,noexec,ro sysfs /sys
+mount -t devtmpfs -o nosuid devtmpfs /dev 2>/dev/null     # some kernels have mounted it already
+
+variant=$(cat /etc/variant)
+if [ "$variant" = debug ]; then
+    say() { echo "[init $(cut -d' ' -f1 /proc/uptime)] $*" > /dev/console; }
+    mount -t tmpfs -o nosuid,nodev,size=64m tmpfs /tmp
+else
+    say() { :; }
+    exec </dev/null >/dev/null 2>&1
+    dmesg -n 1
+fi
+
+# A wrong setting must be visible from outside: the machine keeps restarting and never answers.
+fail() { say "startup failed: $*"; sleep 5; reboot -f; }
+
+ip=; gw=
+for word in $(cat /proc/cmdline); do
+    case $word in
+        zf.ip=*) ip=${word#zf.ip=} ;;
+        zf.gw=*) gw=${word#zf.gw=} ;;
+    esac
+done
+[ -n "$ip" ] || fail "no zf.ip= on the kernel command line"
+
+while read -r m; do insmod "/lib/modules/$m" || say "module $m did not load"; done < /lib/modules/order
+
+# The first interface that is a real device. Wait up to 10 s: a USB or slow PCIe card comes late.
+nic=; n=0
+while [ -z "$nic" ] && [ $n -lt 100 ]; do
+    for d in /sys/class/net/*; do [ -e "$d/device" ] && { nic=${d##*/}; break; }; done
+    [ -n "$nic" ] || sleep 0.1
+    n=$((n + 1))
+done
+[ -n "$nic" ] || fail "no network card"
+
+echo 1 > "/proc/sys/net/ipv6/conf/$nic/disable_ipv6" 2>/dev/null
+ip link set lo up
+ip addr add "$ip" dev "$nic" || fail "bad address $ip"
+ip link set "$nic" up || fail "cannot start $nic"
+[ -z "$gw" ] || ip route add default via "$gw" || fail "bad gateway $gw"
+
+# Let a real-time thread run without the default 5 % pause. Safe only when that thread sleeps.
+echo -1 > /proc/sys/kernel/sched_rt_runtime_us
+say "image $(cat /etc/image-id) on $nic $ip"
+
+if [ "$variant" = debug ]; then
+    # A shell on the console, for development images only.
+    while :; do setsid cttyhack sh </dev/console >/dev/console 2>&1; sleep 1; done &
+else
+    mount -o remount,ro /        # from here on nothing in the system can be written
+fi
+
+# Keep the program running. Five exits within a minute restart the machine.
+count=0; first=$(cut -d. -f1 /proc/uptime)
+while :; do
+    /app/start
+    say "the program ended with status $?"
+    now=$(cut -d. -f1 /proc/uptime)
+    if [ $((now - first)) -gt 60 ]; then first=$now; count=0; fi
+    count=$((count + 1))
+    [ $count -lt 5 ] || { say "five exits in a minute, restarting"; reboot -f; }
+done

@@ -1,0 +1,29 @@
+TPDF requantisation noise re full-scale sine (whole band 0..fs/2):
+  16 bit:  -93.32 dB
+  20 bit: -117.40 dB
+  24 bit: -141.48 dB
+
+fs=44100 N=16: density -136.75 dB re FS sine per Hz; max L_fs with no ERB band above threshold =  104.8 dB SPL; (1/3-octave criterion  101.7)
+fs=44100 N=20: density -160.84 dB re FS sine per Hz; max L_fs with no ERB band above threshold =  128.8 dB SPL; (1/3-octave criterion  125.8)
+fs=44100 N=24: density -184.92 dB re FS sine per Hz; max L_fs with no ERB band above threshold =  152.9 dB SPL; (1/3-octave criterion  149.9)
+fs=705600 N=16: density -148.79 dB re FS sine per Hz; max L_fs with no ERB band above threshold =  116.8 dB SPL; (1/3-octave criterion  113.7)
+fs=705600 N=20: density -172.88 dB re FS sine per Hz; max L_fs with no ERB band above threshold =  140.9 dB SPL; (1/3-octave criterion  137.8)
+fs=705600 N=24: density -196.96 dB re FS sine per Hz; max L_fs with no ERB band above threshold =  165.0 dB SPL; (1/3-octave criterion  161.9)
+
+16-bit TPDF at 44.1k, full scale = 105 dB SPL, ERB bands above threshold (f, dB over): [(4000, 0.2)]
+16-bit TPDF at 44.1k, full scale = 110 dB SPL, ERB bands above threshold (f, dB over): [(2500, 2.1), (3000, 4.5), (3150, 4.9), (4000, 5.2), (5000, 2.3)]
+16-bit TPDF at 44.1k, full scale = 115 dB SPL, ERB bands above threshold (f, dB over): [(2000, 3.4), (2500, 7.1), (3000, 9.5), (3150, 9.9), (4000, 10.2), (5000, 7.3), (6000, 2.2), (6300, 0.7)]
+16-bit TPDF at 44.1k, full scale = 120 dB SPL, ERB bands above threshold (f, dB over): [(750, 1.1), (800, 1.5), (1000, 2.1), (1250, 1.8), (1500, 3.6), (1600, 4.5), (2000, 8.4), (2500, 12.1), (3000, 14.5), (3150, 14.9), (4000, 15.2), (5000, 12.3), (6000, 7.2), (6300, 5.7), (8000, 0.1), (11200, 1.2), (12500, 2.3)]
+
+16-bit, L_fs=120, 1/3-octave criterion: audible from 630 to 12500 Hz
+16-bit 44.1k: max L_fs for a listener 15 dB better than ISO median:   89.8 dB SPL
+20-bit 44.1k: max L_fs for a listener 15 dB better than ISO median:  113.8 dB SPL
+24-bit 44.1k: max L_fs for a listener 15 dB better than ISO median:  137.9 dB SPL
+
+Shaped 16-bit noise at 44.1k (ERB criterion; threshold extrapolated above 18 kHz):
+  flat TPDF: max L_fs  104.8 dB SPL
+  SoX f-weighted 9-tap: max L_fs  121.4 dB SPL (gain +16.6 dB)
+  ideal threshold-following shaper, |NTF| cap None dB: max L_fs  135.3 dB SPL (gain +30.6 dB; peak |NTF| 67.6 dB)
+  ideal threshold-following shaper, |NTF| cap 40 dB: max L_fs  132.1 dB SPL (gain +27.3 dB; peak |NTF| 40.0 dB)
+  ideal threshold-following shaper, |NTF| cap 30 dB: max L_fs  129.3 dB SPL (gain +24.5 dB; peak |NTF| 30.0 dB)
+  ideal threshold-following shaper, |NTF| cap 20 dB: max L_fs  125.8 dB SPL (gain +21.1 dB; peak |NTF| 20.0 dB)

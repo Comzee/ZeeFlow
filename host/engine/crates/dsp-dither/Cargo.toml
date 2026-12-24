@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dither"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Dithers and noise shapers that turn 64-bit float audio into words of 16 to 32 bits"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+
+[dev-dependencies]
+rustfft = "6.4"

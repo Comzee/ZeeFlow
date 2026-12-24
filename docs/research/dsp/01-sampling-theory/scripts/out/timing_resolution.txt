@@ -1,0 +1,29 @@
+== CRB on time-shift estimation, fs = 44.1 kHz ==
+  16-bit, sine 1 kHz, 0 dBFS, 10 ms: CRB std =     163.54 ps
+  16-bit, sine 10 kHz, -20 dBFS, 10 ms: CRB std =     163.54 ps
+  16-bit, sine 1 kHz, -60 dBFS, 10 ms: CRB std =  163544.49 ps
+  16-bit, 20 kHz band-limited click peak    0 dBFS: CRB std =     202.98 ps
+  16-bit, 20 kHz band-limited click peak  -20 dBFS: CRB std =    2029.75 ps
+  16-bit, 20 kHz band-limited click peak  -40 dBFS: CRB std =   20297.52 ps
+  24-bit, sine 1 kHz, 0 dBFS, 10 ms: CRB std =       0.64 ps
+  24-bit, sine 10 kHz, -20 dBFS, 10 ms: CRB std =       0.64 ps
+  24-bit, sine 1 kHz, -60 dBFS, 10 ms: CRB std =     638.85 ps
+  24-bit, 20 kHz band-limited click peak    0 dBFS: CRB std =       0.79 ps
+  24-bit, 20 kHz band-limited click peak  -20 dBFS: CRB std =       7.93 ps
+  24-bit, 20 kHz band-limited click peak  -40 dBFS: CRB std =      79.29 ps
+
+== Monte Carlo (Gauss-Newton delay estimate, TPDF-dithered) ==
+  16-bit click peak -20 dBFS: measured std   1937.87 ps, CRB   2029.75 ps, ratio 0.955
+  16-bit click peak -40 dBFS: measured std  19171.65 ps, CRB  20297.52 ps, ratio 0.945
+  24-bit click peak -40 dBFS: measured std     79.77 ps, CRB     79.29 ps, ratio 1.006
+
+== 'one LSB' heuristic: q / (2 pi f A) ==
+  16-bit full-scale sine    1 kHz:     4857.023 ps
+  16-bit full-scale sine   10 kHz:      485.702 ps
+  16-bit full-scale sine   20 kHz:      242.851 ps
+  24-bit full-scale sine    1 kHz:       18.973 ps
+  24-bit full-scale sine   10 kHz:        1.897 ps
+  24-bit full-scale sine   20 kHz:        0.949 ps
+
+  sample period at 44.1 kHz = 22.676 us (the fallacious 'resolution')
+0.34 s 35196 KB

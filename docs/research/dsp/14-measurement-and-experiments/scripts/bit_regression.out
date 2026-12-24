@@ -1,0 +1,28 @@
+capture 0.37 s, noise signal 20 Hz-20 kHz, peak 0.9 of full scale; levels are band totals 20 Hz-20 kHz
+DAC and ADC noise alone: -114.4 dBFS
+
+DAC built as: one binary ladder. Error left by a linear fit: -83.6 dBFS (second file -83.4)
+  fitted as one binary ladder      residual  -114.5 dBFS; the same weights on the second file  -114.4 dBFS
+  fitted as segmented top 3 bits   residual  -114.5 dBFS; the same weights on the second file  -114.4 dBFS
+  fitted as separate +/- ladders   residual   -96.0 dBFS; the same weights on the second file   -95.3 dBFS
+  bit  true error %  found %  (overall gain removed from both)
+    1       0.0067     0.0067
+    2      -0.0279    -0.0279
+    3       0.0173     0.0173
+    4      -0.0381    -0.0381
+    5      -0.0182    -0.0183
+    6      -0.1408    -0.1407
+    7       0.1648     0.1651
+    8      -0.7266    -0.7278
+    9       0.3501     0.3502
+   10      -0.4464    -0.4502
+
+DAC built as: segmented top 3 bits. Error left by a linear fit: -82.8 dBFS (second file -82.9)
+  fitted as one binary ladder      residual   -98.8 dBFS; the same weights on the second file   -98.8 dBFS
+  fitted as segmented top 3 bits   residual  -114.5 dBFS; the same weights on the second file  -114.4 dBFS
+  fitted as separate +/- ladders   residual   -99.4 dBFS; the same weights on the second file   -98.6 dBFS
+
+DAC built as: separate +/- ladders. Error left by a linear fit: -92.0 dBFS (second file -92.1)
+  fitted as one binary ladder      residual   -92.7 dBFS; the same weights on the second file   -92.8 dBFS
+  fitted as segmented top 3 bits   residual   -97.3 dBFS; the same weights on the second file   -97.4 dBFS
+  fitted as separate +/- ladders   residual  -114.5 dBFS; the same weights on the second file  -114.4 dBFS

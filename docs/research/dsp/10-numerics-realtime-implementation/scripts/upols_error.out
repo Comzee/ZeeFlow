@@ -1,0 +1,16 @@
+# upols_error.py: UPOLS error vs exact, N = 2^16 taps x16 interpolator, 24-bit white input
+# rms error dBFS / max dBFS / rms in units of u*rms(y)
+P=    1 B= 65536 seq  f64:  -311.3  -298.3     4.23
+P=    1 B= 65536 pair f64:  -311.3  -298.3     4.23
+P=    1 B= 65536 seq  f32:  -138.9  -125.7     3.29
+P=    4 B= 16384 seq  f64:  -311.7  -299.1     4.05
+P=    4 B= 16384 pair f64:  -311.7  -298.3     4.05
+P=   16 B=  4096 seq  f64:  -312.5  -300.0     3.72
+P=   16 B=  4096 pair f64:  -312.7  -301.0     3.61
+P=   64 B=  1024 seq  f64:  -312.1  -300.0     3.88
+P=   64 B=  1024 pair f64:  -313.7  -301.0     3.23
+P=   64 B=  1024 seq  f32:  -138.7  -125.4     3.38
+P=  256 B=   256 seq  f64:  -309.3  -296.2     5.32
+P=  256 B=   256 pair f64:  -315.0  -301.0     2.78
+P= 1024 B=    64 seq  f64:  -304.1  -288.7     9.68
+P= 1024 B=    64 pair f64:  -315.5  -299.5     2.61

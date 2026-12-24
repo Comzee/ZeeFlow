@@ -1,0 +1,27 @@
+white jitter 100 ps rms per edge:
+   multibit PCM at    44.1k, full-scale 10 kHz sine: in-band SNR  105.2 dB
+   multibit PCM at    44.1k, full-scale 20 kHz sine: in-band SNR  101.6 dB
+   multibit PCM at   705.6k, full-scale 10 kHz sine: in-band SNR  116.5 dB
+   multibit PCM at   705.6k, full-scale 20 kHz sine: in-band SNR  110.5 dB
+   1-bit DSD64   ( 2.822 MHz), -6 dB sine: in-band SNR   77.4 dB
+   1-bit DSD128  ( 5.645 MHz), -6 dB sine: in-band SNR   74.4 dB
+   1-bit DSD256  (11.290 MHz), -6 dB sine: in-band SNR   71.4 dB
+   1-bit DSD1024 (45.158 MHz), -6 dB sine: in-band SNR   65.4 dB
+white jitter 10 ps rms per edge:
+   multibit PCM at    44.1k, full-scale 10 kHz sine: in-band SNR  125.2 dB
+   multibit PCM at    44.1k, full-scale 20 kHz sine: in-band SNR  121.6 dB
+   multibit PCM at   705.6k, full-scale 10 kHz sine: in-band SNR  136.5 dB
+   multibit PCM at   705.6k, full-scale 20 kHz sine: in-band SNR  130.5 dB
+   1-bit DSD64   ( 2.822 MHz), -6 dB sine: in-band SNR   97.4 dB
+   1-bit DSD128  ( 5.645 MHz), -6 dB sine: in-band SNR   94.4 dB
+   1-bit DSD256  (11.290 MHz), -6 dB sine: in-band SNR   91.4 dB
+   1-bit DSD1024 (45.158 MHz), -6 dB sine: in-band SNR   85.4 dB
+white jitter 1 ps rms per edge:
+   multibit PCM at    44.1k, full-scale 10 kHz sine: in-band SNR  145.2 dB
+   multibit PCM at    44.1k, full-scale 20 kHz sine: in-band SNR  141.6 dB
+   multibit PCM at   705.6k, full-scale 10 kHz sine: in-band SNR  156.5 dB
+   multibit PCM at   705.6k, full-scale 20 kHz sine: in-band SNR  150.5 dB
+   1-bit DSD64   ( 2.822 MHz), -6 dB sine: in-band SNR  117.4 dB
+   1-bit DSD128  ( 5.645 MHz), -6 dB sine: in-band SNR  114.4 dB
+   1-bit DSD256  (11.290 MHz), -6 dB sine: in-band SNR  111.4 dB
+   1-bit DSD1024 (45.158 MHz), -6 dB sine: in-band SNR  105.4 dB

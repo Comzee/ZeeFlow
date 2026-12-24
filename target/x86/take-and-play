@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Store the whole track in RAM, hang up, then play it. Nothing arrives while it plays.
+read -r rate format
+case "$rate" in ''|*[!0-9]*) exit 1;; esac
+case "$format" in S16_LE|S24_3LE|S32_LE) ;; *) exit 1;; esac
+cat > /ram/track.raw || { rm -f /ram/track.raw; exit 1; }     # does not fit: refuse it
+exec 0<&- 1>/dev/console 2>&1             # the network connection ends here
+echo "target: $(stat -c %s /ram/track.raw) bytes in RAM, $rate Hz $format"
+pin=""; [ -n "$target_cpu" ] && pin="taskset -c $target_cpu"
+$pin chrt -f 50 aplay -q -D "hw:${target_card:-0},0" --disable-resample \
+    -t raw -f "$format" -r "$rate" -c 2 -B 500000 -F 100000 /ram/track.raw
+echo "target: finished, aplay exit $?"
+rm -f /ram/track.raw

@@ -1,0 +1,43 @@
+In-band (20 kHz) jitter error relative to a full-scale sine, dB, for white jitter rms = 1 ps / 10 ps / 100 ps
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=    44.1k E[dx^2]= 8.545e-01   -145.2   -125.2   -105.2
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=    88.2k E[dx^2]= 2.432e-01   -147.7   -127.7   -107.7
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=   176.4k E[dx^2]= 6.277e-02   -150.5   -130.5   -110.5
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=   352.8k E[dx^2]= 1.582e-02   -153.5   -133.5   -113.5
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=   705.6k E[dx^2]= 3.962e-03   -156.5   -136.5   -116.5
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=   768.0k E[dx^2]= 3.345e-03   -156.9   -136.9   -116.9
+PCM NRZ, 10 kHz 0 dBFS sine only                           fs=  1536.0k E[dx^2]= 8.365e-04   -159.9   -139.9   -119.9
+
+PCM NRZ 24-bit TPDF: dither term only                      fs=   705.6k E[dx^2]= 7.105e-15   -274.0   -254.0   -234.0
+PCM NRZ 24-bit binomial (1-z^-1)^3 shaped noise term       fs=   705.6k E[dx^2]= 2.487e-13   -258.5   -238.5   -218.5
+PCM NRZ 24-bit binomial (1-z^-1)^5 shaped noise term       fs=   705.6k E[dx^2]= 3.283e-12   -247.3   -227.3   -207.3
+PCM NRZ 24-bit binomial (1-z^-1)^9 shaped noise term       fs=   705.6k E[dx^2]= 6.564e-10   -224.3   -204.3   -184.3
+PCM NRZ, -60 dBFS shaped noise in 200-350 kHz (a stress case) fs=   705.6k E[dx^2]= 1.713e-06   -190.1   -170.1   -150.1
+PCM RTZ (independent edges), 10 kHz 0 dBFS sine            fs=   705.6k E[dx^2]= 1.000e+00   -132.5   -112.5    -92.5
+PCM NRZ 24-bit TPDF: dither term only                      fs=   768.0k E[dx^2]= 7.105e-15   -273.6   -253.6   -233.6
+PCM NRZ 24-bit binomial (1-z^-1)^3 shaped noise term       fs=   768.0k E[dx^2]= 2.487e-13   -258.2   -238.2   -218.2
+PCM NRZ 24-bit binomial (1-z^-1)^5 shaped noise term       fs=   768.0k E[dx^2]= 3.283e-12   -247.0   -227.0   -207.0
+PCM NRZ 24-bit binomial (1-z^-1)^9 shaped noise term       fs=   768.0k E[dx^2]= 6.564e-10   -223.9   -203.9   -183.9
+PCM NRZ, -60 dBFS shaped noise in 200-350 kHz (a stress case) fs=   768.0k E[dx^2]= 1.589e-06   -190.1   -170.1   -150.1
+PCM RTZ (independent edges), 10 kHz 0 dBFS sine            fs=   768.0k E[dx^2]= 1.000e+00   -132.1   -112.1    -92.1
+
+DSD64 1-bit NRZ, 2nd-order DSM, 1 kHz at 0 dB SACD         fs=  2822.4k E[dx^2]= 2.579e+00   -116.3    -96.3    -76.3
+DSD64 through 8-tap boxcar semi-digital FIR (same clock)   fs=  2822.4k E[dx^2]= 2.573e-02   -136.3   -116.3    -96.3
+DSD64 through 32-tap boxcar semi-digital FIR (same clock)  fs=  2822.4k E[dx^2]= 1.654e-03   -148.3   -128.3   -108.3
+   transition density 0.645
+DSD128 1-bit NRZ, 2nd-order DSM, 1 kHz at 0 dB SACD        fs=  5644.8k E[dx^2]= 2.586e+00   -113.3    -93.3    -73.3
+DSD128 through 8-tap boxcar semi-digital FIR (same clock)  fs=  5644.8k E[dx^2]= 2.553e-02   -133.4   -113.4    -93.4
+DSD128 through 32-tap boxcar semi-digital FIR (same clock) fs=  5644.8k E[dx^2]= 1.656e-03   -145.2   -125.2   -105.2
+   transition density 0.647
+DSD256 1-bit NRZ, 2nd-order DSM, 1 kHz at 0 dB SACD        fs= 11289.6k E[dx^2]= 2.590e+00   -110.3    -90.3    -70.3
+DSD256 through 8-tap boxcar semi-digital FIR (same clock)  fs= 11289.6k E[dx^2]= 2.548e-02   -130.4   -110.4    -90.4
+DSD256 through 32-tap boxcar semi-digital FIR (same clock) fs= 11289.6k E[dx^2]= 1.665e-03   -142.2   -122.2   -102.2
+   transition density 0.647
+DSD512 1-bit NRZ, 2nd-order DSM, 1 kHz at 0 dB SACD        fs= 22579.2k E[dx^2]= 2.590e+00   -107.3    -87.3    -67.3
+DSD512 through 8-tap boxcar semi-digital FIR (same clock)  fs= 22579.2k E[dx^2]= 2.540e-02   -127.4   -107.4    -87.4
+DSD512 through 32-tap boxcar semi-digital FIR (same clock) fs= 22579.2k E[dx^2]= 1.656e-03   -139.2   -119.2    -99.2
+   transition density 0.647
+
+64fs multibit, 3rd-order shaped, step FS/64 (PCM1792-like) fs=  2822.4k E[dx^2]= 5.697e-03   -148.9   -128.9   -108.9
+128fs multibit, 3rd-order shaped, step FS/64               fs=  5644.8k E[dx^2]= 5.697e-03   -145.9   -125.9   -105.9
+
+MC check (100 ps, 705.6k, 10 kHz): simulated in-band -116.47 dB, formula -116.50 dB

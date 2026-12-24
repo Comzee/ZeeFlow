@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Change the three addresses and the music folder, put PLAYER_PASSWORD=... into a file .env beside
+# this one, then: docker compose up -d --build
+services:
+  player:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PLAYER_PASSWORD: ${PLAYER_PASSWORD:?put it into .env}
+      HOST_URL: http://192.168.1.30:18800
+      HOST_TOKEN: ${HOST_TOKEN:-}
+      STREAM_BASE_URL: http://192.168.1.20:8878   # this machine's address, not the container's
+      STREAM_ALLOWED_CLIENTS: 192.168.1.30        # the host
+    ports: ["8877:8877", "8878:8878"]
+    volumes: ["/srv/music:/music:ro", "data:/data", "cache:/cache"]
+    tmpfs: [/tmp]
+volumes: {data: {}, cache: {}}

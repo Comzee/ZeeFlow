@@ -1,0 +1,22 @@
+Analog de-emphasis |D| (dB) at 1k/3.18k/5k/10k/15k/20k: -0.37 -2.64 -4.53 -7.60 -8.89 -9.49
+(an emphasised disc played without de-emphasis is too bright by the negative of these)
+fs = 44100
+   bilinear                   max |mag err| 20-20k =  0.9730 dB (at  17.1 kHz; at 20 kHz -0.9198), max |phase err| = 14.470 deg
+   bilinear prewarped         max |mag err| 20-20k =  2.6591 dB (at  19.7 kHz; at 20 kHz -2.6577), max |phase err| = 12.954 deg
+   matched-z                  max |mag err| 20-20k =  0.3818 dB (at  20.0 kHz; at 20 kHz +0.3818), max |phase err| = 15.416 deg
+   least-squares 1st order    max |mag err| 20-20k =  0.1510 dB (at  20.0 kHz; at 20 kHz +0.1510), max |phase err| = 15.229 deg
+fs = 48000
+   bilinear                   max |mag err| 20-20k =  0.8485 dB (at  18.2 kHz; at 20 kHz -0.8341), max |phase err| = 11.558 deg
+   bilinear prewarped         max |mag err| 20-20k =  2.2227 dB (at  20.0 kHz; at 20 kHz -2.2227), max |phase err| =  9.566 deg
+   matched-z                  max |mag err| 20-20k =  0.2629 dB (at  20.0 kHz; at 20 kHz +0.2629), max |phase err| = 12.908 deg
+   least-squares 1st order    max |mag err| 20-20k =  0.0978 dB (at  20.0 kHz; at 20 kHz +0.0978), max |phase err| = 12.681 deg
+fs = 88200
+   bilinear                   max |mag err| 20-20k =  0.2817 dB (at  20.0 kHz; at 20 kHz -0.2817), max |phase err| =  2.749 deg
+   bilinear prewarped         max |mag err| 20-20k =  0.6012 dB (at  20.0 kHz; at 20 kHz -0.6012), max |phase err| =  1.727 deg
+   matched-z                  max |mag err| 20-20k =  0.0202 dB (at  20.0 kHz; at 20 kHz +0.0202), max |phase err| =  3.672 deg
+   least-squares 1st order    max |mag err| 20-20k =  0.0062 dB (at  20.0 kHz; at 20 kHz +0.0062), max |phase err| =  3.624 deg
+fs = 705600
+   bilinear                   max |mag err| 20-20k =  0.0045 dB (at  20.0 kHz; at 20 kHz -0.0045), max |phase err| =  0.039 deg
+   bilinear prewarped         max |mag err| 20-20k =  0.0090 dB (at  20.0 kHz; at 20 kHz -0.0090), max |phase err| =  0.022 deg
+   matched-z                  max |mag err| 20-20k =  0.0000 dB (at  20.0 kHz; at 20 kHz +0.0000), max |phase err| =  0.056 deg
+   least-squares 1st order    max |mag err| 20-20k =  0.0000 dB (at  20.0 kHz; at 20 kHz +0.0000), max |phase err| =  0.056 deg

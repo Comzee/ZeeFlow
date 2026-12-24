@@ -1,0 +1,375 @@
+# ZeeFlow control API, version 1. Status: built by us, not measured (host/engine/crates/control serves it).
+# The rules behind it are in control-api.md; where the two differ, control-api.md says what is meant.
+openapi: 3.1.0
+info:
+  title: ZeeFlow control API
+  version: 1.0.0
+  description: How a player tells a host what to play. The host serves it.
+servers:
+  - url: http://host.local:18800/v1
+security:
+  - token: []
+  - {}   # a host may be set up without a token
+paths:
+  /info:
+    get:
+      summary: What this host is and can do
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Info'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /status:
+    get:
+      summary: The whole state, once
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /events:
+    get:
+      summary: The whole state, pushed on every change (server-sent events)
+      parameters:
+        - {name: session_id, in: query, required: false, schema: {$ref: '#/components/schemas/SessionId'}, description: 'The session of the client that opens the stream: while it is open, nobody takes that session without asking.'}
+      responses:
+        '200':
+          description: "Events named `status`; the data of each is a full Status. A comment line every 15 s."
+          content: {text/event-stream: {schema: {type: string}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /session:
+    post:
+      summary: Take control; answers the session_id every later command carries
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/SessionRequest'}}}}
+      responses:
+        '200': {description: This client controls the host, content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+  /queue:
+    put:
+      summary: Replace the list the host holds (load, preload next, hand over a queue)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/QueueRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+  /transport:
+    post:
+      summary: Play, pause or seek
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TransportRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+  /stop:
+    post:
+      summary: Stop. Needs no session; always accepted from a client with a valid token
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+  /active-output:
+    put:
+      summary: Switch the output. Stops first and never starts playing. Nothing happens if it is in use already
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ActiveOutputRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+  /outputs/{output_id}/volume:
+    parameters: [{$ref: '#/components/parameters/OutputId'}]
+    put:
+      summary: Set the level of one output
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/VolumeRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+  /outputs/{output_id}/guard:
+    parameters: [{$ref: '#/components/parameters/OutputId'}]
+    put:
+      summary: Hold a lower ceiling on one output
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GuardRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      summary: End the guard of exactly this generation
+      parameters:
+        - {name: generation, in: query, required: true, schema: {$ref: '#/components/schemas/Generation'}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+  /outputs/{output_id}/dsp:
+    parameters: [{$ref: '#/components/parameters/OutputId'}]
+    get:
+      summary: The filters, shapers, modulators and formats this output can be given
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/DspOptions'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      summary: Choose among them. Only the kinds named change, all of them or none
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/DspRequest'}}}}
+      responses:
+        '200': {$ref: '#/components/responses/Status'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    token: {type: http, scheme: bearer}
+  parameters:
+    OutputId: {name: output_id, in: path, required: true, schema: {$ref: '#/components/schemas/Id'}}
+  responses:
+    Status: {description: Carried out; the state after it, content: {application/json: {schema: {$ref: '#/components/schemas/Status'}}}}
+    Problem: {description: 'Refused or failed; nothing changed (after a failed switch of the output: everything is stopped and muted)', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  schemas:
+    Id: {type: string, pattern: '^[A-Za-z0-9._-]{1,64}$'}
+    SessionId: {type: string, minLength: 16, maxLength: 64, description: 'From POST /session: random, never used twice. Any but the current one is refused.'}
+    CommandId: {type: string, minLength: 8, maxLength: 64, description: 'Fresh random text per command; the same one on a retry.'}
+    Generation: {type: integer, minimum: 1, maximum: 9007199254740991}
+    Level: {type: number, minimum: -120, maximum: 0, description: 'dB below full scale; 0 is unchanged samples.'}
+    Info:
+      type: object
+      required: [name, api_version, boot_id, features, max_queue_items, formats, outputs]
+      properties:
+        name: {type: string}
+        api_version: {type: string, examples: ['1.0']}
+        boot_id: {type: string, description: 'New at every start of the host.'}
+        features: {type: array, items: {type: string}, examples: [[guard, trim, whole_track_in_ram, dsp]]}
+        max_queue_items: {type: integer, minimum: 2}
+        max_track_bytes: {type: integer, description: 'Largest file this host accepts.'}
+        formats: {type: array, items: {type: string}, examples: [[audio/flac, audio/wav]]}
+        outputs: {type: array, minItems: 1, items: {$ref: '#/components/schemas/OutputInfo'}}
+    OutputInfo:
+      type: object
+      required: [output_id, name, min_db, max_db, start_db, max_step_up_db, preload]
+      properties:
+        output_id: {$ref: '#/components/schemas/Id'}
+        name: {type: string}
+        min_db: {$ref: '#/components/schemas/Level'}
+        max_db: {$ref: '#/components/schemas/Level', description: 'The fixed ceiling, set in the host''s own configuration.'}
+        start_db: {$ref: '#/components/schemas/Level', description: 'The level after every start of the host.'}
+        max_step_up_db: {type: number, exclusiveMinimum: 0, description: 'Largest single raise without allow_large_step.'}
+        max_rate_hz: {type: [integer, 'null'], description: 'Highest sample rate sent to this output.'}
+        preload: {type: boolean, description: 'true: the target plays from its memory. No pause, no volume and no stop reaches it while it plays.'}
+    SessionRequest:
+      type: object
+      additionalProperties: false
+      required: [client_name]
+      properties:
+        client_name: {type: string, minLength: 1, maxLength: 64}
+        takeover: {type: boolean, default: false}
+    Session:
+      type: object
+      required: [session_id, boot_id]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        boot_id: {type: string}
+    Item:
+      type: object
+      additionalProperties: false
+      required: [item_id, url]
+      properties:
+        item_id: {$ref: '#/components/schemas/Id', description: 'Names this row of the queue, not the song: the same song twice has two ids.'}
+        url: {type: string, format: uri, pattern: '^https?://', maxLength: 1024, description: 'Only to an origin the host allows. Our host takes http and an IP address only.'}
+        mime: {type: string, minLength: 1, maxLength: 100}
+        size_bytes: {type: integer, minimum: 1, description: 'A hint; the host looks at the real size itself.'}
+        duration_s: {type: number, minimum: 0, maximum: 604800, description: 'A hint; the host reports the real one.'}
+        trim_db: {type: number, minimum: -60, maximum: 0, default: 0, description: 'Loudness matching: only ever quieter.'}
+        title: {type: string, maxLength: 512}
+        artist: {type: string, maxLength: 512}
+        album: {type: string, maxLength: 512}
+    Start:
+      type: object
+      additionalProperties: false
+      required: [item_id, play]
+      properties:
+        item_id: {$ref: '#/components/schemas/Id'}
+        position_s: {type: number, minimum: 0, maximum: 604800, default: 0}
+        play: {type: boolean, description: 'false: load it and stay paused.'}
+    Expect:
+      type: object
+      additionalProperties: false
+      description: 'Conditions checked at the moment the command is carried out. Any that fails: 409, nothing changed.'
+      properties:
+        output_id: {$ref: '#/components/schemas/Id'}
+        max_level_db: {$ref: '#/components/schemas/Level'}
+        guard_generation: {$ref: '#/components/schemas/Generation'}
+        play_serial: {type: integer, minimum: 0}
+    QueueRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, queue_revision, items]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        queue_revision: {type: integer, minimum: 0, description: 'The revision this change was made from.'}
+        items: {type: array, items: {$ref: '#/components/schemas/Item'}}
+        start: {$ref: '#/components/schemas/Start'}
+        expect: {$ref: '#/components/schemas/Expect'}
+    TransportRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, action]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        action: {enum: [play, pause, seek]}
+        item_id: {$ref: '#/components/schemas/Id', description: 'play: start this row, also when it plays already. pause, seek: refused unless this row is current.'}
+        position_s: {type: number, minimum: 0, maximum: 604800, description: 'seek: where to. play: where item_id starts, 0 if left out.'}
+        expect: {$ref: '#/components/schemas/Expect'}
+      if: {properties: {action: {const: seek}}}
+      then: {required: [item_id, position_s]}
+    ActiveOutputRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, output_id]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        output_id: {$ref: '#/components/schemas/Id'}
+    VolumeRequest:
+      type: object
+      additionalProperties: false
+      required: [level_db]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId', description: 'Needed to go louder, not to go quieter.'}
+        command_id: {$ref: '#/components/schemas/CommandId', description: 'Needed to go louder.'}
+        level_db: {$ref: '#/components/schemas/Level'}
+        from_db: {$ref: '#/components/schemas/Level', description: 'The level the user saw. Needed to go louder.'}
+        allow_large_step: {type: boolean, default: false}
+    GuardRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, ceiling_db, generation]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        ceiling_db: {$ref: '#/components/schemas/Level'}
+        generation: {$ref: '#/components/schemas/Generation'}
+    DspKind:
+      enum: [filter_1x, filter_hires, shaper, modulator, format]
+      description: 'filter_1x: for sources of 44.1 and 48 kHz. filter_hires: for higher rates. shaper: dither or noise shaper of PCM. modulator: makes DSD. format: rate and kind of what is sent; its id begins with dsd exactly when that is DSD, native or as DoP, and its rates_hz are then the DSD rates.'
+    DspChoice:
+      type: object
+      description: 'Kind to option id.'
+      propertyNames: {$ref: '#/components/schemas/DspKind'}
+      additionalProperties: {$ref: '#/components/schemas/Id'}
+    DspOption:
+      type: object
+      required: [id, name, summary, group, rates_hz, cost, cpu_share, cpu_share_from, recommended, refused]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {type: string, description: 'Short and plain, for a list.'}
+        summary: {type: string, description: 'One line: what you gain and what you pay.'}
+        group: {type: string, description: 'A heading for people. Options of one group stand together in the list.'}
+        rates_hz: {type: array, items: {type: integer, minimum: 1}, description: 'The rates this output can be sent with it, lowest first. Empty: not known, or none if the option is refused.'}
+        cost: {enum: [low, medium, high, extreme], description: 'Processor time, compared with the other options of its kind.'}
+        cpu_share: {type: [number, 'null'], minimum: 0, description: 'Share of one processor core at the present format of this output: 0.4 is 40 %. null: not measured.'}
+        cpu_share_from: {enum: [host, author, null], description: 'host: measured on this host. author: measured on the machine of the option''s author (for the parts in this repo one core of an Intel i9-12900K) and scaled to the rate. null: there is no figure.'}
+        recommended: {type: boolean}
+        refused: {type: [string, 'null'], description: 'Why this output cannot use it. null: it can.'}
+    DspOptions:
+      type: object
+      required: [output_id, kept, kinds]
+      properties:
+        output_id: {$ref: '#/components/schemas/Id'}
+        kept: {type: boolean, description: 'Whether this host keeps a choice over a restart.'}
+        kinds:
+          type: array
+          description: 'A kind this host has nothing for is left out.'
+          items:
+            type: object
+            required: [kind, chosen, options]
+            properties:
+              kind: {$ref: '#/components/schemas/DspKind'}
+              chosen: {$ref: '#/components/schemas/Id'}
+              options: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DspOption'}}
+    DspRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, choose]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        choose: {$ref: '#/components/schemas/DspChoice', minProperties: 1}
+        when: {enum: [next_track, now], default: next_track, description: 'now: the current track starts again with it, at the place it had reached.'}
+    Status:
+      type: object
+      required: [boot_id, seq, session, state, active_output_id, play_serial, current_item_id, position_s, queue, outputs, last_error]
+      properties:
+        boot_id: {type: string}
+        seq: {type: integer, minimum: 0, description: 'Goes up with every change; restarts with boot_id.'}
+        session:
+          type: object
+          required: [session_id, client_name]
+          properties:
+            session_id: {type: [string, 'null'], description: 'null: nobody has taken control since the start.'}
+            client_name: {type: [string, 'null']}
+        state: {enum: [stopped, loading, playing, paused, waiting]}
+        stopped_by:
+          enum: [end, command, error, null]
+          description: 'Why the last play ended. null: not stopped, or nothing has played yet.'
+        active_output_id: {$ref: '#/components/schemas/Id'}
+        play_serial: {type: integer, minimum: 0, description: 'Goes up when a start is accepted (the answer has the new number), and when the next track is heard after the one before it.'}
+        current_item_id: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+        position_s: {type: number, minimum: 0, description: 'What is heard now; only the delay of the DAC itself is not taken off. While loading: the place it will start or go on from. 0 when stopped.'}
+        duration_s: {type: [number, 'null'], description: 'null until the host knows it.'}
+        source: {anyOf: [{$ref: '#/components/schemas/Format'}, {type: 'null'}]}
+        output_rate_hz: {type: [integer, 'null'], description: 'What is sent. For DSD, native or as DoP, the DSD rate: 2822400 or more. PCM is never above 1536000.'}
+        underruns: {type: integer, minimum: 0, description: 'Times the output ran dry since the start of the host.'}
+        queue:
+          type: object
+          required: [revision, items]
+          properties:
+            revision: {type: integer, minimum: 0}
+            items:
+              type: array
+              items:
+                type: object
+                required: [item_id, load]
+                properties:
+                  item_id: {$ref: '#/components/schemas/Id'}
+                  load: {enum: [none, loading, ready, failed]}
+        outputs:
+          type: array
+          items:
+            type: object
+            required: [output_id, level_db, ceiling_db, guard, plays_on_s]
+            properties:
+              output_id: {$ref: '#/components/schemas/Id'}
+              level_db: {$ref: '#/components/schemas/Level'}
+              ceiling_db: {$ref: '#/components/schemas/Level', description: 'The one in force: the lower of max_db and the guard.'}
+              guard:
+                anyOf:
+                  - {type: 'null'}
+                  - type: object
+                    required: [ceiling_db, generation]
+                    properties:
+                      ceiling_db: {$ref: '#/components/schemas/Level'}
+                      generation: {$ref: '#/components/schemas/Generation'}
+              plays_on_s: {type: [integer, 'null'], minimum: 0, description: 'Seconds the target will still play from its memory, whatever the host does: also after a stop. By the clock of the host. null: nothing plays from memory.'}
+              dsp:
+                type: object
+                description: 'Left out by a host without the feature `dsp`.'
+                required: [chosen, pending]
+                properties:
+                  chosen: {$ref: '#/components/schemas/DspChoice'}
+                  pending: {type: boolean, description: 'true: what plays now was still made with the choice before.'}
+        last_error:
+          anyOf:
+            - {type: 'null'}
+            - type: object
+              required: [code, detail, play_serial]
+              properties:
+                code: {enum: [fetch_failed, bad_audio, track_too_large, rate_not_supported, dsp_failed, output_lost, out_of_reach]}
+                detail: {type: string}
+                item_id: {anyOf: [{$ref: '#/components/schemas/Id'}, {type: 'null'}]}
+                play_serial: {type: integer, description: 'The start that failed.'}
+    Format:
+      type: object
+      required: [rate_hz, bits, channels]
+      properties:
+        rate_hz: {type: integer}
+        bits: {type: integer}
+        channels: {type: integer}
+    Problem:
+      type: object
+      required: [type, title, status, code, retryable]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code: {type: string, examples: [superseded, stale_queue, above_ceiling]}
+        retryable: {type: boolean, description: 'true: the same request, with the same command_id, may work later.'}
+        current: {$ref: '#/components/schemas/Status', description: 'With every 409.'}

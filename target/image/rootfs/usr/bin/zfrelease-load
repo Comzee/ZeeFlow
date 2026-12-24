@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# zfrelease-load usb|i2s MODULE [PARAM=VALUE...]: load the timed-release output (target/driver) at start, before the receiver.
+#   usb  the module takes the DAC over from the kernel's own USB audio driver, so that driver must have it first: waits up to 30 s for
+#        one (usb_id=VENDOR:PRODUCT in image.conf waits for that device; empty: any USB DAC)
+#   i2s  nothing to wait for: the port is part of the chip
+# It never stops the start: with the DAC off, the board must still answer SSH and accept an update. What happened is in dmesg and in
+# /run/zfrelease-load.status. DAC switched on later? Run the same line again over SSH: grep zfrelease-load /etc/inittab.
+# It touches no volume and plays nothing.
+. /etc/target/image.conf
+kind=$1 ko=$2
+shift 2
+CTR=/sys/class/misc/zfrelease/counters
+end() {
+    echo "$*" > /run/zfrelease-load.status
+    echo "zfrelease-load: $*"
+    { printf '<5>zfrelease-load: %s\n' "$*" > /dev/kmsg; } 2> /dev/null
+    exit 0
+}
+# the first interface that snd-usb-audio holds, of the wanted device
+dac() {
+    for i in /sys/bus/usb/drivers/snd-usb-audio/*:*; do
+        [ -e "$i" ] || continue
+        d=$(readlink -f "$i/..")
+        [ -z "$usb_id" ] || [ "$(cat "$d/idVendor"):$(cat "$d/idProduct")" = "$usb_id" ] || continue
+        echo "${d##*/}"
+        return 0
+    done
+    return 1
+}
+if [ "$kind" = usb ]; then
+    i=0
+    while ! name=$(dac); do
+        [ "$i" -lt 30 ] || end "no-dac: no USB DAC ${usb_id:+$usb_id }after 30 s, module not loaded"
+        sleep 1
+        i=$((i + 1))
+    done
+    echo "zfrelease-load: DAC at USB $name after $i s"
+fi
+insmod "$ko" "$@" || end "insmod-failed: the kernel refused $ko $*"
+i=0
+while [ ! -c /dev/zfrelease ] && [ "$i" -lt 5 ]; do sleep 1; i=$((i + 1)); done
+[ -c /dev/zfrelease ] || end "no-device: loaded, but there is no /dev/zfrelease (it did not take the DAC: is yours in the list of target/driver?)"
+st=$(sed -n 's/^state //p' "$CTR" 2> /dev/null | head -n 1)
+[ "$st" = idle ] || end "state-${st:-unreadable}: loaded, but not idle"
+end "loaded: /dev/zfrelease is there, state idle"

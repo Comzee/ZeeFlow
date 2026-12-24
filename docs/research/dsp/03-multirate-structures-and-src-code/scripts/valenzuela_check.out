@@ -1,0 +1,15 @@
+1. printed designs (transition as a fraction of the output rate)
+   dF=0.2 K=2: ours 0.157606 0.614840, 52.99 dB (evaluated 52.99) | paper 0.157606 0.614840, 52.99 dB | largest coefficient difference 4.8e-07
+   dF=0.075 K=5: ours 0.065290 0.233877 0.448920 0.667847 0.884203, 77.37 dB (evaluated 77.37) | paper 0.065227 0.223697 0.448685 0.667661 0.884131, 77.4 dB | largest coefficient difference 1.0e-02
+   printed five-coefficient set with a2 = 0.223697: 39.42 dB
+   printed five-coefficient set with a2 = 0.233697: 77.14 dB
+2. eq. 43a, A = 72 (K + 0.53)(dF + 0.13) - 6, against the exact optimum
+   dF=0.0465: K=1: 13.4/13.6  K=2: 26.1/26.4  K=3: 38.9/39.3  K=4: 51.6/52.3  K=5: 64.3/65.2  K=8: 102.4/104.1  K=10: 127.8/130.0  K=12: 153.2/155.9  K=14: 178.6/181.8
+   dF=0.0750: K=1: 16.6/16.8  K=2: 31.3/31.9  K=3: 46.1/47.0  K=4: 60.9/62.2  K=5: 75.6/77.4  K=8: 119.9/122.8  K=10: 149.4/153.2  K=12: 178.9/183.5  K=14: 208.5/213.8
+   dF=0.2000: K=1: 30.4/29.4  K=2: 54.1/53.0  K=3: 77.9/76.6  K=4: 101.6/100.2  K=5: 125.4/123.8  K=8: 196.7/194.6  K=10: 244.2/241.8  K=12: 291.7/289.0  K=14: 339.2/336.2
+3. 44.1->88.2k, 20/24.1 kHz: worst stopband (dB) with coefficients rounded to b fractional bits, or to float32; and the passband ripple that goes with it
+   K=5 exact 65.2: 8b 51.3  12b 62.5  16b 65.0  20b 65.2  24b 65.2  28b 65.2  32b 65.2  float32 65.2 | passband ripple 1.3e-06 dB | max coef 0.9145
+   K=8 exact 104.1: 8b 53.7  12b 67.0  16b 88.5  20b 102.6  24b 104.1  28b 104.1  32b 104.1  float32 104.0 | passband ripple 1.7e-10 dB | max coef 0.9443
+   K=10 exact 130.0: 8b 35.5  12b 67.3  16b 90.8  20b 114.3  24b 127.5  28b 129.9  32b 130.0  float32 127.0 | passband ripple 4.3e-13 dB | max coef 0.9548
+   K=12 exact 155.9: 8b 52.9  12b 76.7  16b 91.9  20b 116.1  24b 136.4  28b 155.2  32b 155.6  float32 141.9 | passband ripple 1.1e-15 dB | max coef 0.9619
+   K=14 exact 181.8: 8b 35.1  12b 87.4  16b 88.1  20b 112.7  24b 145.1  28b 162.8  32b 178.7  float32 147.0 | passband ripple 2.8e-18 dB | max coef 0.9671

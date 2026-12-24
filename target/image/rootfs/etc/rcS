@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# First thing at start: host name and network, from /etc/target/image.conf. A USB network chip appears some seconds after the kernel starts.
+. /etc/target/image.conf
+log() { { printf '<5>rcS: %s\n' "$*" > /dev/kmsg; } 2> /dev/null; }
+hostname "$hostname"
+ip link set lo up
+i=0
+while [ ! -e /sys/class/net/eth0 ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+ip link set eth0 up && log "eth0 up after $i s" || log "no eth0 after $i s"
+if [ "$address" = dhcp ]; then
+    # an address within about 15 s, or it goes on asking in the background; it stays, to renew the lease
+    udhcpc -i eth0 -s /etc/udhcpc.script -x "hostname:$hostname" -b -t 5 -T 3 || log "udhcpc did not start"
+else
+    ip addr add "$address" dev eth0 && log "eth0 has $address"
+    [ -z "$gateway" ] || { ip route add default via "$gateway"; echo "nameserver $gateway" > /run/resolv.conf; }
+fi
+exit 0

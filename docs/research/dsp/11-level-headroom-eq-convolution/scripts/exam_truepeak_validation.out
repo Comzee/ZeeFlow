@@ -1,0 +1,24 @@
+grid-only worst case, 20log10 cos(pi beta/(2L)), L=8: beta=1 -0.1685 dB, beta=0.907 -0.1385 dB
+A. aligned cosines, true peak exactly 0 dBFS: scanner error (dB)
+  f_max    5000 Hz, 60 signals: 8x grid min -0.0036 max +0.0001 | refined min -0.0001 max +0.0002 median -0.0000 | BS.1770 4x min -0.023 max +0.219 | sample peak min -0.27
+  f_max   16000 Hz, 60 signals: 8x grid min -0.0260 max +0.0001 | refined min -0.0042 max +0.0002 median -0.0000 | BS.1770 4x min -0.122 max +0.222 | sample peak min -2.19
+  f_max   20000 Hz, 60 signals: 8x grid min -0.0426 max +0.0001 | refined min -0.0006 max +0.0002 median -0.0000 | BS.1770 4x min -0.313 max +0.219 | sample peak min -2.87
+  f_max   21900 Hz, 60 signals: 8x grid min -0.0563 max +0.0052 | refined min -0.0011 max +0.0052 median -0.0001 | BS.1770 4x min -1.065 max +0.222 | sample peak min -3.75
+B. classic tones, sample peak 0 dBFS (10 s, 50 ms raised-cosine fades)
+  fs/4: exact +3.0103; grid +3.0103, refined +3.0103; BS.1770 4x +3.055
+  fs/6: exact +1.2494; grid +1.2496, refined +1.2496; BS.1770 4x +0.954
+  fs/8: exact +0.6877; grid +0.6881, refined +0.6881; BS.1770 4x +0.680
+C. matched +-1 sequence of 2M samples in silence, exact value of the sinc series at the half sample
+  M=   4 inside a block  : exact +6.5847; grid -0.0000, refined -0.0000; BS.1770 4x -0.95 (errors, dB)
+  M=   4 on a block edge : exact +6.5847; grid -0.0000, refined -0.0000; BS.1770 4x -0.95 (errors, dB)
+  M=   4 on a chunk edge : exact +6.5847; grid -0.0000, refined -0.0000; BS.1770 4x -0.95 (errors, dB)
+  M=  32 inside a block  : exact +10.7725; grid -0.0000, refined -0.0000; BS.1770 4x -4.65 (errors, dB)
+  M=  32 on a block edge : exact +10.7725; grid -0.0000, refined -0.0000; BS.1770 4x -4.65 (errors, dB)
+  M=  32 on a chunk edge : exact +10.7725; grid -0.0000, refined -0.0000; BS.1770 4x -4.65 (errors, dB)
+  M= 256 inside a block  : exact +13.5889; grid -0.0000, refined -0.0000; BS.1770 4x -7.47 (errors, dB)
+  M= 256 on a block edge : exact +13.5889; grid -0.0000, refined -0.0000; BS.1770 4x -7.47 (errors, dB)
+  M= 256 on a chunk edge : exact +13.5889; grid -0.0000, refined -0.0000; BS.1770 4x -7.47 (errors, dB)
+  M=2048 inside a block  : exact +15.7123; grid -0.0012, refined -0.0012; BS.1770 4x -9.59 (errors, dB)
+  M=2048 on a block edge : exact +15.7123; grid -0.0012, refined -0.0012; BS.1770 4x -9.59 (errors, dB)
+  M=2048 on a chunk edge : exact +15.7123; grid -0.0012, refined -0.0012; BS.1770 4x -9.59 (errors, dB)
+D. LP extremal signal (sample peak -0.000): exact +7.8658; grid +7.8657, refined +7.8657; BS.1770 4x +6.119

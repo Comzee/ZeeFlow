@@ -1,0 +1,35 @@
+all 18 (Reiss Table 2C)                k=18 trials= 12645 pooled=53.27% p=1.01e-13 | fixed=53.36% random=54.36% [52.13,56.59] I2=80.4% | HKSJ [51.40,57.32] prediction [45.72,62.99]
+without Jackson 2014/2016 (Meridian)   k=16 trials= 10245 pooled=52.04% p=1.81e-05 | fixed=52.12% random=53.26% [51.19,55.33] I2=70.0% | HKSJ [50.22,56.31] prediction [46.17,60.36]
+without undithered-16-bit studies      k=15 trials= 12177 pooled=52.99% p=2.07e-11 | fixed=53.07% random=53.48% [51.17,55.78] I2=81.5% | HKSJ [50.29,56.67] prediction [44.96,61.99]
+without both                           k=13 trials=  9777 pooled=51.64% p=6.05e-04 | fixed=51.70% random=52.03% [50.07,53.98] I2=65.4% | HKSJ [49.06,54.99] prediction [45.89,58.16]
+2000 and later only                    k=13 trials=  8022 pooled=53.75% p=9.52e-12 | fixed=53.82% random=54.13% [51.41,56.85] I2=79.6% | HKSJ [51.09,57.17] prediction [44.63,63.63]
+without Kanetada B (no rate change)    k=17 trials= 12421 pooled=53.14% p=1.27e-12 | fixed=53.23% random=54.04% [51.78,56.30] I2=80.6% | HKSJ [50.99,57.09] prediction [45.46,62.61]
+all 18, Kanetada at 54 and 112 trials  k=18 trials= 12479 pooled=53.19% p=5.09e-13 | fixed=53.28% random=54.24% [52.00,56.48] I2=79.9% | HKSJ [51.26,57.22] prediction [45.67,62.81]
+  Kanetada A: 31/54 p = 0.170 (Reiss 62/108 p = 0.074); B: 67/112 = 59.82 %, 68/112 = 60.71 %, 135/224 = 60.27 % (the paper prints 60.3 %)
+Nittono 2020 ABX (not in Reiss): mean 52.6 % of 38 x 16 = 608 trials, i.e. 320 correct
+  pooled one-sided p = 0.104; 4 of 38 listeners at >= 12/16, chance expects 1.46, P(4 or more) = 0.057
+  its lowest score, 25 % = 4/16: P(4/16 or worse, some listener of 38) = 0.77
+  Bayes factor 0.718 for the MMN effect = 1.39 to 1 in favour of no effect (3 is the usual floor of 'moderate')
+true p=0.527: about 2121 trials for 80% power at one-sided alpha 0.05
+true p=0.550: about 619 trials for 80% power at one-sided alpha 0.05
+true p=0.600: about 155 trials for 80% power at one-sided alpha 0.05
+true p=0.650: about 69 trials for 80% power at one-sided alpha 0.05
+true p=0.700: about 39 trials for 80% power at one-sided alpha 0.05
+
+Waldrep 2020: 3364/6181 = 54.42 %, exact one-sided binomial p = 1.8e-12 (the paper prints P = 0.718847)
+  tracks: 40.9 to 69.5 %, 15 of 20 above 50 %; chi2 between tracks 106 on 19 df, p = 4e-14
+  tracks as the unit: mean 54.4 %, SD 6.7, t(19) = 2.95, two-sided p = 0.008, 95 % [51.3, 57.6]
+  equivalent independent trials: 1105
+18 + Waldrep, all trials independent   k=19 trials= 18826 pooled=53.65% p=6.81e-24 | fixed=53.71% random=54.22% [52.32,56.11] I2=79.7% | HKSJ [51.56,56.87] prediction [46.92,61.51]
+18 + Waldrep, tracks as unit           k=19 trials= 13750 pooled=53.36% p=1.71e-15 | fixed=53.44% random=54.31% [52.25,56.38] I2=79.4% | HKSJ [51.58,57.05] prediction [46.17,62.46]
+18 + Waldrep (tracks) + Nittono ABX    k=20 trials= 14358 pooled=53.33% p=7.75e-16 | fixed=53.41% random=54.19% [52.23,56.15] I2=78.3% | HKSJ [51.62,56.75] prediction [46.34,62.04]
+without both, + Waldrep + Nittono      k=15 trials= 11490 pooled=51.96% p=1.40e-05 | fixed=52.01% random=52.25% [50.55,53.94] I2=62.8% | HKSJ [49.82,54.67] prediction [46.71,57.78]
+
+Meyer and Moran's reply to Dranove (JAES 58:173-174, 2010), two-sided exact p:
+  demonstration-quality recent recordings    109/240 = 45.4 %, p = 0.18
+  hearing to 15 kHz (reply)                  94/212 = 44.3 %, p = 0.11
+  hearing to 15 kHz (2007 paper)             116/256 = 45.3 %, p = 0.15
+  engineering students, author switching     44/104 = 42.3 %, p = 0.14
+  quiet room, mostly alone                   50/108 = 46.3 %, p = 0.50
+  first six trials (printed 58/16)           58/126 = 46.0 %, p = 0.42
+  last six trials                            67/126 = 53.2 %, p = 0.53

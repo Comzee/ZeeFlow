@@ -1,0 +1,47 @@
+# minphase_weighting.py output (computed here)
+
+Remez 255 taps, 119 dB: original stopband -118.7 dB
+  FFT   16xN, weighting a^N =   1.000: worst error   -67.4 dB, passband error 2.5e-03 dB (1.2e-03 after a gain correction), stopband  -118.1 dB
+  FFT   16xN, weighting a^N =   0.977: worst error   -39.2 dB, passband error 9.6e-02 dB (8.7e-03 after a gain correction), stopband  -118.1 dB
+  FFT   16xN, weighting a^N =   0.794: worst error   -19.6 dB, passband error 9.6e-01 dB (9.6e-02 after a gain correction), stopband  -118.8 dB
+  FFT   16xN, weighting a^N =   0.501: worst error   -11.0 dB, passband error 2.9e+00 dB (2.8e-01 after a gain correction), stopband  -119.0 dB
+  FFT   16xN, weighting a^N =   0.100: worst error    -3.5 dB, passband error 9.6e+00 dB (8.7e-01 after a gain correction), stopband  -119.2 dB
+  FFT   16xN, weighting a^N =   0.001: worst error    -0.3 dB, passband error 3.0e+01 dB (2.2e+00 after a gain correction), stopband  -119.8 dB
+  FFT   16xN, lift by stopband/3        : worst error  -108.7 dB, passband error 1.3e-05 dB, stopband  -117.9 dB
+  FFT   64xN, weighting a^N =   1.000: worst error  -121.6 dB, passband error 2.3e-06 dB (1.1e-06 after a gain correction), stopband  -118.7 dB
+  FFT   64xN, weighting a^N =   0.977: worst error   -39.2 dB, passband error 9.6e-02 dB (9.7e-03 after a gain correction), stopband  -118.7 dB
+  FFT   64xN, weighting a^N =   0.794: worst error   -19.6 dB, passband error 9.6e-01 dB (9.6e-02 after a gain correction), stopband  -118.9 dB
+  FFT   64xN, weighting a^N =   0.501: worst error   -11.0 dB, passband error 2.9e+00 dB (2.8e-01 after a gain correction), stopband  -119.0 dB
+  FFT   64xN, weighting a^N =   0.100: worst error    -3.5 dB, passband error 9.6e+00 dB (8.7e-01 after a gain correction), stopband  -119.2 dB
+  FFT   64xN, weighting a^N =   0.001: worst error    -0.3 dB, passband error 3.0e+01 dB (2.2e+00 after a gain correction), stopband  -119.8 dB
+  FFT   64xN, lift by stopband/3        : worst error  -128.3 dB, passband error 1.9e-08 dB, stopband  -118.3 dB
+  FFT  256xN, weighting a^N =   1.000: worst error  -122.0 dB, passband error 2.7e-06 dB (1.3e-06 after a gain correction), stopband  -118.6 dB
+  FFT  256xN, weighting a^N =   0.977: worst error   -39.2 dB, passband error 9.6e-02 dB (9.7e-03 after a gain correction), stopband  -118.7 dB
+  FFT  256xN, weighting a^N =   0.794: worst error   -19.6 dB, passband error 9.6e-01 dB (9.6e-02 after a gain correction), stopband  -118.9 dB
+  FFT  256xN, weighting a^N =   0.501: worst error   -11.0 dB, passband error 2.9e+00 dB (2.8e-01 after a gain correction), stopband  -119.0 dB
+  FFT  256xN, weighting a^N =   0.100: worst error    -3.5 dB, passband error 9.6e+00 dB (8.7e-01 after a gain correction), stopband  -119.2 dB
+  FFT  256xN, weighting a^N =   0.001: worst error    -0.3 dB, passband error 3.0e+01 dB (2.2e+00 after a gain correction), stopband  -119.8 dB
+  FFT  256xN, lift by stopband/3        : worst error  -128.3 dB, passband error 6.6e-13 dB, stopband  -118.3 dB
+
+Kaiser 4095 taps, 150 dB: original stopband -161.4 dB
+  FFT   16xN, weighting a^N =   1.000: worst error   -79.2 dB, passband error 7.1e-05 dB (3.5e-05 after a gain correction), stopband  -161.5 dB
+  FFT   16xN, weighting a^N =   0.977: worst error   -38.9 dB, passband error 1.0e-01 dB (1.1e-03 after a gain correction), stopband  -161.5 dB
+  FFT   16xN, weighting a^N =   0.794: worst error   -19.3 dB, passband error 1.0e+00 dB (1.1e-02 after a gain correction), stopband  -161.5 dB
+  FFT   16xN, weighting a^N =   0.501: worst error   -10.7 dB, passband error 3.0e+00 dB (3.4e-02 after a gain correction), stopband  -161.7 dB
+  FFT   16xN, weighting a^N =   0.100: worst error    -3.3 dB, passband error 1.0e+01 dB (1.1e-01 after a gain correction), stopband  -162.2 dB
+  FFT   16xN, weighting a^N =   0.001: worst error    -0.3 dB, passband error 3.0e+01 dB (2.9e-01 after a gain correction), stopband  -163.5 dB
+  FFT   16xN, lift by stopband/3        : worst error  -139.0 dB, passband error 1.0e-08 dB, stopband  -157.6 dB
+  FFT   64xN, weighting a^N =   1.000: worst error  -112.3 dB, passband error 2.0e-05 dB (1.0e-05 after a gain correction), stopband  -161.4 dB
+  FFT   64xN, weighting a^N =   0.977: worst error   -38.9 dB, passband error 1.0e-01 dB (1.2e-03 after a gain correction), stopband  -161.4 dB
+  FFT   64xN, weighting a^N =   0.794: worst error   -19.3 dB, passband error 1.0e+00 dB (1.1e-02 after a gain correction), stopband  -161.5 dB
+  FFT   64xN, weighting a^N =   0.501: worst error   -10.7 dB, passband error 3.0e+00 dB (3.4e-02 after a gain correction), stopband  -161.7 dB
+  FFT   64xN, weighting a^N =   0.100: worst error    -3.3 dB, passband error 1.0e+01 dB (1.1e-01 after a gain correction), stopband  -162.2 dB
+  FFT   64xN, weighting a^N =   0.001: worst error    -0.3 dB, passband error 3.0e+01 dB (2.9e-01 after a gain correction), stopband  -163.5 dB
+  FFT   64xN, lift by stopband/3        : worst error  -160.0 dB, passband error 3.1e-10 dB, stopband  -157.6 dB
+  FFT  256xN, weighting a^N =   1.000: worst error  -129.7 dB, passband error 6.0e-07 dB (3.0e-07 after a gain correction), stopband  -161.4 dB
+  FFT  256xN, weighting a^N =   0.977: worst error   -38.9 dB, passband error 1.0e-01 dB (1.2e-03 after a gain correction), stopband  -161.4 dB
+  FFT  256xN, weighting a^N =   0.794: worst error   -19.3 dB, passband error 1.0e+00 dB (1.1e-02 after a gain correction), stopband  -161.5 dB
+  FFT  256xN, weighting a^N =   0.501: worst error   -10.7 dB, passband error 3.0e+00 dB (3.4e-02 after a gain correction), stopband  -161.7 dB
+  FFT  256xN, weighting a^N =   0.100: worst error    -3.3 dB, passband error 1.0e+01 dB (1.1e-01 after a gain correction), stopband  -162.2 dB
+  FFT  256xN, weighting a^N =   0.001: worst error    -0.3 dB, passband error 3.0e+01 dB (2.9e-01 after a gain correction), stopband  -163.5 dB
+  FFT  256xN, lift by stopband/3        : worst error  -160.0 dB, passband error 2.7e-14 dB, stopband  -157.6 dB

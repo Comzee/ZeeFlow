@@ -1,0 +1,39 @@
+(a) SoX filters: Hinf | short ramp 1e-6 1 kHz, slow ramp 1e-8 worst of DC/1k | Gaussian prediction
+  DSD256  clans-4  1.72 | 0.759 0.736 | 0.687 (Amin 1.77)
+  DSD256  sdm-4    1.55 | 0.624 0.574 | 0.543 (Amin 2.08)
+  DSD256  clans-5  1.82 | 0.760 0.716 | 0.640 (Amin 1.87)
+  DSD256  sdm-5    1.50 | 0.613 0.553 | 0.559 (Amin 2.05)
+  DSD256  clans-6  1.72 | 0.771 0.735 | 0.692 (Amin 1.76)
+  DSD256  sdm-6    1.50 | 0.590 0.511 | 0.539 (Amin 2.09)
+  DSD256  clans-7  1.84 | 0.732 0.702 | 0.646 (Amin 1.86)
+  DSD256  sdm-7    1.48 | 0.584 0.514 | 0.552 (Amin 2.06)
+  DSD256  clans-8  1.84 | 0.590 0.491 | 0.443 (Amin 2.28)
+  DSD256  sdm-8    1.45 | 0.596 0.523 | 0.582 (Amin 2.00)
+  DSD128  clans-4  1.92 | 0.645 0.620 | 0.527 (Amin 2.11)
+  DSD128  sdm-4    1.55 | 0.614 0.564 | 0.543 (Amin 2.08)
+  DSD128  clans-5  1.82 | 0.642 0.582 | 0.518 (Amin 2.13)
+  DSD128  sdm-5    1.50 | 0.614 0.549 | 0.560 (Amin 2.05)
+  DSD128  clans-6  1.83 | 0.622 0.544 | 0.493 (Amin 2.18)
+  DSD128  sdm-6    1.50 | 0.583 0.515 | 0.541 (Amin 2.08)
+  DSD128  clans-7  1.60 | 0.719 0.673 | 0.645 (Amin 1.86)
+  DSD128  sdm-7    1.48 | 0.580 0.516 | 0.554 (Amin 2.06)
+  DSD128  clans-8  1.72 | 0.606 0.536 | 0.500 (Amin 2.17)
+  DSD128  sdm-8    1.45 | 0.603 0.525 | 0.585 (Amin 1.99)
+  DSD64   clans-4  2.01 | 0.619 0.562 | 0.466 (Amin 2.23)
+  DSD64   sdm-4    1.55 | 0.632 0.572 | 0.545 (Amin 2.07)
+  DSD64   clans-5  1.79 | 0.650 0.595 | 0.530 (Amin 2.11)
+  DSD64   sdm-5    1.50 | 0.606 0.560 | 0.564 (Amin 2.04)
+  DSD64   clans-6  1.76 | 0.589 0.554 | 0.499 (Amin 2.17)
+  DSD64   sdm-6    1.50 | 0.616 0.519 | 0.547 (Amin 2.07)
+  DSD64   clans-7  2.07 | 0.622 0.585 | 0.491 (Amin 2.19)
+  DSD64   sdm-7    1.48 | 0.598 0.535 | 0.563 (Amin 2.04)
+  DSD64   clans-8  1.88 | 0.571 0.505 | 0.438 (Amin 2.29)
+  DSD64   sdm-8    1.45 | 0.625 0.571 | 0.596 (Amin 1.97)
+(b) ultrasonic noise, A 0.5
+  DSD64 5th H1.5         SNR 121.1 | 20-50k -61.5 40-100k -27.2 100-200k -13.3 200-500k -3.0 dB SACD
+  DSD64 7th H1.5         SNR 142.7 | 20-50k -57.1 40-100k -18.6 100-200k -12.6 200-500k -3.0 dB SACD
+  DSD256 7th 200k        SNR 208.4 | 20-50k -123.9 40-100k -76.3 100-200k -29.4 200-500k -20.5 dB SACD
+  DSD512 7th 400k        SNR 251.8 | 20-50k -168.2 40-100k -121.1 100-200k -76.2 200-500k -25.0 dB SACD
+(c) 9-level words, stage 1 7th Hinf 1.5, TPDF +-1 LSB, patterns chosen on mu1, mu2 and the L->H count (target 2): ideal SNR/THD, with ISI 1e-3 per edge, edges per bit (2^22)
+  DSD256 best q1 3 q3 1 f 0.16 a3 0.1: ideal 103.9 / -121.0 | ISI 102.7 / -111.0 | 0.250
+  DSD1024 best q1 2 q3 2 f 0.08 a3 1: ideal 142.0 / -160.1 | ISI 128.3 / -125.4 | 0.250

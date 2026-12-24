@@ -1,0 +1,53 @@
+1. LENGTHS. All reported lengths are 32 r + 1 (r input samples each side):
+       3841 = 32 x 120 + 1;  delay at 768k 2.500 ms
+       4097 = 32 x 128 + 1;  delay at 768k 2.667 ms
+      16385 = 32 x 512 + 1;  delay at 768k 10.667 ms
+      19777 = 32 x 618 + 1;  delay at 768k 12.875 ms
+      23841 = 32 x 745 + 1;  delay at 768k 15.521 ms
+      48417 = 32 x 1513 + 1;  delay at 768k 31.521 ms
+      65537 = 32 x 2048 + 1;  delay at 768k 42.667 ms
+    1048577 = 32 x 32768 + 1;  delay at 768k 682.667 ms
+   shortest for -320 dB keeping 20 kHz of 44.1k: D=22.18 -> 3817 taps; allowed lengths 3809: -319.3 dB, 3841: -321.9 dB
+   edges: 20/22.05 = 90.703 % (P42 90.703);  65,537 taps, 23,865.23 Hz: D=23.00, pi D/2=36.130 (beta 36.03125);  1,048,577, 23,991.58 Hz: D=22.99
+   'half the taps' (P15): transition from the edge e to 2-e in place of e to 1: ratio of widths exactly 2 at equal D
+2. PI 4 LOAD (P43-P47) against taps at the depth of Standard (D=23.61):
+   keep 98.09 %:  19778 taps, 1.000 x Standard -> 51.8 % of a core predicted from 51.75
+   keep 98.85 %:  32849 taps, 1.661 x Standard -> 86.0 % of a core predicted from 51.75
+   keep 99.00 %:  37776 taps, 1.910 x Standard -> 98.8 % of a core predicted from 51.75
+   Light 10.7 % (reported 10.1), Intense 171 % (167); 98.85 % reported 84.64, 99 % missed deadlines
+3. CREST TIMING BITS (P81-P86) = -log2(t x 48 kHz):
+   sharp linear       3.44e-10 s -> 15.89 (reported 15.89)
+   slow minimum       9.95e-06 s -> 1.07 (reported 1.07)
+   two-stage Kaiser   5.11e-12 s -> 21.96 (reported 21.96)
+   precision          3.58e-11 s -> 19.15 (reported 19.15)
+   Standard           1.17e-19 s -> 47.34 (reported 47.34)
+   19.3 us / 344 ps = 56105 (reported about 56,000)
+4. OUTPUT CODES. If a fraction p of codes differs by one step, the rms difference is sqrt(p) LSB:
+   SoX, 24 bit        p=0.00125 sqrt(p)=0.0354 reported 0.0354
+   SoX, 32 bit        p=0.32690 sqrt(p)=0.5718 reported 0.5730
+   precision, 24 bit  p=0.42830 sqrt(p)=0.6544 reported 0.7690   (more than one step in some codes)
+   rms code difference x LSB against the reported error relative to the signal -> implied signal level (must agree between rows):
+   sharp linear, 20 kHz music     195.0 LSB =   -92.7 dBFS;  minus  -75.8 -> signal rms -16.9 dBFS
+   SoX, full band music          7642.0 LSB =   -60.8 dBFS;  minus  -43.9 -> signal rms -16.9 dBFS
+   SoX, 20 kHz music: error -194.7 dBFS = 1.54e-03 LSB rms; E|e| (Gaussian) = 0.123 % of codes (reported 0.125 %)
+   times 256 for 32 bit: 31.5 % (reported 32.69 %)
+   FP64 against exact, 32-bit codes (P69, eight changed): flip probability about E|e|/LSB = 7.2e-08 -> eight flips need about 1e+08 codes, 144 s of one 768 kHz channel
+5. EXACT DIGITS (P59-P61): 66 = 3 x 22, 88 = 4 x 22 -> 12 pairs. Bound (taps per phase) x 2^21 x 2^21 with balanced digits:
+    23841 taps, 1491 per phase, 22-bit digits: 2^52.54 < 2^53;  unsigned digits 2^54.54
+    48417 taps, 3027 per phase, 22-bit digits: 2^53.56 > 2^53;  unsigned digits 2^55.56
+    60033 taps, 3753 per phase, 22-bit digits: 2^53.87 > 2^53;  unsigned digits 2^55.87
+    60033 taps, 3753 per phase, 21-bit digits: 2^51.87 < 2^53;  unsigned digits 2^53.87
+6. BITS FOR -330 dB (P57). rms of rounding with F fraction bits: F=52 -323.9, F=53 -329.9, F=54 -335.9, F=55 -341.9
+   first F below -330 is 54, i.e. 55 bits with the sign. 72 - 55 = 17 bits = 102 dB more for the worst steepest-slope shift
+   his own FP64 figures: ideal waveform rounded once, crest .762 as = -268.7 dB, steepest slope 39.4 as = -234.5 dB: from there to -330 is 15.9 bits; 53+sign+that = 70
+7. WORD LENGTH OF THE LADDER. rms arithmetic error if '66' and '128' count the sign (one fraction bit fewer):
+   Q66 x Q88    F= 66/ 88: input -408.1, taps -515.9 (five tones) to -511.9 (full-scale sine), sum -408.1 to -408.1; reported -401.0
+   Q66 x Q88    F= 65/ 87: input -402.1, taps -509.8 (five tones) to -505.8 (full-scale sine), sum -402.1 to -402.1; reported -401.0
+   Q128 x Q128  F=128/128: input -781.4, taps -753.6 (five tones) to -749.6 (full-scale sine), sum -753.6 to -749.6; reported -745.0
+   Q128 x Q128  F=127/127: input -775.4, taps -747.6 (five tones) to -743.6 (full-scale sine), sum -747.6 to -743.6; reported -745.0
+8. TIMING. crest shift -e'/x'', slope shift -e''/x'''. White error of rms s at 768k, tone A sin(wt): rms shift / T48 relative to s:
+    20000 Hz, A=1: crest +12.5 dB, steepest slope +36.0 dB;  if the error is limited to 24 kHz: -11.5, -12.2
+     5000 Hz, A=1: crest +36.6 dB, steepest slope +72.1 dB;  if the error is limited to 24 kHz: +12.5, +23.9
+     1000 Hz, A=1: crest +64.6 dB, steepest slope +114.0 dB;  if the error is limited to 24 kHz: +40.5, +65.9
+   reported crest minus waveform: FP64 66.9, Q66 37.8, Q128 54.5 dB
+9. LEVELS. two-stage Kaiser against sharp linear: 66.6 dB (reported 66.6), amplitude ratio 2138 (over 2,000); 5.09e-14 -> 2.81e-16: 45.2 dB, -265.9 and -311.0 dBFS peak; 1.28e-17 = -337.9 dBFS

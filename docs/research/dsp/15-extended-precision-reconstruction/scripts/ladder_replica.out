@@ -1,0 +1,58 @@
+PART 1a. Reported designs against the length law (all Nyquist-centred, x16)
+design                                 taps     edge       D   pi D/2     law (dB)
+shortest at the -320 dB target         3841   0.9070   22.32    35.06       -321.9
+Light                                  4097   0.9070   23.81    37.39       -342.5
+Standard                              19777   0.9809   23.61    37.08       -339.8
+Intense / reference                   65537   0.9944   23.00    36.13       -331.3
+million-tap                         1048577   0.9996   22.99    36.12       -331.2
+wide-integer, Q66 x Q88               23841   0.9809   28.46    44.71       -406.8
+Q128 diagnostic (edge assumed)        48417   0.9809   57.80    90.79       -810.1
+
+PART 1b. Rounding theory: rms error of an exact convolution of rounded data (dBFS)
+  coefficients at F bits: 2^-F/sqrt12 * sqrt(P) * rms(x);  inputs at F bits: 2^-F/sqrt12 * ||h_phase||=1
+  Q66 x Q88 -> Q88   input -408.1  coefficients -515.9  output -540.6  filter (peak law) -406.8  -> arithmetic -408.1; reported -401.0
+  Q128               input -781.4  coefficients -753.6  output -781.4  filter (peak law) -810.1  -> arithmetic -753.6; reported -745.0
+  normalised crest timing: 6.1981e-40 s * 48 kHz = -690.5 dB (reported -690.5); 14.4e-24 s = -363.2 dB (-363.2); 1.95e-18 s = -260.6 dB (-260.6)
+  per bit from the Q128 rung: -990 needs 128 + (990-745)/6.0206 = 168.7 bits
+  a filter 10 dB below -990 at the same edge: D = 71.65, 60019 taps at x16 (3751 per phase)
+  and at 44.1k preserving 20 kHz: 12330 taps
+
+PART 2. The pipeline, 32 outputs (phases (1, 5, 8, 13) of 16), five tones to 23541.6 Hz at 48 kHz, peak <= 1
+
+FP64 class: N = 19777, D = 23.61, beta = 37.08, law -339.8 dB
+   error against the analytic waveform                  rms dBFS / max dBFS
+   filter alone (420-bit arithmetic)                       -350.8 /    -347.1
+   binary64, tails inwards                                 -328.4 /    -319.0
+   same filter, exact arithmetic, 24-bit input             -148.3 /    -143.9
+   same filter, exact arithmetic, 16-bit input             -100.2 /     -95.3
+   (2 s)
+
+wide-integer class: N = 23841, D = 28.46, beta = 44.71, law -406.8 dB
+   error against the analytic waveform                  rms dBFS / max dBFS
+   filter alone (420-bit arithmetic)                       -417.9 /    -413.7
+   exact integers Q66 in x Q88 taps -> Q88                 -407.8 /    -403.4
+   (2 s)
+
+Q128 class: N = 48417, D = 57.80, beta = 90.79, law -810.1 dB
+   error against the analytic waveform                  rms dBFS / max dBFS
+   filter alone (420-bit arithmetic)                       -821.0 /    -817.4
+   exact integers Q128 in x Q128 taps -> Q128              -755.2 /    -745.8
+   (5 s)
+
+-990 class: N = 60019, D = 71.65, beta = 112.54, law -1000.0 dB
+   error against the analytic waveform                  rms dBFS / max dBFS
+   filter alone (420-bit arithmetic)                      -1011.0 /   -1007.7
+   exact integers Q160 in x Q160 taps -> Q160              -949.4 /    -943.6
+   exact integers Q168 in x Q168 taps -> Q168              -995.5 /    -986.6
+   exact integers Q176 in x Q176 taps -> Q176             -1011.1 /   -1007.6
+   159-bit float, index order                              -940.1 /    -930.8
+   159-bit float, tails inwards                            -965.6 /    -957.9
+   165-bit float, index order                              -978.8 /    -967.0
+   165-bit float, tails inwards                            -999.9 /    -989.8
+   169-bit float, index order                             -1002.4 /    -993.8
+   169-bit float, tails inwards                           -1011.2 /   -1006.7
+   212-bit float, index order                             -1011.0 /   -1007.7
+   212-bit float, tails inwards                           -1011.0 /   -1007.7
+   same filter, exact arithmetic, 24-bit input             -148.3 /    -143.9
+   same filter, exact arithmetic, 16-bit input             -100.2 /     -95.3
+   (8 s)

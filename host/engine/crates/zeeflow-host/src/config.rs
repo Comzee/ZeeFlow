@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: MIT
+//! `host.toml`: the program's settings.
+//!
+//! A small part of TOML: `[section]` and `[a.b]` headers, `key = value` with a string, number, `true`, `false` or a list of
+//! strings on one line, and `#` comments. **A key that is not known here is an error**, never ignored: a config that names
+//! something the host would not do must not start a host that does not do it. `host.example.toml` explains every key.
+
+use engine_control::engine::{Id, Output, OutputLimits};
+use engine_core::{DsdOutput, NONE, OutputConfig};
+use engine_sender::Format;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    Str(String),
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    List(Vec<String>),
+}
+
+/// Why a config is refused. The text names the key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigError(pub String);
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+fn err<T>(msg: impl Into<String>) -> Result<T, ConfigError> {
+    Err(ConfigError(msg.into()))
+}
+
+/// The text before an unquoted `#`.
+fn strip_comment(line: &str) -> &str {
+    let mut in_str = false;
+    let mut escaped = false;
+    for (i, c) in line.char_indices() {
+        match c {
+            '\\' if in_str && !escaped => {
+                escaped = true;
+                continue;
+            }
+            '"' if !escaped => in_str = !in_str,
+            '#' if !in_str => return &line[..i],
+            _ => {}
+        }
+        escaped = false;
+    }
+    line
+}
+
+fn parse_string(text: &str) -> Result<(String, &str), ConfigError> {
+    let mut chars = text.char_indices();
+    chars.next(); // the opening quote
+    let mut out = String::new();
+    let mut escaped = false;
+    for (i, c) in chars {
+        if escaped {
+            match c {
+                '"' | '\\' => out.push(c),
+                _ => return err(format!("unsupported escape \\{c}")),
+            }
+            escaped = false;
+        } else if c == '\\' {
+            escaped = true;
+        } else if c == '"' {
+            return Ok((out, &text[i + 1..]));
+        } else {
+            out.push(c);
+        }
+    }
+    err("a string is not closed")
+}
+
+fn parse_value(text: &str) -> Result<Value, ConfigError> {
+    let text = text.trim();
+    if text.starts_with('"') {
+        let (s, rest) = parse_string(text)?;
+        return if rest.trim().is_empty() { Ok(Value::Str(s)) } else { err("text after a string") };
+    }
+    if let Some(inner) = text.strip_prefix('[') {
+        let mut rest = inner.trim_start();
+        let mut items = Vec::new();
+        loop {
+            if let Some(after) = rest.strip_prefix(']') {
+                return if after.trim().is_empty() { Ok(Value::List(items)) } else { err("text after an array") };
+            }
+            if !rest.starts_with('"') {
+                return err("an array holds strings");
+            }
+            let (s, after) = parse_string(rest)?;
+            items.push(s);
+            rest = after.trim_start();
+            if let Some(after) = rest.strip_prefix(',') {
+                rest = after.trim_start();
+            } else if !rest.starts_with(']') {
+                return err("an array's items are separated by commas");
+            }
+        }
+    }
+    match text {
+        "true" => return Ok(Value::Bool(true)),
+        "false" => return Ok(Value::Bool(false)),
+        _ => {}
+    }
+    let digits = text.replace('_', "");
+    if let Ok(i) = digits.parse::<i64>() {
+        return Ok(Value::Int(i));
+    }
+    match digits.parse::<f64>() {
+        Ok(f) if f.is_finite() && !digits.contains(['n', 'N', 'i', 'I']) => Ok(Value::Float(f)),
+        _ => err(format!("cannot read the value `{text}`")),
+    }
+}
+
+/// Every `section.key` of the text, in its order, each once.
+pub fn parse(text: &str) -> Result<Vec<(String, Value)>, ConfigError> {
+    let mut out: Vec<(String, Value)> = Vec::new();
+    let mut section = String::new();
+    for (n, raw) in text.lines().enumerate() {
+        let line = strip_comment(raw).trim();
+        if line.is_empty() {
+            continue;
+        }
+        let at = |m: String| ConfigError(format!("line {}: {m}", n + 1));
+        if let Some(h) = line.strip_prefix('[') {
+            let Some(name) = h.strip_suffix(']') else { return Err(at("a section header is not closed".into())) };
+            let name = name.trim();
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
+                return Err(at(format!("section name `{name}`")));
+            }
+            section = name.to_string();
+        } else if let Some((k, v)) = line.split_once('=') {
+            let key = k.trim();
+            if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')) {
+                return Err(at(format!("key `{key}`")));
+            }
+            let full = if section.is_empty() { key.to_string() } else { format!("{section}.{key}") };
+            let value = parse_value(v).map_err(|e| at(format!("{full}: {}", e.0)))?;
+            if out.iter().any(|(k, _)| *k == full) {
+                return Err(at(format!("{full} is set twice")));
+            }
+            out.push((full, value));
+        } else {
+            return Err(at("neither a section header nor key = value".into()));
+        }
+    }
+    Ok(out)
+}
+
+/// Where a thread runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CpuSpec {
+    /// Wherever Linux puts it.
+    Any,
+    First,
+    Last,
+    One(usize),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorkerSpec {
+    Any,
+    /// Those between the first and the last.
+    Middle,
+    List(Vec<usize>),
+}
+
+/// The pacing rates (bytes a second) the sender takes: the lowest is above the fastest stream (768 kHz stereo, 6.1 MB/s), the
+/// highest is a 1 Gbit link.
+const PACE: std::ops::RangeInclusive<u64> = 8_000_000..=125_000_000;
+
+/// A target's address as the sender reads it, `zeeflow:<IPv4>:<port>` with an optional `?pace=<bytes/s>`, written plainly.
+pub fn endpoint(text: &str) -> Option<String> {
+    let rest = text.strip_prefix("zeeflow:")?;
+    let (address, query) = rest.split_once('?').map_or((rest, None), |(a, q)| (a, Some(q)));
+    let address = address.parse::<SocketAddrV4>().ok().filter(|a| a.port() != 0)?;
+    let Some(query) = query else { return Some(format!("zeeflow:{address}")) };
+    let digits = query.strip_prefix("pace=").filter(|d| !d.starts_with('0') && d.bytes().all(|b| b.is_ascii_digit()))?;
+    let pace = digits.parse::<u64>().ok().filter(|p| PACE.contains(p))?;
+    Some(format!("zeeflow:{address}?pace={pace}"))
+}
+
+/// One `[output.<id>]` section.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutputSettings {
+    pub id: Id,
+    pub name: String,
+    pub engine: OutputConfig,
+    pub max_step_up_db: f32,
+    /// A control address through which only this output can be commanded.
+    pub listen: Option<SocketAddr>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    pub name: String,
+    pub start: Output,
+    pub buffer_ms: u32,
+    /// `None`: beside the config file.
+    pub state_file: Option<String>,
+    /// Measures the DSP parts on this computer while nothing plays.
+    pub measure: bool,
+    pub listen: Vec<SocketAddr>,
+    pub token: Option<String>,
+    pub host_names: Vec<String>,
+    pub allow: Vec<String>,
+    pub ram_mib: Option<u64>,
+    pub realtime: bool,
+    pub lock_memory: bool,
+    pub main_cpu: CpuSpec,
+    pub dsp_cpus: WorkerSpec,
+    pub output_cpu: CpuSpec,
+    pub outputs: Vec<OutputSettings>,
+    /// Name and file of each tone setup.
+    pub tone: Vec<(String, String)>,
+}
+
+/// `1-3,5` as a list of processors.
+pub fn cpu_list(text: &str) -> Option<Vec<usize>> {
+    let mut out = Vec::new();
+    for part in text.split(',') {
+        let (a, b) = part.split_once('-').unwrap_or((part, part));
+        let (a, b) = (a.trim().parse::<usize>().ok()?, b.trim().parse::<usize>().ok()?);
+        if a > b || b >= 1024 {
+            return None;
+        }
+        out.extend(a..=b);
+    }
+    Some(out)
+}
+
+/// The settings not yet asked for.
+struct Reader(Vec<(String, Value)>);
+
+impl Reader {
+    fn take(&mut self, key: &str) -> Option<Value> {
+        let i = self.0.iter().position(|(k, _)| k == key)?;
+        Some(self.0.remove(i).1)
+    }
+    fn needed(&mut self, key: &str) -> Result<Value, ConfigError> {
+        self.take(key).ok_or_else(|| ConfigError(format!("{key} is missing")))
+    }
+    fn string(&mut self, key: &str, default: &str) -> Result<String, ConfigError> {
+        match self.take(key) {
+            None => Ok(default.to_string()),
+            Some(Value::Str(s)) => Ok(s),
+            Some(_) => err(format!("{key} is a text in quotes")),
+        }
+    }
+    fn list(&mut self, key: &str) -> Result<Vec<String>, ConfigError> {
+        match self.take(key) {
+            None => Ok(Vec::new()),
+            Some(Value::Str(s)) => Ok(vec![s]),
+            Some(Value::List(l)) => Ok(l),
+            Some(_) => err(format!("{key} is a list of texts, such as [\"one\", \"two\"]")),
+        }
+    }
+    fn boolean(&mut self, key: &str, default: bool) -> Result<bool, ConfigError> {
+        match self.take(key) {
+            None => Ok(default),
+            Some(Value::Bool(b)) => Ok(b),
+            Some(_) => err(format!("{key} is true or false")),
+        }
+    }
+    fn addresses(&mut self, key: &str) -> Result<Vec<SocketAddr>, ConfigError> {
+        let address = |t: String| t.parse::<SocketAddr>().ok().filter(|a| a.is_ipv4() && a.port() != 0);
+        self.list(key)?.into_iter().map(|t| address(t).ok_or_else(|| ConfigError(format!("{key} is an IPv4 address and a port, such as 0.0.0.0:18800")))).collect()
+    }
+    fn cpu(&mut self, key: &str) -> Result<CpuSpec, ConfigError> {
+        match self.take(key) {
+            None => Ok(CpuSpec::Any),
+            Some(Value::Str(s)) if s == "any" => Ok(CpuSpec::Any),
+            Some(Value::Str(s)) if s == "first" => Ok(CpuSpec::First),
+            Some(Value::Str(s)) if s == "last" => Ok(CpuSpec::Last),
+            Some(Value::Int(i)) if (0..1024).contains(&i) => Ok(CpuSpec::One(i as usize)),
+            Some(_) => err(format!("{key} is \"any\", \"first\", \"last\" or the number of a processor")),
+        }
+    }
+
+    fn output(&mut self, id: &str) -> Result<OutputSettings, ConfigError> {
+        let key = |k: &str| format!("output.{id}.{k}");
+        let whole = |v: Value, k: &str| match v {
+            Value::Int(i) if (0..=i64::from(u32::MAX)).contains(&i) => Ok(i as u32),
+            _ => err(format!("{} is a whole number", key(k))),
+        };
+        let address = self.needed(&key("address"))?;
+        let address = match &address {
+            Value::Str(s) => endpoint(s),
+            _ => None,
+        }
+        .ok_or_else(|| ConfigError(format!("{} is zeeflow:<IPv4>:<port>, such as zeeflow:192.168.1.50:18900, and may end in ?pace=<bytes/s> from {} to {}", key("address"), PACE.start(), PACE.end())))?;
+        let max_rate_hz = whole(self.needed(&key("max_rate_hz"))?, "max_rate_hz")?;
+        let bits = whole(self.needed(&key("bits"))?, "bits")?;
+        let filter = self.string(&key("filter"), NONE)?;
+        let dsd = match self.string(&key("dsd"), NONE)?.as_str() {
+            NONE => None,
+            way @ ("native" | "dop") => Some(DsdOutput {
+                wire: if way == "dop" { Format::Dop } else { Format::DsdU32 },
+                highest: match self.take(&key("max_dsd")) {
+                    None => 256,
+                    Some(Value::Int(n @ (64 | 128 | 256 | 512 | 1024))) => n as u32,
+                    Some(_) => return err(format!("{} is 64, 128, 256, 512 or 1024", key("max_dsd"))),
+                },
+                modulator: self.string(&key("modulator"), "seven-pair")?,
+            }),
+            _ => return err(format!("{} is \"none\", \"native\" or \"dop\"", key("dsd"))),
+        };
+        let format = Some(self.string(&key("format"), "")?).filter(|f| !f.is_empty());
+        let mut db = |k: &str, default: f32| match self.take(&key(k)) {
+            None => Ok(default),
+            Some(Value::Float(f)) => Ok(f as f32),
+            Some(Value::Int(i)) => Ok(i as f32),
+            Some(_) => err(format!("{} is a number of dB", key(k))),
+        };
+        let (min, max) = (db("volume_min_db", -60.0)?, db("volume_max_db", 0.0)?);
+        let start = db("volume_start_db", (-30f32).clamp(min.min(max), max))?;
+        let limits = OutputLimits::new(min, max, start)
+            .ok_or_else(|| ConfigError(format!("output.{id}: -120 <= volume_min_db <= volume_start_db <= volume_max_db <= 0 must hold; it is {min}, {start}, {max}")))?;
+        let max_step_up_db = db("max_step_up_db", 6.0)?;
+        if !(max_step_up_db > 0.0) {
+            return err(format!("{} must be above 0", key("max_step_up_db")));
+        }
+        Ok(OutputSettings {
+            id: Id::new(id).ok_or_else(|| ConfigError(format!("the output name `{id}`: 1 to 64 letters, digits, _ or -")))?,
+            name: self.string(&key("name"), id)?,
+            max_step_up_db,
+            listen: match self.addresses(&key("listen"))?[..] {
+                [] => None,
+                [one] => Some(one),
+                _ => return err(format!("{} is one address", key("listen"))),
+            },
+            engine: OutputConfig {
+                id: id.into(),
+                endpoint: address,
+                max_rate_hz,
+                bits,
+                filter_hires: self.string(&key("filter_hires"), &filter)?,
+                filter,
+                dither: self.string(&key("dither"), NONE)?,
+                processes: self.list(&key("processes"))?,
+                limits,
+                preload: self.boolean(&key("preload"), false)?,
+                dsd,
+                format,
+            },
+        })
+    }
+}
+
+impl Settings {
+    pub fn parse(text: &str) -> Result<Settings, ConfigError> {
+        let mut r = Reader(parse(text)?);
+        let mut ids: Vec<String> = Vec::new();
+        for (k, _) in &r.0 {
+            if let Some((id, _)) = k.strip_prefix("output.").and_then(|k| k.rsplit_once('.')) {
+                if id.contains('.') {
+                    return err(format!("the output name `{id}`: no dots"));
+                }
+                if !ids.iter().any(|i| i == id) {
+                    ids.push(id.into());
+                }
+            }
+        }
+        if ids.is_empty() {
+            return err("there is no output: a section [output.<name>] with address, max_rate_hz and bits is needed");
+        }
+        let outputs = ids.iter().map(|id| r.output(id)).collect::<Result<Vec<_>, _>>()?;
+        if let Some((i, o)) = outputs.iter().enumerate().find(|(i, o)| outputs[..*i].iter().any(|p| p.engine.endpoint == o.engine.endpoint)) {
+            return err(format!("output.{} has the address of another output ({i} before it): a target plays one stream", o.id));
+        }
+        let start = r.string("host.start_output", &ids[0])?;
+        let start = ids.iter().position(|i| *i == start).ok_or_else(|| ConfigError(format!("host.start_output: there is no output `{start}`")))?;
+
+        let mut listen = r.addresses("control.listen")?;
+        if listen.is_empty() {
+            listen.push(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), engine_control::server::PORT));
+        }
+        let token = match r.string("control.token", "")? {
+            t if t.is_empty() => None,
+            t => Some(t),
+        };
+        let open = listen.iter().chain(outputs.iter().filter_map(|o| o.listen.as_ref())).find(|a| !a.ip().is_loopback());
+        if let (Some(a), None) = (open, &token) {
+            return err(format!("control.token is missing: {a} can be reached from other machines. Make one with: openssl rand -hex 16"));
+        }
+        let allow = r.list("source.allow")?;
+        if allow.is_empty() {
+            return err("source.allow is missing: the addresses tracks may come from, such as [\"http://192.168.1.10:8878\"]");
+        }
+        let names: Vec<String> = r.0.iter().filter_map(|(k, _)| k.strip_prefix("tone.").map(String::from)).collect();
+        let tone = names.into_iter().map(|n| Ok((r.string(&format!("tone.{n}"), "")?, n))).map(|x| x.map(|(file, n)| (n, file))).collect::<Result<Vec<_>, ConfigError>>()?;
+        let settings = Settings {
+            tone,
+            name: r.string("host.name", "ZeeFlow host")?,
+            start: Output(u8::try_from(start).map_err(|_| ConfigError("too many outputs".into()))?),
+            buffer_ms: match r.take("host.buffer_ms") {
+                None => 400,
+                Some(Value::Int(i)) if (100..=500).contains(&i) => i as u32,
+                Some(_) => return err("host.buffer_ms is 100 to 500"),
+            },
+            measure: r.boolean("host.measure", true)?,
+            state_file: match r.string("host.state_file", "")? {
+                f if f.is_empty() => None,
+                f => Some(f),
+            },
+            listen,
+            token,
+            host_names: r.list("control.host_names")?,
+            allow,
+            ram_mib: match r.take("source.ram_mib") {
+                None => None,
+                Some(Value::Int(i)) if (64..=1 << 20).contains(&i) => Some(i as u64),
+                Some(_) => return err("source.ram_mib is a whole number of MiB, 64 or more"),
+            },
+            realtime: r.boolean("threads.realtime", false)?,
+            lock_memory: r.boolean("threads.lock_memory", false)?,
+            main_cpu: r.cpu("threads.main_cpu")?,
+            output_cpu: r.cpu("threads.output_cpu")?,
+            dsp_cpus: match r.take("threads.dsp_cpus") {
+                None => WorkerSpec::Any,
+                Some(Value::Str(s)) if s == "any" => WorkerSpec::Any,
+                Some(Value::Str(s)) if s == "middle" => WorkerSpec::Middle,
+                Some(Value::Str(s)) => WorkerSpec::List(cpu_list(&s).filter(|l| l.len() <= 2).ok_or_else(|| ConfigError(DSP_CPUS.into()))?),
+                Some(Value::Int(i)) if (0..1024).contains(&i) => WorkerSpec::List(vec![i as usize]),
+                Some(_) => return err(DSP_CPUS),
+            },
+            outputs,
+        };
+        match r.0.first() {
+            Some((extra, _)) => err(format!("{extra} is not a setting of this program")),
+            None => Ok(settings),
+        }
+    }
+}
+
+const DSP_CPUS: &str = "threads.dsp_cpus is \"any\", \"middle\" or one or two processors such as \"1-2\"";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIN: &str = "[source]\nallow = [\"http://192.168.1.10:8878\"]\n[output.dac]\naddress = \"zeeflow:192.168.1.50:18900\"\nmax_rate_hz = 192000\nbits = 24\n";
+
+    fn ok(text: &str) -> Settings {
+        Settings::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
+    }
+    #[track_caller]
+    fn bad(text: &str, why: &str) {
+        match Settings::parse(text) {
+            Ok(_) => panic!("accepted: {text}"),
+            Err(e) => assert!(e.0.contains(why), "{text}: `{e}` does not say `{why}`"),
+        }
+    }
+
+    #[test]
+    fn the_shortest_config_is_careful() {
+        let s = ok(MIN);
+        assert_eq!(s.listen, ["127.0.0.1:18800".parse().unwrap()]);
+        assert_eq!((s.realtime, s.lock_memory, s.main_cpu, s.dsp_cpus, s.output_cpu), (false, false, CpuSpec::Any, WorkerSpec::Any, CpuSpec::Any));
+        let o = &s.outputs[0].engine;
+        assert_eq!(ok(&format!("{MIN}[tone]\nmy-room = \"room.tone\"")).tone, [("my-room".to_string(), "room.tone".to_string())]);
+        assert_eq!(ok(&format!("{MIN}filter = \"x\"")).outputs[0].engine.filter_hires, "x", "one filter for all music unless another is named");
+        assert_eq!((o.filter.as_str(), o.dither.as_str(), o.processes.len(), o.preload), ("none", "none", 0, false));
+        assert_eq!((o.limits.min_db(), o.limits.start_db(), o.limits.max_db()), (-60.0, -30.0, 0.0));
+    }
+
+    #[test]
+    fn the_examples_are_accepted_and_the_engine_takes_them() {
+        let vm = include_str!("../vm.example.toml");
+        bad(vm, "control.token is missing");
+        for text in [include_str!("../host.example.toml"), &vm.replace("token = \"\"", "token = \"0123456789abcdef0123456789abcdef\"")] {
+            let s = ok(text);
+            let allow: Vec<&str> = s.allow.iter().map(String::as_str).collect();
+            let config = engine_core::Config {
+                outputs: s.outputs.iter().map(|o| o.engine.clone()).collect(),
+                registry: crate::parts(),
+                loader: engine_loader::Config::new(&allow).unwrap(),
+                realtime: false,
+                output_cpu: None,
+                event_cpu: None,
+                two_threads: true,
+                buffer_ms: s.buffer_ms,
+            };
+            engine_core::CoreEngine::new(config, engine_sender::Sender::new().unwrap()).unwrap();
+        }
+    }
+
+    #[test]
+    fn outputs_keep_their_order() {
+        let two = format!("{MIN}[output.a]\naddress = \"zeeflow:192.168.1.51:018900?pace=25000000\"\nmax_rate_hz = 768_000\nbits = 32\nvolume_max_db = -40.5\n[host]\nstart_output = \"a\"\n");
+        let s = ok(&two);
+        assert_eq!(s.outputs.iter().map(|o| o.id.as_str()).collect::<Vec<_>>(), ["dac", "a"]);
+        assert_eq!((s.start, s.outputs[1].engine.endpoint.as_str()), (Output(1), "zeeflow:192.168.1.51:18900?pace=25000000"));
+        // The default start level never lies above the ceiling.
+        assert_eq!(s.outputs[1].engine.limits.start_db(), -40.5);
+    }
+
+    #[test]
+    fn refuses_what_it_does_not_know_or_cannot_read() {
+        bad("", "no output");
+        for (line, why) in [
+            ("shaper = \"x\"", "output.dac.shaper is not a setting"),
+            ("bits = 32", "set twice"),
+            ("volume_start_db = 3", "must hold"),
+            ("volume_max_db = 0.5", "must hold"),
+            ("volume_min_db = nan", "cannot read"),
+            ("max_step_up_db = 0", "above 0"),
+            ("preload = 1", "true or false"),
+            ("name = \"open", "not closed"),
+            ("garbage", "line 7"),
+            ("[tone]\nx = 1", "tone.x is a text"),
+            ("dsd = \"yes\"", "\"native\" or \"dop\""),
+            ("max_dsd = 256", "output.dac.max_dsd is not a setting"),
+            ("dsd = \"dop\"\nmax_dsd = 100", "64, 128"),
+            ("[threads]\ndsp_cpus = \"1-3\"", "threads.dsp_cpus"),
+            ("[threads]\noutput_cpu = \"x\"", "threads.output_cpu"),
+            ("[threads]\nworker = 1", "threads.worker is not a setting"),
+            ("[control]\nlisten = \"[::]:18800\"", "IPv4"),
+            ("[control]\nlisten = \"0.0.0.0:18800\"", "control.token is missing"),
+            ("listen = \"192.168.1.5:18801\"", "control.token is missing"),
+            ("[host]\nbuffer_ms = 50", "100 to 500"),
+            ("[host]\nstart_output = \"both\"", "no output `both`"),
+            ("[source]\nram_mib = 1", "64 or more"),
+            ("[output.b]\nbits = 24", "output.b.address is missing"),
+            ("[output.b]\naddress = \"zeeflow:192.168.1.50:18900\"\nmax_rate_hz = 96000\nbits = 24", "address of another output"),
+        ] {
+            bad(&format!("{MIN}{line}\n"), why);
+        }
+        bad(&MIN.replace("allow", "allowed"), "source.allow is missing");
+        bad(&MIN.replace("max_rate_hz = 192000\n", ""), "output.dac.max_rate_hz is missing");
+    }
+
+    #[test]
+    fn addresses_of_targets() {
+        for wrong in ["", "192.168.1.50:18900", "zeeflow:192.168.1.50", "zeeflow:192.168.1.50:0", "zeeflow:pi.local:18900", "zeeflow:[::1]:18900"] {
+            assert_eq!(endpoint(wrong), None, "{wrong}");
+        }
+        for pace in ["7999999", "125000001", "08000000", "", "-1", "1e7", "25000000&x=1"] {
+            assert_eq!(endpoint(&format!("zeeflow:192.168.1.50:18900?pace={pace}")), None, "{pace}");
+        }
+    }
+}

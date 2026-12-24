@@ -1,0 +1,6 @@
+  Gaussian s=0.5: max error 1.201e-01, bound 2.325e-01, ratio 0.517
+  Gaussian s=0.8: max error 1.254e-02, bound 2.392e-02, ratio 0.524
+  Gaussian s=1.2: max error 1.326e-04, bound 3.266e-04, ratio 0.406
+  modulated Gaussian s=1.0, w0=2.6: max error 3.391e-01, bound 5.882e-01, ratio 0.577
+  modulated Gaussian s=1.0, w0=3.0: max error 5.304e-01, bound 8.875e-01, ratio 0.598
+  modulated Gaussian s=2.0, w0=3.0: max error 4.525e-01, bound 7.772e-01, ratio 0.582

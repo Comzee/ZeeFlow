@@ -1,0 +1,39 @@
+# craven2003.py output (computed here from the printed coefficients)
+
+## 1. Each filter alone
+  N1 192k, 96k edge, free     45 taps, dc gain -0.061 dB | 0-20k  0.0000.. 0.1310 dB, at 20k  0.0271 | max  0.13 dB at 14.2k | -3 dB  39.1k | 0.9 Ny  -54.2, worst from Ny -103.2 | delay 20k-dc   2.319 us, spread  2.318 | pre  -42.5 dB | before/after -60, -80, -100: 21/29  26/39  31/45 us
+  N2 192k, 86.4k edge, free   45 taps, dc gain -0.106 dB | 0-20k  0.0000.. 0.2275 dB, at 20k  0.0293 | max  0.23 dB at 13.8k | -3 dB  35.1k | 0.9 Ny -115.1, worst from Ny -106.9 | delay 20k-dc   3.438 us, spread  3.437 | pre  -46.1 dB | before/after -60, -80, -100: 23/32  28/39  34/48 us
+  N3 96k, 48k edge, free      67 taps, dc gain  0.023 dB | 0-20k -0.0625.. 0.0370 dB, at 20k  0.0370 | max  0.04 dB at 20.5k | -3 dB  28.8k | 0.9 Ny  -40.0, worst from Ny  -90.8 | delay 20k-dc   9.090 us, spread  9.288 | pre  -43.9 dB | before/after -60, -80, -100: 37/96  47/107  56/124 us
+  N4 96k, 43.2k edge, free    67 taps, dc gain -0.027 dB | 0-20k -0.0288.. 0.0995 dB, at 20k  0.0996 | max  0.12 dB at 20.8k | -3 dB  27.4k | 0.9 Ny -109.6, worst from Ny -100.2 | delay 20k-dc  13.682 us, spread 13.664 | pre  -48.4 dB | before/after -60, -80, -100: 40/119  50/131  59/143 us
+  N5 96k, 43.2k edge, lin.    67 taps, dc gain  0.000 dB | 0-20k -0.0008.. 0.0005 dB, at 20k  0.0005 | max  0.32 dB at 25.8k | -3 dB  31.3k | 0.9 Ny  -82.3, worst from Ny  -93.3 | delay 20k-dc   0.002 us, spread  0.011 | pre  -19.8 dB | before/after -60, -80, -100: 72/139  80/156  123/201 us
+  N6 96k, 2004 Table 6 B      67 taps, dc gain  0.000 dB | 0-20k -0.0398.. 0.0003 dB, at 20k -0.0399 | max  0.00 dB at 17.2k | -3 dB  27.2k | 0.9 Ny -107.2, worst from Ny  -98.0 | delay 20k-dc  13.236 us, spread 13.222 | pre  -49.5 dB | before/after -60, -80, -100: 40/119  50/135  59/197 us
+  B 96k sym                   19 taps, dc gain  0.000 dB | 0-20k -0.1385.. 0.0000 dB, at 20k -0.1387 | max  0.00 dB at  0.0k | -3 dB  28.0k | 0.9 Ny  -59.2, worst from Ny -303.7 | delay 20k-dc   0.000 us, spread  0.000 | pre  -15.4 dB | before/after -60, -80, -100: 88/88  102/102  133/133 us
+  D 192k minph                15 taps, dc gain -0.000 dB | 0-20k -0.0462.. 0.0000 dB, at 20k -0.0462 | max  0.00 dB at  0.2k | -3 dB  37.1k | 0.9 Ny -131.5, worst from Ny -298.7 | delay 20k-dc   3.290 us, spread  3.287 | pre  -73.8 dB | before/after -60, -80, -100: 22/54  27/58  32/63 us
+  F 96k minph                 31 taps, dc gain -0.000 dB | 0-20k -0.0991.. 0.0000 dB, at 20k -0.0992 | max  0.00 dB at  9.7k | -3 dB  25.5k | 0.9 Ny -145.6, worst from Ny -272.2 | delay 20k-dc  25.451 us, spread 25.425 | pre  -76.8 dB | before/after -60, -80, -100: 43/181  52/214  63/241 us
+
+## 2. The 96k filters used at 1x (every second tap, both choices)
+  N3 taps odd                 34 taps, dc gain -5.998 dB | 0-20k -0.0625.. 0.0370 dB, at 20k  0.0370 | max  0.04 dB at 20.5k | -3 dB  28.8k | 0.9 Ny  -40.0, worst from Ny -107.2 | delay 20k-dc   9.090 us, spread  9.288 | pre  -43.9 dB | before/after -60, -80, -100: 37/96  47/107  56/124 us
+  N3 taps even                33 taps, dc gain -5.998 dB | 0-20k -0.0625.. 0.0369 dB, at 20k  0.0370 | max  0.04 dB at 20.5k | -3 dB  28.8k | 0.9 Ny  -40.0, worst from Ny  -84.8 | delay 20k-dc   9.091 us, spread  9.288 | pre  -43.9 dB | before/after -60, -80, -100: 37/96  47/107  56/124 us
+  N4 taps odd                 34 taps, dc gain -6.048 dB | 0-20k -0.0287.. 0.0995 dB, at 20k  0.0996 | max  0.12 dB at 20.8k | -3 dB  27.4k | 0.9 Ny -105.1, worst from Ny -104.7 | delay 20k-dc  13.683 us, spread 13.665 | pre  -48.4 dB | before/after -60, -80, -100: 40/119  50/131  59/143 us
+  N4 taps even                33 taps, dc gain -6.048 dB | 0-20k -0.0288.. 0.0995 dB, at 20k  0.0996 | max  0.12 dB at 20.8k | -3 dB  27.4k | 0.9 Ny -117.6, worst from Ny -102.6 | delay 20k-dc  13.682 us, spread 13.664 | pre  -48.4 dB | before/after -60, -80, -100: 40/119  50/131  59/143 us
+  N5 taps odd                 34 taps, dc gain -6.021 dB | 0-20k -0.0008.. 0.0005 dB, at 20k  0.0005 | max  0.32 dB at 25.8k | -3 dB  31.3k | 0.9 Ny  -83.1, worst from Ny -128.0 | delay 20k-dc   0.002 us, spread  0.012 | pre  -19.8 dB | before/after -60, -80, -100: 72/139  80/156  124/202 us
+  N5 taps even                33 taps, dc gain -6.021 dB | 0-20k -0.0007.. 0.0006 dB, at 20k  0.0006 | max  0.32 dB at 25.8k | -3 dB  31.3k | 0.9 Ny  -81.6, worst from Ny  -87.3 | delay 20k-dc   0.002 us, spread  0.011 | pre  -19.8 dB | before/after -60, -80, -100: 72/139  80/156  124/201 us
+  N6 taps odd                 34 taps, dc gain -6.021 dB | 0-20k -0.0398.. 0.0004 dB, at 20k -0.0399 | max  0.00 dB at 17.2k | -3 dB  27.2k | 0.9 Ny -104.2, worst from Ny  -99.2 | delay 20k-dc  13.237 us, spread 13.223 | pre  -49.5 dB | before/after -60, -80, -100: 40/119  50/135  58/166 us
+  N6 taps even                33 taps, dc gain -6.021 dB | 0-20k -0.0398.. 0.0003 dB, at 20k -0.0399 | max  0.00 dB at 17.2k | -3 dB  27.2k | 0.9 Ny -108.8, worst from Ny -108.4 | delay 20k-dc  13.235 us, spread 13.221 | pre  -49.5 dB | before/after -60, -80, -100: 40/119  50/135  59/166 us
+
+## 3. The 96k chain of craven2004.py section 5: ring in ms before/after above -60, -80, -100 dB
+  ADC + DAC half-band 44-52    N3 96k, 48k edge, free      0.037/0.096  0.047/0.107  0.056/0.124 ms | pre  -43.9 dB
+  ADC + DAC half-band 44-52    N4 96k, 43.2k edge, free    0.040/0.119  0.050/0.131  0.059/0.143 ms | pre  -48.4 dB
+  ADC + DAC half-band 44-52    N5 96k, 43.2k edge, lin.    0.072/0.139  0.080/0.156  0.124/0.201 ms | pre  -19.8 dB
+  ADC + DAC half-band 44-52    N6 96k, 2004 Table 6 B      0.040/0.119  0.050/0.135  0.059/0.166 ms | pre  -49.5 dB
+  ADC + DAC half-band 44-52    B 96k sym                   0.088/0.088  0.102/0.102  0.133/0.133 ms | pre  -15.4 dB
+  ADC + DAC half-band 44-52    F 96k minph                 0.043/0.181  0.052/0.214  0.063/0.241 ms | pre  -76.8 dB
+  ADC sharp 44-48, DAC h-band  N3 96k, 48k edge, free      0.037/0.096  0.047/0.107  0.347/0.400 ms | pre  -43.8 dB
+  ADC sharp 44-48, DAC h-band  N4 96k, 43.2k edge, free    0.040/0.119  0.050/0.131  0.059/0.143 ms | pre  -48.4 dB
+  ADC sharp 44-48, DAC h-band  N5 96k, 43.2k edge, lin.    0.072/0.139  0.080/0.156  0.124/0.201 ms | pre  -19.8 dB
+  ADC sharp 44-48, DAC h-band  N6 96k, 2004 Table 6 B      0.040/0.119  0.050/0.135  0.058/0.167 ms | pre  -49.5 dB
+  ADC sharp 44-48, DAC h-band  B 96k sym                   0.088/0.088  0.102/0.102  0.133/0.133 ms | pre  -15.4 dB
+  ADC sharp 44-48, DAC h-band  F 96k minph                 0.043/0.181  0.052/0.214  0.063/0.241 ms | pre  -76.8 dB
+
+## 4. His analytic 192k filter (section 5): cos^10 with edge 86.4k, times 56 - 140c^2 + 120c^4 - 35c^6
+  cos^10 alone at 20k -5.87 dB; corrected -0.103 dB, -3 dB 34.8k; lobe 37.94-52.08 us -51.0 dB, lobe 52.08-57.87 us -90.9 dB

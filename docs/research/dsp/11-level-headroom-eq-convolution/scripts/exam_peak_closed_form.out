@@ -1,0 +1,42 @@
+1. beta = 1 - 1/T: closed form, linear program (two periods), upper bound U, asymptote
+  T= 2 beta=0.5000: 1.414214 (+3.010 dB)  LP 1.414214 1.414214  U 1.414213  asymptote 1.4038
+  T= 3 beta=0.6667: 1.666667 (+4.437 dB)  LP 1.666667 1.666667  U 1.666667  asymptote 1.6619
+  T= 4 beta=0.7500: 1.847759 (+5.333 dB)  LP 1.847759 1.847759  U 1.847759  asymptote 1.8451
+  T= 5 beta=0.8000: 1.988854 (+5.972 dB)  LP 1.988854 1.988854  U 1.988854  asymptote 1.9871
+  T= 6 beta=0.8333: 2.104398 (+6.463 dB)  LP 2.104398 2.104398  U 2.104398  asymptote 2.1032
+  T= 8 beta=0.8750: 2.287016 (+7.185 dB)  LP 2.287016 2.287016  U 2.287016  asymptote 2.2863
+  T=10 beta=0.9000: 2.428829 (+7.708 dB)  LP 2.428829 2.428829  U 2.428829  asymptote 2.4284
+  T=12 beta=0.9167: 2.544766 (+8.113 dB)  LP 2.544766 2.544766  U 2.544766  asymptote 2.5445
+  T=16 beta=0.9375: 2.727778 (+8.716 dB)  LP 2.727778 2.727778  U 2.727778  asymptote 2.7276
+  T=20 beta=0.9500: 2.869774 (+9.157 dB)  LP 2.869774 2.869774  U 2.869774  asymptote 2.8697
+2. audio cases: LP (lower bound) <= K <= U (upper bound); older bounds 1/cos(pi beta/2) and 1/sqrt(1-beta)
+  11.025k@44.1k  beta=0.5000 T= 2.000: LP 1.41421 (+3.010 dB)  U 1.41421 (+3.010)  1/cos +3.01  1/sqrt +3.01  -> K known to -0.000 dB
+  16k@44.1k      beta=0.7256 T= 3.645: LP 1.77143 (+4.966 dB)  U 1.78002 (+5.009)  1/cos +7.58  1/sqrt +5.62  -> K known to 0.042 dB
+  18k@44.1k      beta=0.8163 T= 5.444: LP 2.03555 (+6.174 dB)  U 2.03791 (+6.184)  1/cos +10.92  1/sqrt +7.36  -> K known to 0.010 dB
+  20k@44.1k      beta=0.9070 T=10.756: LP 2.47337 (+7.866 dB)  U 2.47433 (+7.869)  1/cos +16.74  1/sqrt +10.32  -> K known to 0.003 dB
+  20k@48k        beta=0.8333 T= 6.000: LP 2.10440 (+6.463 dB)  U 2.10440 (+6.463)  1/cos +11.74  1/sqrt +7.78  -> K known to -0.000 dB
+  21k@44.1k      beta=0.9524 T=21.000: LP 2.90082 (+9.250 dB)  U 2.90082 (+9.250)  1/cos +22.53  1/sqrt +13.22  -> K known to -0.000 dB
+  21.5k@44.1k    beta=0.9751 T=40.091: LP 3.31233 (+10.403 dB)  U 3.31239 (+10.403)  1/cos +28.14  1/sqrt +16.03  -> K known to 0.000 dB
+  20k@88.2k      beta=0.4535 T= 1.830: LP 1.27477 (+2.109 dB)  U 1.33333 (+2.499)  1/cos +2.42  1/sqrt +2.62  -> K known to 0.312 dB
+  20k@96k        beta=0.4167 T= 1.714: LP 1.22695 (+1.777 dB)  U 1.28009 (+2.145)  1/cos +2.01  1/sqrt +2.34  -> K known to 0.234 dB
+  20k@176.4k     beta=0.2268 T= 1.293: LP 1.06452 (+0.543 dB)  U 1.10872 (+0.896)  1/cos +0.56  1/sqrt +1.12  -> K known to 0.020 dB
+  20k@192k       beta=0.2083 T= 1.263: LP 1.05470 (+0.463 dB)  U 1.09435 (+0.783)  1/cos +0.47  1/sqrt +1.01  -> K known to 0.011 dB
+3. position of the peak: U(t0) and LP(t0), dB, beta = 400/441
+  t0=0.05: U +1.906  LP +1.903
+  t0=0.1: U +3.395  LP +3.390
+  t0=0.2: U +5.529  LP +5.524
+  t0=0.3: U +6.875  LP +6.871
+  t0=0.4: U +7.627  LP +7.623
+  t0=0.45: U +7.809  LP +7.806
+  t0=0.5: U +7.869  LP +7.866
+  beta=0.6: U(t0) is largest at t0 = 0.47, increasing on the grid: False
+  beta=0.72: U(t0) is largest at t0 = 0.50, increasing on the grid: True
+  beta=0.8163: U(t0) is largest at t0 = 0.50, increasing on the grid: True
+  beta=0.907: U(t0) is largest at t0 = 0.50, increasing on the grid: True
+  beta=0.9524: U(t0) is largest at t0 = 0.50, increasing on the grid: True
+  beta=0.9751: U(t0) is largest at t0 = 0.50, increasing on the grid: True
+4. closed form and asymptote for long filters: T, K, dB
+  T=21: 2.9008 (+9.25 dB), asymptote 2.9007
+  T=44: 3.3716 (+10.56 dB), asymptote 3.3716
+  T=100: 3.8943 (+11.81 dB), asymptote 3.8943
+  T=1000: 5.3601 (+14.58 dB), asymptote 5.3601

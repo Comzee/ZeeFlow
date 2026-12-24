@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-long-sinc"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Very long linear-phase upsampling filters: flat-top and Gaussian windowed sincs, up to and beyond a million taps"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }

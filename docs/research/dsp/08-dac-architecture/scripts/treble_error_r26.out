@@ -1,0 +1,31 @@
+A. same ladder, 0 dBFS, 48k, random phase: in-band error at 20 kHz minus error at 1 kHz, 400 ladders
+   offset binary  median -0.5 dB, 95 % +0.8, max +4.5
+   sign-magnitude median -0.3 dB, 95 % +1.3, max +4.2
+B. THD+N in % against tone frequency; laws set equal to the measurement at 20 kHz, floor added
+   kHz             6.32     7.96    10.02    12.62    15.89    20.00
+   step/peak       0.80     1.00     1.22     1.47     1.72     1.93
+   R26          0.00530  0.00350  0.01250  0.00700  0.09000  0.18100
+     power 2    0.02398  0.00617  0.05729  0.08696  0.12837  0.18100
+     power 3    0.01028  0.00270  0.03627  0.06620  0.11460  0.18100
+     power 6    0.00279  0.00279  0.00950  0.02929  0.08155  0.18100
+   EF400        0.01500  0.00200  0.13000  0.05500  0.69000  1.09000
+     power 2    0.14356  0.03354  0.34465  0.52348  0.77300  1.09000
+     power 3    0.05982  0.00260  0.21788  0.39841  0.69000  1.09000
+     power 6    0.00504  0.00491  0.05492  0.17567  0.49088  1.09000
+   Spring 3     0.00036  0.00033  0.00041  0.00040  0.00045  0.00091
+C.
+   four lines sum 0.131 % of full scale; tone after the hold -2.64 dB; so 0.177 % of the tone (sweep: 0.181)
+   periodic clock error for one -58 dB line on 20 kHz: 20 ns peak
+   largest step of a full-scale 20 kHz tone: 1.93 of peak at 48k, 0.178 at 705.6k (10.9x smaller), = a 1.36 kHz tone at 48k
+   lowest harmonic of 20 kHz that folds below 20 kHz at 705.6k: 35
+D. a step at mid-scale adds a square wave in phase with the tone
+   HM901R     +16.5 dB at -100: step  89.28 ppm of the top bit; its harmonics to 19 kHz -91.7 dBFS; seen: harmonics -90.5 (sum of lines read)
+   EF400 Ch1  +14.6 dB at -100: step  68.65 ppm of the top bit; its harmonics to 19 kHz -94.0 dBFS; seen: dynamic range 94.4
+   EF400 Ch2  +13.2 dB at -100: step  56.09 ppm of the top bit; its harmonics to 19 kHz -95.7 dBFS; seen: dynamic range 96.1
+   R26        +0.5 dB at -100: step   0.84 ppm of the top bit; its harmonics to 19 kHz -132.3 dBFS; seen: dynamic range 116.1 (noise)
+E. voltage-mode R-2R, 14 bits, resistor errors uniform within +-tol; full-scale 1 kHz tone, 300 ladders
+   within 0.050 %: offset binary  -79.8 dB, mid-scale step   273 ppm (under 1 ppm: 0.007); sign-magnitude  -84.7 dB, share at -95 dB or better 0.01
+   within 0.025 %: offset binary  -85.8 dB, mid-scale step   138 ppm (under 1 ppm: 0.000); sign-magnitude  -90.8 dB, share at -95 dB or better 0.14
+   within 0.010 %: offset binary  -93.6 dB, mid-scale step    53 ppm (under 1 ppm: 0.013); sign-magnitude  -98.8 dB, share at -95 dB or better 0.94
+   within 0.005 %: offset binary  -99.2 dB, mid-scale step    27 ppm (under 1 ppm: 0.020); sign-magnitude -104.0 dB, share at -95 dB or better 1.00
+   (14-bit quantising alone: -107.5 dB)

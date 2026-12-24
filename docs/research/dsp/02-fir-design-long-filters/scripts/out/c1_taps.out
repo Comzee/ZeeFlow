@@ -1,0 +1,3 @@
+taps 12207, beta 28.031588, centre 6103, h[centre] 0.9765759637188219, sum 16.0
+sha256 8e822eaf1ead6030cdc17edffb547fb88cef52a6dd7cd6dfcf3b9a064fd8f946
+through an FFT convolution: delay 6103 frames; error rms -281.9, peak -273.7 dBFS

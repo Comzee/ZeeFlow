@@ -1,0 +1,44 @@
+File los2018-t03.flac, 96000 Hz, segment 60.0-120.0 s, left channel, peak -3.9 dBFS
+1. Source band power rel. 0.02-20 kHz:
+     0.02-  1.00 kHz:    -0.1 dB (mean PSD   -49.9 dB/bin)
+     1.00- 10.00 kHz:   -14.7 dB (mean PSD   -74.1 dB/bin)
+    10.00- 16.00 kHz:   -39.4 dB (mean PSD   -97.1 dB/bin)
+    16.00- 20.00 kHz:   -47.9 dB (mean PSD  -103.8 dB/bin)
+    20.00- 22.05 kHz:   -60.1 dB (mean PSD  -113.1 dB/bin)
+    22.05- 26.00 kHz:   -69.7 dB (mean PSD  -125.5 dB/bin)
+    26.00- 32.00 kHz:   -78.5 dB (mean PSD  -136.2 dB/bin)
+    32.00- 48.00 kHz:   -85.1 dB (mean PSD  -147.0 dB/bin)
+2./3. ADC models at 44.1 kHz: alias/true (dB) in 18-19, 19-20, 20-21, 21-21.5, 21.5-22.05 kHz; blind edge estimate vs true -3/-10/-20 dB points (kHz)
+   half-band 0.4535/0.5465 100dB        -106.4 -105.1  -49.0  -24.3   -7.4 | est 19.92/20.95/nan true 21.69/nan/nan | resid 19/20/20.5/21/21.5/21.95k   0.1  -3.8  -6.4 -10.6 -14.6 -19.0
+   Cirrus 0.47/0.58 95dB                 -87.0  -51.3  -27.5  -13.1   -3.7 | est 18.56/20.99/nan true nan/nan/nan | resid 19/20/20.5/21/21.5/21.95k   0.1  -3.8  -6.4 -10.2 -12.6 -14.9
+   AKM AK5578 sharp 0.458/0.581          -80.1  -50.0  -28.2  -13.9   -4.0 | est 19.92/20.96/nan true nan/nan/nan | resid 19/20/20.5/21/21.5/21.95k   0.1  -3.8  -6.4 -10.5 -13.3 -15.9
+   TI PCM4222 low-delay 0.4167/0.5833    -84.1  -55.2  -32.4  -16.3   -4.9 | est 18.56/20.88/nan true 21.38/nan/nan | resid 19/20/20.5/21/21.5/21.95k   0.1  -4.1  -7.3 -12.0 -15.8 -19.1
+4. SRCs from the source rate to 44.1 kHz, blind edge estimate -3/-10/-20 dB (kHz):
+   sox -h       est 19.92/20.87/21.16 | resid   0.1  -3.8  -6.4 -14.0 -38.3 -80.9
+   sox -v -s    est 19.92/20.99/21.81 | resid   0.1  -3.8  -6.4 -10.2 -12.7 -53.9
+   sox -v -b 90 est 18.56/20.12/20.47 | resid   0.0  -8.4 -21.3 -45.3 -78.7 -81.2
+   ffmpeg swr   est 18.55/20.76/21.55 | resid  -0.1  -5.0  -8.8 -14.4 -19.2 -23.4
+   source (no filter) resid   0.3  -3.6  -6.1 -10.2 -12.6 -16.0
+File furthur2012-192k.flac, 192000 Hz, segment 60.0-105.0 s, left channel, peak -3.2 dBFS
+1. Source band power rel. 0.02-20 kHz:
+     0.02-  1.00 kHz:    -0.3 dB (mean PSD   -51.9 dB/bin)
+     1.00- 10.00 kHz:   -11.9 dB (mean PSD   -73.1 dB/bin)
+    10.00- 16.00 kHz:   -37.5 dB (mean PSD   -96.9 dB/bin)
+    16.00- 20.00 kHz:   -45.1 dB (mean PSD  -102.7 dB/bin)
+    20.00- 22.05 kHz:   -61.0 dB (mean PSD  -115.7 dB/bin)
+    22.05- 26.00 kHz:   -64.0 dB (mean PSD  -121.6 dB/bin)
+    26.00- 32.00 kHz:   -73.0 dB (mean PSD  -132.4 dB/bin)
+    32.00- 48.00 kHz:   -69.8 dB (mean PSD  -133.5 dB/bin)
+    48.00- 70.00 kHz:   -71.8 dB (mean PSD  -136.9 dB/bin)
+    70.00- 96.00 kHz:   -61.0 dB (mean PSD  -126.8 dB/bin)
+2./3. ADC models at 44.1 kHz: alias/true (dB) in 18-19, 19-20, 20-21, 21-21.5, 21.5-22.05 kHz; blind edge estimate vs true -3/-10/-20 dB points (kHz)
+   half-band 0.4535/0.5465 100dB        -127.7 -117.9  -41.1  -21.0   -6.5 | est 18.87/19.98/nan true 21.69/nan/nan | resid 19/20/20.5/21/21.5/21.95k  -4.7 -10.3 -11.5 -12.9 -15.3 -17.6
+   Cirrus 0.47/0.58 95dB                 -88.2  -44.1  -19.5   -9.8   -2.9 | est 18.87/19.98/nan true nan/nan/nan | resid 19/20/20.5/21/21.5/21.95k  -4.7 -10.3 -11.5 -12.3 -13.1 -13.4
+   AKM AK5578 sharp 0.458/0.581          -81.2  -42.8  -20.2  -10.5   -3.3 | est 18.87/19.98/nan true nan/nan/nan | resid 19/20/20.5/21/21.5/21.95k  -4.7 -10.3 -11.5 -12.6 -13.8 -14.5
+   TI PCM4222 low-delay 0.4167/0.5833    -85.2  -48.0  -24.3  -12.9   -4.1 | est 18.87/19.96/nan true 21.38/nan/nan | resid 19/20/20.5/21/21.5/21.95k  -4.8 -10.6 -12.4 -14.2 -16.4 -17.7
+4. SRCs from the source rate to 44.1 kHz, blind edge estimate -3/-10/-20 dB (kHz):
+   sox -h       est 18.87/19.98/21.13 | resid  -4.7 -10.3 -11.6 -16.2 -39.7 -84.0
+   sox -v -s    est 18.87/19.98/21.82 | resid  -4.7 -10.3 -11.5 -12.4 -13.6 -54.5
+   sox -v -b 90 est 18.87/19.76/20.27 | resid  -4.8 -14.9 -26.5 -47.9 -81.2 -84.7
+   ffmpeg swr   est 18.85/19.91/21.51 | resid  -5.0 -11.6 -13.9 -16.6 -19.8 -21.9
+   source (no filter) resid  -4.6 -10.8 -11.6 -12.0 -13.4 -14.2

@@ -1,0 +1,4 @@
+# ntt_conv.c: exact three-prime NTT overlap-save convolver, plain scalar C, one thread
+check K=4096 N=1024 (47-bit taps, 24-bit input, |y| up to ~2^80): 0 of 3073 outputs differ from direct int128
+K=2^21 N=2^20: block 197.7 ms (one forward NTT, one prime: 19.6 ms), 188.6 ns per output sample, 8x real time at 705.6 kHz
+K=2^22 N=2^20: block 430.4 ms (one forward NTT, one prime: 41.6 ms), 136.8 ns per output sample, 10x real time at 705.6 kHz

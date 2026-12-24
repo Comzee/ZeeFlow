@@ -1,0 +1,30 @@
+N = 2049; theory slope pi/2 nepers = 13.64 dB per unit D
+ D   Kaiser err dB (beta)    DPSS err dB (NW)    pi*D/2 in dB
+  4     -65.4 (  6.26)         -66.8 ( 2.05)        -54.6
+  6     -94.0 (  9.42)         -95.7 ( 3.04)        -81.9
+  8    -122.3 ( 12.56)        -123.9 ( 4.04)       -109.2
+ 10    -150.4 ( 15.70)        -152.0 ( 5.03)       -136.4
+ 12    -176.0 ( 18.52)        -179.9 ( 6.03)       -163.7
+ 14    -206.3 ( 21.99)        -207.9 ( 7.02)       -191.0
+ 16    -234.1 ( 25.13)        -233.7 ( 7.95)       -218.3
+ 18    -261.8 ( 28.26)        -263.0 ( 9.02)       -245.6
+
+local slopes (dB per unit D) between successive D:
+  D  4-> 6: Kaiser  14.28, DPSS  14.41
+  D  6-> 8: Kaiser  14.17, DPSS  14.12
+  D  8->10: Kaiser  14.04, DPSS  14.04
+  D 10->12: Kaiser  12.81, DPSS  13.98
+  D 12->14: Kaiser  15.14, DPSS  13.98
+  D 14->16: Kaiser  13.91, DPSS  12.89
+  D 16->18: Kaiser  13.85, DPSS  14.64
+
+Kaiser (1974) design law A = 14.36 D + 7.95 for comparison:
+  D= 4:   65.4 dB
+  D= 6:   94.1 dB
+  D= 8:  122.8 dB
+  D=10:  151.5 dB
+  D=12:  180.3 dB
+  D=14:  209.0 dB
+  D=16:  237.7 dB
+  D=18:  266.4 dB
+4.62 s 122260 KB

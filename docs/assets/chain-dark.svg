@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: MIT. Drawn by chain.py -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 956 170" role="img" aria-label="Player, then host, then target, then DAC" font-family="'Plus Jakarta Sans','Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif">
+<path d="M230 85.0H310" stroke="#fdc57e" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M541 85.0h10" stroke="#fdc57e" stroke-width="6" stroke-linecap="round"/>
+<path d="M565 85.0h10" stroke="#fdc57e" stroke-width="6" stroke-linecap="round"/>
+<path d="M589 85.0h10" stroke="#fdc57e" stroke-width="6" stroke-linecap="round"/>
+<circle cx="839" cy="85.0" r="1.9" fill="#fdc57e"/>
+<circle cx="847" cy="85.0" r="1.9" fill="#fdc57e"/>
+<circle cx="855" cy="85.0" r="1.9" fill="#fdc57e"/>
+<circle cx="863" cy="85.0" r="1.9" fill="#fdc57e"/>
+<circle cx="871" cy="85.0" r="1.9" fill="#fdc57e"/>
+<text x="270" y="71.0" text-anchor="middle" font-size="12" fill="#aea69d">file</text>
+<text x="570" y="71.0" text-anchor="middle" font-size="12" fill="#aea69d">ZeeFlow</text>
+<rect x="10" y="14" width="220" height="142" rx="14" fill="#1d1b18" stroke="#3c3731"/>
+<text x="30" y="50" font-size="16" font-weight="700" letter-spacing="1.5" fill="#f1ebe4">PLAYER</text>
+<text x="30" y="76" font-size="14" fill="#aea69d">library, queue, web page</text>
+<text x="30" y="96" font-size="14" fill="#aea69d">streaming, UPnP</text>
+<text x="30" y="134" font-size="13" font-weight="600" fill="#fdc57e">any computer or NAS</text>
+<rect x="310" y="14" width="220" height="142" rx="14" fill="#1d1b18" stroke="#3c3731"/>
+<text x="330" y="50" font-size="16" font-weight="700" letter-spacing="1.5" fill="#f1ebe4">HOST</text>
+<text x="330" y="76" font-size="14" fill="#aea69d">filters, noise shaping</text>
+<text x="330" y="96" font-size="14" fill="#aea69d">volume, correction</text>
+<text x="330" y="134" font-size="13" font-weight="600" fill="#fdc57e">a clean PC or VM</text>
+<rect x="610" y="14" width="220" height="142" rx="14" fill="#1d1b18" stroke="#3c3731"/>
+<text x="630" y="50" font-size="16" font-weight="700" letter-spacing="1.5" fill="#f1ebe4">TARGET</text>
+<text x="630" y="76" font-size="14" fill="#aea69d">on time, every time</text>
+<text x="630" y="96" font-size="14" fill="#aea69d">small, silent, calm</text>
+<text x="630" y="134" font-size="13" font-weight="600" fill="#fdc57e">a Raspberry Pi or mini PC</text>
+<circle cx="915" cy="85.0" r="31" fill="#1d1b18" stroke="#fdc57e" stroke-width="2.5"/>
+<text x="915" y="90.0" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="1" fill="#f1ebe4">DAC</text>
+</svg>

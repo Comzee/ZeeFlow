@@ -1,0 +1,8 @@
+2^16 phases at 44100 Hz, 20 kHz tone: step 346.0 ps; closed form -98.03 dB, ZOH image sum -98.03 dB, simulated -98.03 dB; first image pair only -100.19
+2^16 phases at 50000 Hz, 20 kHz tone: step 305.2 ps; closed form -99.12 dB, ZOH image sum -99.12 dB, simulated -99.11 dB; first image pair only -101.28
+bits of the fractional position (uniform step of 1/2^b input period, 44.1k input, 20 kHz full scale), rms error target -> step, bits
+  -100 dB: rms 79.5775 ps, step 275.6644 ps, 16.3 bits
+  -120 dB: rms 7.9577 ps, step 27.5664 ps, 19.6 bits
+  -144 dB: rms 0.5021 ps, step 1.7393 ps, 23.6 bits
+  -150 dB: rms 0.2516 ps, step 0.8717 ps, 24.6 bits
+  -180 dB: rms 0.0080 ps, step 0.0276 ps, 29.6 bits

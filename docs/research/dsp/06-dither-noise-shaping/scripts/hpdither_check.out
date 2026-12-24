@@ -1,0 +1,6 @@
+f=(-0.5,) iid TPDF : x=0.0: var 0.3121 mean +0.0002 | x=0.25: var 0.3122 mean +0.0000 max|PSD/PSD(x=0)| 0.21 dB | x=0.5: var 0.3120 mean -0.0000 max|PSD/PSD(x=0)| 0.22 dB
+f=(-0.5,) HP-RPDF  : x=0.0: var 0.4111 mean +0.0003 | x=0.25: var 0.3958 mean +0.0005 max|PSD/PSD(x=0)| 0.32 dB | x=0.5: var 0.3783 mean -0.0000 max|PSD/PSD(x=0)| 0.50 dB
+f=(-0.5,) HP-TPDF  : x=0.0: var 0.6887 mean +0.0003 | x=0.25: var 0.6880 mean -0.0004 max|PSD/PSD(x=0)| 0.16 dB | x=0.5: var 0.6858 mean +0.0001 max|PSD/PSD(x=0)| 0.19 dB
+f=(0.5,) iid TPDF : x=0.0: var 0.3110 mean -0.0003 | x=0.25: var 0.3131 mean -0.0003 max|PSD/PSD(x=0)| 0.25 dB | x=0.5: var 0.3148 mean +0.0024 max|PSD/PSD(x=0)| 0.23 dB
+f=(0.5,) HP-RPDF  : x=0.0: var 0.2143 mean -0.0012 | x=0.25: var 0.2340 mean +0.0005 max|PSD/PSD(x=0)| 0.72 dB | x=0.5: var 0.2532 mean +0.0006 max|PSD/PSD(x=0)| 1.15 dB
+f=(0.5,) HP-TPDF  : x=0.0: var 0.3558 mean +0.0008 | x=0.25: var 0.3542 mean -0.0007 max|PSD/PSD(x=0)| 0.22 dB | x=0.5: var 0.3539 mean -0.0007 max|PSD/PSD(x=0)| 0.15 dB

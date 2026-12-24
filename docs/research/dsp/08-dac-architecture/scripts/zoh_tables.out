@@ -1,0 +1,57 @@
+T1: ZOH droop (dB) at 1/10/20 kHz and first-image gain of 20 kHz and 1 kHz, by DAC update rate
+rate_Hz  d1k     d10k     d20k     img20k_f   img20k_dB  img1k_dB  period_ns
+   44100 -0.00735  -0.7475  -3.1678      24100     -4.79    -32.70   22675.7
+   48000 -0.00620  -0.6292  -2.6399      28000     -5.56    -33.45   20833.3
+   88200 -0.00184  -0.1844  -0.7475      68200    -11.40    -38.81   11337.9
+  176400 -0.00046  -0.0460  -0.1844     156400    -18.05    -44.88    5668.9
+  352800 -0.00011  -0.0115  -0.0460     332800    -24.47    -50.93    2834.5
+  705600 -0.00003  -0.0029  -0.0115     685600    -30.71    -56.96    1417.2
+  768000 -0.00002  -0.0024  -0.0097     748000    -31.47    -57.70    1302.1
+ 1411200 -0.00001  -0.0007  -0.0029    1391200    -36.85    -62.99     708.6
+ 1536000 -0.00001  -0.0006  -0.0024    1516000    -37.60    -63.72     651.0
+
+T2: total image power / in-band power for a flat 0-20 kHz signal (dB), ZOH at fs, plus analog LPF
+rate_Hz          none      BW2@100k       BW3@60k  Bessel3@100k       BW3@30k
+   44100          -6.2          -7.4          -8.2          -7.6         -11.3
+   48000          -7.0          -8.3          -9.3          -8.5         -13.8
+   88200         -12.4         -16.0         -22.0         -16.2         -38.9
+  176400         -18.5         -30.3         -47.7         -29.7         -65.7
+  352800         -24.5         -48.4         -72.6         -51.1         -90.6
+  705600         -30.6         -66.5         -96.8         -74.8        -114.9
+  768000         -31.3         -68.8         -99.8         -77.7        -117.8
+ 1411200         -36.6         -84.6        -121.0         -98.8        -139.0
+ 1536000         -37.3         -86.8        -123.9        -101.8        -141.9
+
+T3: return-to-zero (pulse width d*T): gain at DC, droop at 20 kHz, first image of 20 kHz, at 705.6k and 44.1k
+fs=  44100 d=1.00  DC gain   0.00 dB  droop20k  -3.1678 dB  image(fs-20k) rel   -4.79 dB
+fs=  44100 d=0.75  DC gain  -2.50 dB  droop20k  -1.7209 dB  image(fs-20k) rel   -2.55 dB
+fs=  44100 d=0.50  DC gain  -6.02 dB  droop20k  -0.7475 dB  image(fs-20k) rel   -1.09 dB
+fs=  44100 d=0.25  DC gain -12.04 dB  droop20k  -0.1844 dB  image(fs-20k) rel   -0.27 dB
+fs= 705600 d=1.00  DC gain   0.00 dB  droop20k  -0.0115 dB  image(fs-20k) rel  -30.71 dB
+fs= 705600 d=0.75  DC gain  -2.50 dB  droop20k  -0.0065 dB  image(fs-20k) rel   -9.66 dB
+fs= 705600 d=0.50  DC gain  -6.02 dB  droop20k  -0.0029 dB  image(fs-20k) rel   -3.68 dB
+fs= 705600 d=0.25  DC gain -12.04 dB  droop20k  -0.0007 dB  image(fs-20k) rel   -0.86 dB
+
+T4: discrete hold by repetition (sample-repeat L times to rate L*fin, then ZOH at L*fin) = ZOH at fin seen at L*fin
+    (|H| = |sin(pi f L/fo)/(L sin(pi f/fo))| * |sinc(f/fo)|, fo = L*fin).  This is what an 8x 'NOS' upstream of a 64x modulator does.
+fin=  44100 L=  8 fo=   352800: droop20k  -3.1678 dB; image at fin-20k   -4.79 dB; total ZOH-at-fin equivalent  -3.1678 dB
+fin= 705600 L=  8 fo=  5644800: droop20k  -0.0115 dB; image at fin-20k  -30.71 dB; total ZOH-at-fin equivalent  -0.0115 dB
+fin= 705600 L=  4 fo=  2822400: droop20k  -0.0115 dB; image at fin-20k  -30.71 dB; total ZOH-at-fin equivalent  -0.0115 dB
+fin=  44100 L= 64 fo=  2822400: droop20k  -3.1678 dB; image at fin-20k   -4.79 dB; total ZOH-at-fin equivalent  -3.1678 dB
+
+T5: inverse-sinc pre-emphasis needed (dB) and the peak boost it implies at the top of the passband
+fs=   44100 f=   20000: +  3.1678 dB; fs=   44100 f=   19999: +  3.1676 dB; at fs/2 (if content reached it): +3.922 dB
+fs=   48000 f=   20000: +  2.6399 dB; fs=   48000 f=   19999: +  2.6397 dB; at fs/2 (if content reached it): +3.922 dB
+fs=   88200 f=   20000: +  0.7475 dB; fs=   88200 f=   19999: +  0.7475 dB; at fs/2 (if content reached it): +3.922 dB
+fs=  176400 f=   20000: +  0.1844 dB; fs=  176400 f=   19999: +  0.1844 dB; at fs/2 (if content reached it): +3.922 dB
+fs=  352800 f=   20000: +  0.0460 dB; fs=  352800 f=   19999: +  0.0460 dB; at fs/2 (if content reached it): +3.922 dB
+fs=  705600 f=   20000: +  0.0115 dB; fs=  705600 f=   19999: +  0.0115 dB; at fs/2 (if content reached it): +3.922 dB
+fs=  768000 f=   20000: +  0.0097 dB; fs=  768000 f=   19999: +  0.0097 dB; at fs/2 (if content reached it): +3.922 dB
+fs= 1411200 f=   20000: +  0.0029 dB; fs= 1411200 f=   19999: +  0.0029 dB; at fs/2 (if content reached it): +3.922 dB
+fs= 1536000 f=   20000: +  0.0024 dB; fs= 1536000 f=   19999: +  0.0024 dB; at fs/2 (if content reached it): +3.922 dB
+
+T6: analog post-filter passband loss and group-delay deviation 0-20 kHz (us), for pre-compensation
+BW2@100k      loss@20k  -0.0069 dB  GD@0   2.251 us  GD dev 0-20k    86.25 ns  phase dev from linear @20k  -0.211 deg
+BW3@60k       loss@20k  -0.0060 dB  GD@0   5.305 us  GD dev 0-20k   352.27 ns  phase dev from linear @20k  -0.794 deg
+Bessel3@100k  loss@20k  -0.1075 dB  GD@0   2.794 us  GD dev 0-20k     0.02 ns  phase dev from linear @20k   0.000 deg
+BW3@30k       loss@20k  -0.3655 dB  GD@0  10.610 us  GD dev 0-20k  3236.62 ns  phase dev from linear @20k  -7.490 deg

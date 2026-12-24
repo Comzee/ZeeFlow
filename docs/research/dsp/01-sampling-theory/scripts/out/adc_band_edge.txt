@@ -1,0 +1,28 @@
+decimator: 131 taps at 88.2k, stopband -101.8 dB, |H(22.05k)| = -6.02 dB
+
+source spectrum slope +0 dB/octave (power):
+   output  19.0 kHz: true gain   -0.00 dB, alias from 25.10 kHz gain -116.39 dB, alias/true  -116.4 dB
+   output  20.0 kHz: true gain   -0.00 dB, alias from 24.10 kHz gain  -93.98 dB, alias/true   -94.0 dB
+   output  20.5 kHz: true gain   -0.04 dB, alias from 23.60 kHz gain  -46.10 dB, alias/true   -46.1 dB
+   output  21.0 kHz: true gain   -0.44 dB, alias from 23.10 kHz gain  -26.12 dB, alias/true   -25.7 dB
+   output  21.5 kHz: true gain   -1.94 dB, alias from 22.60 kHz gain  -13.98 dB, alias/true   -12.0 dB
+   output  22.0 kHz: true gain   -5.51 dB, alias from 22.10 kHz gain   -6.56 dB, alias/true    -1.1 dB
+   whole 20-22.05k band: alias/true power -13.3 dB
+
+source spectrum slope -12 dB/octave (power):
+   output  19.0 kHz: true gain   -0.00 dB, alias from 25.10 kHz gain -116.39 dB, alias/true  -121.2 dB
+   output  20.0 kHz: true gain   -0.00 dB, alias from 24.10 kHz gain  -93.98 dB, alias/true   -97.2 dB
+   output  20.5 kHz: true gain   -0.04 dB, alias from 23.60 kHz gain  -46.10 dB, alias/true   -48.5 dB
+   output  21.0 kHz: true gain   -0.44 dB, alias from 23.10 kHz gain  -26.12 dB, alias/true   -27.3 dB
+   output  21.5 kHz: true gain   -1.94 dB, alias from 22.60 kHz gain  -13.98 dB, alias/true   -12.9 dB
+   output  22.0 kHz: true gain   -5.51 dB, alias from 22.10 kHz gain   -6.56 dB, alias/true    -1.1 dB
+   whole 20-22.05k band: alias/true power -14.4 dB
+
+source spectrum slope -24 dB/octave (power):
+   output  19.0 kHz: true gain   -0.00 dB, alias from 25.10 kHz gain -116.39 dB, alias/true  -126.0 dB
+   output  20.0 kHz: true gain   -0.00 dB, alias from 24.10 kHz gain  -93.98 dB, alias/true  -100.4 dB
+   output  20.5 kHz: true gain   -0.04 dB, alias from 23.60 kHz gain  -46.10 dB, alias/true   -50.9 dB
+   output  21.0 kHz: true gain   -0.44 dB, alias from 23.10 kHz gain  -26.12 dB, alias/true   -29.0 dB
+   output  21.5 kHz: true gain   -1.94 dB, alias from 22.60 kHz gain  -13.98 dB, alias/true   -13.8 dB
+   output  22.0 kHz: true gain   -5.51 dB, alias from 22.10 kHz gain   -6.56 dB, alias/true    -1.2 dB
+   whole 20-22.05k band: alias/true power -15.7 dB

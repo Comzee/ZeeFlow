@@ -1,0 +1,31 @@
+A. error at the command points, dB, over 2,000 random settings within +-12 dB (and the hardest patterns)
+  octave, 10 bands       fs  48000 direct, constant-Q bells   median of max  4.62  worst  6.43  all +12:  6.43  alternating:  4.62
+  octave, 10 bands       fs  48000 matrix, no iteration       median of max  0.69  worst  3.10  all +12:  0.65  alternating:  2.91
+  octave, 10 bands       fs  48000 matrix, one iteration      median of max  0.85  worst  2.22  all +12:  0.43  alternating:  2.20
+  octave, 10 bands       fs 705600 direct, constant-Q bells   median of max  4.80  worst  6.46  all +12:  6.46  alternating:  4.62
+  octave, 10 bands       fs 705600 matrix, no iteration       median of max  0.56  worst  0.88  all +12:  0.64  alternating:  0.42
+  octave, 10 bands       fs 705600 matrix, one iteration      median of max  0.39  worst  0.64  all +12:  0.43  alternating:  0.25
+  third octave, 30 bands fs  48000 direct, constant-Q bells   median of max  5.89  worst  8.73  all +12:  8.73  alternating:  4.82
+  third octave, 30 bands fs  48000 matrix, no iteration       median of max  1.11  worst  3.44  all +12:  0.52  alternating:  1.75
+  third octave, 30 bands fs  48000 matrix, one iteration      median of max  0.51  worst  0.97  all +12:  0.21  alternating:  0.59
+  third octave, 30 bands fs 705600 direct, constant-Q bells   median of max  6.04  worst  8.74  all +12:  8.74  alternating:  4.82
+  third octave, 30 bands fs 705600 matrix, no iteration       median of max  1.06  worst  3.34  all +12:  0.48  alternating:  1.48
+  third octave, 30 bands fs 705600 matrix, one iteration      median of max  0.49  worst  0.97  all +12:  0.21  alternating:  0.41
+
+B. linear- and minimum-phase FIR of one bell: worst error (dB) against length in time (44.1k; the length in seconds is what counts)
+    30 Hz Q 1.41  +6 dB:   50 ms lin  2.32 min  1.40  100 ms lin  1.16 min  0.54  200 ms lin  0.42 min  0.16  400 ms lin  0.12 min  0.04  800 ms lin  0.03 min  0.01
+    30 Hz Q 1.41  -6 dB:   50 ms lin  2.69 min  1.04  100 ms lin  1.31 min  0.33  200 ms lin  0.45 min  0.09  400 ms lin  0.13 min  0.02  800 ms lin  0.03 min  0.01
+    50 Hz Q 4.00  -9 dB:   50 ms lin  5.52 min  2.68  100 ms lin  3.47 min  1.02  200 ms lin  1.58 min  0.30  400 ms lin  0.52 min  0.08  800 ms lin  0.14 min  0.02
+    50 Hz Q 4.00  +9 dB:   50 ms lin  4.68 min  3.54  100 ms lin  2.89 min  1.82  200 ms lin  1.38 min  0.69  400 ms lin  0.49 min  0.21  800 ms lin  0.14 min  0.05
+   105 Hz Q 0.70  +6 dB:   50 ms lin  0.17 min  0.06  100 ms lin  0.05 min  0.02  200 ms lin  0.01 min  0.00  400 ms lin  0.00 min  0.00  800 ms lin  0.00 min  0.00
+   latency of the linear-phase form = half the length; taps at 705.6k: 100 ms = 70,560, 200 ms = 141,120, 400 ms = 282,240
+
+C. what is heard before the main impulse: pre-response of the linear-phase bell, 0-300 ms before
+     50 Hz Q  1.0 +6 dB: burst at f0: output just before the start  -10.6 dB re input; still above -40 dB   29.4 ms before, above -60 dB   49.8 ms
+     50 Hz Q  4.0 +6 dB: burst at f0: output just before the start   -7.4 dB re input; still above -40 dB  117.4 ms before, above -60 dB  197.1 ms
+     50 Hz Q  4.0 -6 dB: burst at f0: output just before the start  -13.9 dB re input; still above -40 dB   67.4 ms before, above -60 dB  126.6 ms
+    200 Hz Q  4.0 +6 dB: burst at f0: output just before the start   -7.4 dB re input; still above -40 dB   29.3 ms before, above -60 dB   49.3 ms
+   1000 Hz Q  1.0 +6 dB: burst at f0: output just before the start  -10.6 dB re input; still above -40 dB    1.4 ms before, above -60 dB    2.4 ms
+   1000 Hz Q  4.0 +6 dB: burst at f0: output just before the start   -7.4 dB re input; still above -40 dB    5.9 ms before, above -60 dB    9.8 ms
+   3000 Hz Q  4.0 -6 dB: burst at f0: output just before the start  -14.0 dB re input; still above -40 dB    1.1 ms before, above -60 dB    2.1 ms
+   1000 Hz Q 10.0 +6 dB: burst at f0: output just before the start   -6.6 dB re input; still above -40 dB   15.3 ms before, above -60 dB   24.8 ms

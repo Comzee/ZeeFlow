@@ -1,0 +1,16 @@
+# bench_kernels.c on this machine (one thread)
+# Part A: dot products, GMAC/s (higher is better)
+kernel                                    n=65536      n=1048576
+f64 scalar, one accumulator                  2.44           2.11
+f64 AVX2 FMA, 16 lanes                       7.93           4.55
+f64 AVX2 Kahan, 8 lanes                      3.54           2.62
+f64 AVX2 Dot2 (ORO), 8 lanes                 4.40           2.37
+f32 AVX2 FMA, 32 lanes                      25.63           8.23
+
+# Part B: 7th-order 1-bit modulator loop, ns per output sample per stream (lower is better)
+f64 scalar, 1 stream              6.32 ns/sample/stream  -> streams per core at DSD256 14.0, DSD512 7.0, DSD1024 3.5  (ones 0.504, max|v| 1.11)
+f64, 2 streams interleaved        4.19 ns/sample/stream  -> streams per core at DSD256 21.1, DSD512 10.6, DSD1024 5.3  (ones 0.502, max|v| 1.13)
+f64, 4 streams (AVX2 width)       3.38 ns/sample/stream  -> streams per core at DSD256 26.2, DSD512 13.1, DSD1024 6.6  (ones 0.501, max|v| 1.11)
+f64, 8 streams                    2.00 ns/sample/stream  -> streams per core at DSD256 44.2, DSD512 22.1, DSD1024 11.1  (ones 0.500, max|v| 1.12)
+f32, 8 streams (AVX2 width)       2.13 ns/sample/stream  -> streams per core at DSD256 41.6, DSD512 20.8, DSD1024 10.4  (ones 0.501, max|v| 1.11)
+f32, 16 streams                   1.42 ns/sample/stream  -> streams per core at DSD256 62.3, DSD512 31.1, DSD1024 15.6  (ones 0.500, max|v| 1.12)

@@ -1,0 +1,94 @@
+(tracks whose sample peak is below -6 dBFS have no ideal TP by the scanner's design and are left out here)
+tracks 1243, albums (folders) 79, hours 94.9
+
+1. Ideal true peak (dBFS) by group
+  all                          n=1243  >0:  53.7%  >+0.5:  26.0%  >+1:  14.0%  >+2:  3.7%  median +0.03  p90 +1.31  p99 +2.90  max +4.83
+  format 44.1k/16              n= 851  >0:  58.8%  >+0.5:  24.2%  >+1:  11.2%  >+2:  3.5%  median +0.08  p90 +1.12  p99 +3.21  max +4.83
+  format 44.1k/24              n=  21  >0:  52.4%  >+0.5:  23.8%  >+1:  14.3%  >+2:  0.0%  median +0.01  p90 +1.02  p99 +1.42  max +1.43
+  format 48k/16                n=   1  >0: 100.0%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median +0.33  p90 +0.33  p99 +0.33  max +0.33
+  format 48k/24                n= 146  >0:  89.0%  >+0.5:  76.0%  >+1:  52.1%  >+2: 11.0%  median +1.04  p90 +2.02  p99 +2.90  max +3.04
+  format 88.2k/24              n=  22  >0:   4.5%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median -0.98  p90 -0.00  p99 +0.00  max +0.00
+  format 96k/24                n= 154  >0:   8.4%  >+0.5:   0.6%  >+1:   0.0%  >+2:  0.0%  median -1.08  p90 -0.09  p99 +0.40  max +0.86
+  format 176.4k/24             n=   5  >0:  20.0%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median -0.49  p90 -0.01  p99 +0.20  max +0.23
+  format 192k/24               n=  43  >0:  23.3%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median -0.55  p90 +0.02  p99 +0.05  max +0.05
+  vinyl rips (folder name)     n=  53  >0:   1.9%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median -1.76  p90 -0.66  p99 -0.01  max +0.07
+  not vinyl, 44.1k/16          n= 851  >0:  58.8%  >+0.5:  24.2%  >+1:  11.2%  >+2:  3.5%  median +0.08  p90 +1.12  p99 +3.21  max +4.83
+  not vinyl, hi-res, not lossy n= 217  >0:  21.2%  >+0.5:   2.8%  >+1:   1.4%  >+2:  0.0%  median -0.45  p90 +0.14  p99 +0.99  max +1.43
+  lossy-decoded group          n= 122  >0:  98.4%  >+0.5:  91.0%  >+1:  62.3%  >+2: 13.1%  median +1.17  p90 +2.11  p99 +2.96  max +3.04
+  all except lossy-decoded     n=1121  >0:  48.8%  >+0.5:  18.9%  >+1:   8.7%  >+2:  2.7%  median -0.01  p90 +0.86  p99 +2.80  max +4.83
+  decade 1960s (date tag)      n=  29  >0:   0.0%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median -1.79  p90 -0.75  p99 -0.09  max -0.09
+  decade 1970s (date tag)      n= 126  >0:  19.8%  >+0.5:   2.4%  >+1:   0.0%  >+2:  0.0%  median -0.98  p90 +0.21  p99 +0.54  max +0.86
+  decade 1980s (date tag)      n=  25  >0:  36.0%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median -0.24  p90 +0.04  p99 +0.06  max +0.06
+  decade 1990s (date tag)      n= 144  >0:  36.8%  >+0.5:   7.6%  >+1:   0.7%  >+2:  0.0%  median -0.28  p90 +0.28  p99 +0.74  max +1.88
+  decade 2000s (date tag)      n= 104  >0:  48.1%  >+0.5:  16.3%  >+1:   1.9%  >+2:  0.0%  median -0.04  p90 +0.61  p99 +1.42  max +1.84
+  decade 2010s (date tag)      n= 431  >0:  67.5%  >+0.5:  33.6%  >+1:  20.0%  >+2:  6.5%  median +0.21  p90 +1.59  p99 +3.94  max +4.83
+  decade 2020s (date tag)      n= 240  >0:  45.4%  >+0.5:  13.3%  >+1:   2.9%  >+2:  0.4%  median -0.08  p90 +0.58  p99 +1.54  max +2.25
+  no date tag                  n= 144  >0:  90.3%  >+0.5:  79.9%  >+1:  54.2%  >+2: 11.8%  median +1.05  p90 +2.04  p99 +2.90  max +3.04
+  genre classical              n=  15  >0:  26.7%  >+0.5:   6.7%  >+1:   0.0%  >+2:  0.0%  median -0.10  p90 +0.21  p99 +0.48  max +0.51
+  genre electronic/disco/dance n= 179  >0:  75.4%  >+0.5:  39.7%  >+1:  31.8%  >+2: 15.6%  median +0.32  p90 +2.51  p99 +4.41  max +4.83
+  genre folk/country/bluegrass n=  52  >0:  44.2%  >+0.5:  17.3%  >+1:   1.9%  >+2:  0.0%  median -0.17  p90 +0.71  p99 +1.35  max +1.84
+  genre hip-hop/R&B/soul       n=  59  >0:  52.5%  >+0.5:  18.6%  >+1:   5.1%  >+2:  0.0%  median +0.02  p90 +0.61  p99 +1.40  max +1.43
+  genre jazz/blues             n= 146  >0:  41.1%  >+0.5:   8.2%  >+1:   0.0%  >+2:  0.0%  median -0.18  p90 +0.43  p99 +0.73  max +0.86
+  genre other                  n=  14  >0:  64.3%  >+0.5:   0.0%  >+1:   0.0%  >+2:  0.0%  median +0.05  p90 +0.09  p99 +0.30  max +0.34
+  genre pop                    n= 113  >0:  66.4%  >+0.5:  37.2%  >+1:   8.0%  >+2:  0.0%  median +0.25  p90 +0.91  p99 +1.59  max +1.71
+  genre rock/metal             n= 240  >0:  20.0%  >+0.5:   3.8%  >+1:   0.8%  >+2:  0.0%  median -1.10  p90 +0.12  p99 +0.77  max +1.88
+  genre untagged/other         n= 425  >0:  66.4%  >+0.5:  39.5%  >+1:  24.0%  >+2:  4.2%  median +0.23  p90 +1.51  p99 +2.36  max +3.04
+
+2. Sample peak vs ideal TP (ideal - sample peak, dB)
+  median 0.196  p90 1.385  p99 2.988  max 4.840; share > 0.1 dB 57.6%, > 0.5 dB 32.1%
+  44.1k/16   n= 851 median 0.255  p99 3.522  max 4.840
+  44.1k/24   n=  21 median 0.114  p99 1.521  max 1.533
+  48k/16     n=   1 median 0.330  p99 0.330  max 0.330
+  48k/24     n= 146 median 1.042  p99 2.898  max 3.044
+  88.2k/24   n=  22 median 0.003  p99 0.022  max 0.022
+  96k/24     n= 154 median 0.006  p99 0.546  max 0.857
+  176.4k/24  n=   5 median 0.002  p99 0.225  max 0.228
+  192k/24    n=  43 median 0.001  p99 0.052  max 0.054
+  sample peak at full scale (>= -0.01 dBFS): 43.0% of tracks
+
+3. BS.1770 4x meter vs ideal TP (files <= 48 kHz; meter - ideal, dB; negative = under-read)
+  n=1019  median -0.043  p1 -0.528  p5 -0.252  p95 +0.049  min -1.118  max +0.214
+  under-read by more than 0.05 dB: 47.0%   over-read by more than 0.05 dB: 4.9%
+  under-read by more than 0.1 dB: 31.2%   over-read by more than 0.1 dB: 1.1%
+  under-read by more than 0.2 dB: 8.8%   over-read by more than 0.2 dB: 0.1%
+  under-read by more than 0.3 dB: 3.4%   over-read by more than 0.3 dB: 0.0%
+  tracks with ideal TP > 0 (n=642): meter-ideal median -0.080, min -1.118; meter says <= 0 dBTP while ideal > 0: 19
+  tracks the meter passes at <= -1.0 dBTP: 140; of these ideal TP > -1.0: 3 (worst -0.905)
+  refinement check: ideal - 8x grid: median 0.0010, max 0.0960 dB
+
+4. Overs and clipping signatures
+  tracks with any over event (8x grid > 0 dBFS): 53.6%; median events among them 503; p90 41166
+  tracks with flat-topped runs (>=3 equal samples at the track peak): 26.5%; >=10 runs 20.5%; >=100 runs 15.5%
+  ideal TP > 0 among tracks with >=10 runs: 92.2%; among tracks with none: 41.2%
+  decade 1960s n=  29: runs>=10   0.0%  median LUFS  -15.8  median PLR  14.1
+  decade 1970s n= 126: runs>=10  11.1%  median LUFS  -17.8  median PLR  16.5
+  decade 1980s n=  25: runs>=10   0.0%  median LUFS  -13.8  median PLR  13.7
+  decade 1990s n= 144: runs>=10   9.0%  median LUFS  -16.0  median PLR  15.1
+  decade 2000s n= 104: runs>=10  10.6%  median LUFS  -13.9  median PLR  14.5
+  decade 2010s n= 431: runs>=10  19.3%  median LUFS  -10.8  median PLR  11.1
+  decade 2020s n= 240: runs>=10   7.5%  median LUFS  -10.7  median PLR  10.6
+
+5. Loudness and PLR
+  integrated LUFS: median -11.7, p10 -18.5, p90 -7.6, min -26.5, max -4.4; louder than -14: 65.5%, louder than -10: 28.4%
+  PLR (ideal TP - LUFS): median 11.8, p10 8.4, p90 17.2 dB
+  correlation of ideal TP over sample peak with LUFS: +0.54
+
+6. Level policies: share of tracks whose output would exceed 0 dBFS (ideal TP + gain > 0), and the attenuation they cost
+  fixed +0.0 dB: over  53.7%   worst +4.83 dB
+  fixed -1.0 dB: over  14.0%   worst +3.83 dB
+  fixed -2.0 dB: over   3.7%   worst +2.83 dB
+  fixed -3.0 dB: over   1.0%   worst +1.83 dB
+  fixed -3.5 dB: over   0.6%   worst +1.33 dB
+  fixed -4.0 dB: over   0.2%   worst +0.83 dB
+  fixed -6.0 dB: over   0.0%   worst -1.17 dB
+  per-track gain min(0, -0.1 - TP): tracks attenuated 58.2%, mean attenuation over all tracks 0.44 dB, p99 3.00, max 4.93 dB; over: 0%
+  per-album gain from the album's max TP: tracks attenuated 88.6%, mean 1.37 dB, max 4.93
+  RG2 track gain, pre-amp +0 dB, clip prevention by SAMPLE peak: over   5.9%, worst +0.54 dB; positive gain on 11.7% of tracks
+  RG2 track gain, pre-amp +0 dB, clip prevention by IDEAL TP:   over 0%; tracks held below their RG gain 7.5%
+  RG2 track gain, pre-amp +6 dB, clip prevention by SAMPLE peak: over  44.0%, worst +2.98 dB; positive gain on 47.2% of tracks
+  RG2 track gain, pre-amp +6 dB, clip prevention by IDEAL TP:   over 0%; tracks held below their RG gain 49.2%
+  Spotify-style (-14 LUFS, positive gain capped at TP -1): over 1.3%; tracks reaching -14: 67.1%
+
+7. DC offset
+  median -84.7 dBFS, p90 -58.7, p99 -42.0, max -33.4; share above -60 dBFS 11.3%, above -40 0.6%
+  vinyl rips: median -99.8 dBFS, max -87.8

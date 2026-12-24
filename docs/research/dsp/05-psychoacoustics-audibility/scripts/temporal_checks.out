@@ -1,0 +1,23 @@
+1a. click pair (two clicks dt apart, each amplitude 1/2) vs single click (amplitude 1): same low-frequency level
+  dt=  5.0 us: pair minus single, dB at 1k:-0.00, 4k:-0.02, 8k:-0.07, 12k:-0.16, 16k:-0.28, 18k:-0.35, 20k:-0.44
+  dt= 10.0 us: pair minus single, dB at 1k:-0.00, 4k:-0.07, 8k:-0.28, 12k:-0.63, 16k:-1.15, 18k:-1.47, 20k:-1.84
+  dt= 20.0 us: pair minus single, dB at 1k:-0.02, 4k:-0.28, 8k:-1.15, 12k:-2.75, 16k:-5.42, 18k:-7.42, 20k:-10.20
+  dt= 50.0 us: pair minus single, dB at 1k:-0.11, 4k:-1.84, 8k:-10.20, 12k:-10.20, 16k:-1.84, 18k:-0.44, 20k:+0.00
+1b. with equal total energy instead (each click 1/sqrt2) the pair is +3.01 dB louder at low frequencies: a plain level cue
+  (all of these differences lie below 20 kHz and are representable at 44.1 kHz; the pair's first spectral null is at 1/(2 dt), 100 kHz for dt = 5 us)
+
+2. inter-channel delay estimation at 44.1 kHz, 16-bit TPDF, band-limited noise 100 Hz-16 kHz, 1 s
+  true delay  10.00 us -> estimated  10.000004 us (error     3.765 ps)
+  true delay   1.00 us -> estimated   1.000000 us (error     0.093 ps)
+  true delay   0.10 us -> estimated   0.099993 us (error     7.391 ps)
+  1/fs = 22.68 us; the channel carries sub-microsecond inter-channel delays; resolution is set by SNR and bandwidth
+
+3. Kunchur 2008 stimulus: 7 kHz square wave, first-order RC low-pass
+  tau= 4.7 us, harmonic 1 (   7 kHz): -0.182 dB, phase -11.68 deg, group delay 4.51 us
+  tau= 4.7 us, harmonic 3 (  21 kHz): -1.413 dB, phase -31.81 deg, group delay 3.39 us
+  tau= 4.7 us, harmonic 5 (  35 kHz): -3.156 dB, phase -45.95 deg, group delay 2.27 us
+  tau=10.0 us, harmonic 1 (   7 kHz): -0.768 dB, phase -23.74 deg, group delay 8.38 us
+  tau=10.0 us, harmonic 3 (  21 kHz): -4.379 dB, phase -52.84 deg, group delay 3.65 us
+  tau=10.0 us, harmonic 5 (  35 kHz): -7.661 dB, phase -65.55 deg, group delay 1.71 us
+  square wave: 3rd harmonic -9.54 dB re fundamental, 5th -13.98 dB
+  in a 44.1 kHz channel with a 20 kHz passband the 21 kHz harmonic is removed (or attenuated in the 20-22.05 kHz transition), and the 35 kHz harmonic always; at 96 kHz both 21 and 35 kHz pass.

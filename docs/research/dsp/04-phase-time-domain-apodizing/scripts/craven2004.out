@@ -1,0 +1,73 @@
+# craven2004.py output (computed here from the paper's formulas; the paper's own figures are in its Tables 1, 5 and text)
+
+## 1. Table 5 rebuilt: gain at 20 kHz, -3 dB, gain at 0.8 / 0.9 Nyquist, delay at 20 kHz re dc, largest pre-swing, total width at -80 dB
+  A 192k sym    17 taps  -0.049 dB |  38.7 kHz |   -69.2 /  -126.7 |   0.000 us | pre  -17.7 dB |   90.8 us (before 45, after 45)
+      x 65536: -35 -80 280 784 -980 -3920 1960 19600 30318 19600 1960 -3920 -980 784 280 -80 -35
+  B 96k sym     19 taps  -0.139 dB |  28.0 kHz |   -26.5 /   -59.2 |  -0.000 us | pre  -15.4 dB |  204.4 us (before 102, after 102)
+  C 192k asym   17 taps   0.214 dB |  43.7 kHz |   -67.4 /  -125.2 |   0.805 us | pre  -33.7 dB |   88.7 us (before 30, after 59)
+      x 65536: -11 -220 -660 1540 12320 28148 29260 7700 -11550 -7700 4004 4620 -440 -1540 -220 220 65
+  D 192k minph  15 taps  -0.046 dB |  37.1 kHz |   -73.6 /  -131.5 |   3.288 us | pre  -73.8 dB |   85.0 us (before 27, after 58)
+      0.00708753 0.05874061 0.20606572 0.38635339 0.38564957 0.13120450 -0.11228115 -0.11073653 ...
+  E 192k minph  20 taps  -0.044 dB |  35.0 kHz |  -104.2 /  -185.4 |   4.635 us | pre  -94.1 dB |  102.4 us (before 29, after 74)
+  F 96k minph   31 taps  -0.099 dB |  25.5 kHz |   -67.6 /  -145.6 |  25.433 us | pre  -76.8 dB |  265.5 us (before 52, after 214)
+      0.00655406 0.05982789 0.22729473 0.44494700 0.41712095 0.03304162 -0.24468712 -0.05987036 ...
+
+## 2. Table 1 in closed form: minimum-phase brickwall, A dB above fc: delay(f) = (A ln10/20) / (pi^2 fc) / (1 - (f/fc)^2)
+  A =  90 dB, fc = 22.05 kHz:   47.6 us at dc,  268.5 at 20 kHz, variation 220.933 us
+  A =  90 dB, fc = 24.00 kHz:   43.7 us at dc,  143.2 at 20 kHz, variation  99.418 us
+  A =  90 dB, fc = 48.00 kHz:   21.9 us at dc,   26.5 at 20 kHz, variation   4.595 us
+  A =  90 dB, fc = 96.00 kHz:   10.9 us at dc,   11.4 at 20 kHz, variation   0.496 us
+  A = 120 dB, fc = 22.05 kHz:   63.5 us at dc,  358.1 at 20 kHz, variation 294.577 us
+  A = 120 dB, fc = 24.00 kHz:   58.3 us at dc,  190.9 at 20 kHz, variation 132.557 us
+  A = 120 dB, fc = 48.00 kHz:   29.2 us at dc,   35.3 at 20 kHz, variation   6.127 us
+  A = 120 dB, fc = 96.00 kHz:   14.6 us at dc,   15.2 at 20 kHz, variation   0.662 us
+  Gaussian -0.5 dB at 20 kHz reaches -90 dB at 268 kHz
+
+## 3. Spline filters, 20-44 kHz: total width at -30 / -80 / -100 dB, us; level at 781 us
+  n = 1:    57.3 /  1549.8 /  5047.9 ;   -81.0 dB; cut to 151 taps at 96k: worst passband error  -51.6 dB, stopband from 44k  -51.6 dB
+  n = 2:    83.0 /   581.4 /  1177.1 ;  -105.6 dB; cut to 151 taps at 96k: worst passband error  -85.2 dB, stopband from 44k  -85.0 dB
+  n = 3:    86.6 /   367.8 /   707.4 ;  -128.8 dB; cut to 151 taps at 96k: worst passband error -108.8 dB, stopband from 44k -109.0 dB
+  n = 6:   115.6 /   305.0 /   401.0 ;  -176.6 dB; cut to 151 taps at 96k: worst passband error -162.9 dB, stopband from 44k -162.6 dB
+
+## 4. Cascades at 192k: total width at -80 dB, us
+  A        90.8
+  A x2    122.1
+  A x4    160.2
+  D        85.0
+  D x2    122.7
+  A x D   128.1
+
+## 5. 96k chain (all other filters linear phase, aliases not modelled); gain at 15 / 20 / 30 kHz
+  ADC + DAC half-band 44-52  none                           gain   0.00   0.00   0.00 dB | before/after > -60, -80, -100 dB: 0.407/0.407  0.573/0.573  0.699/0.699 ms
+  ADC + DAC half-band 44-52  F, minimum phase, 31 taps      gain  -0.00  -0.10 -12.99 dB | before/after > -60, -80, -100 dB: 0.043/0.181  0.052/0.214  0.063/0.241 ms
+  ADC + DAC half-band 44-52  B, symmetric, 19 taps          gain  -0.01  -0.14  -5.04 dB | before/after > -60, -80, -100 dB: 0.088/0.088  0.102/0.102  0.133/0.133 ms
+  ADC + DAC half-band 44-52  spline n = 3, 20-44k           gain   0.00  -0.00  -3.70 dB | before/after > -60, -80, -100 dB: 0.105/0.105  0.184/0.184  0.354/0.354 ms
+  ADC + DAC half-band 44-52  our 20-40k linear              gain   0.00  -0.00  -6.02 dB | before/after > -60, -80, -100 dB: 0.162/0.162  0.197/0.197  0.229/0.229 ms
+  ADC sharp 44-48, DAC h-band none                           gain   0.00   0.00   0.00 dB | before/after > -60, -80, -100 dB: 0.615/0.615  0.875/0.875  1.060/1.060 ms
+  ADC sharp 44-48, DAC h-band F, minimum phase, 31 taps      gain  -0.00  -0.10 -12.99 dB | before/after > -60, -80, -100 dB: 0.043/0.181  0.052/0.214  0.063/0.241 ms
+  ADC sharp 44-48, DAC h-band B, symmetric, 19 taps          gain  -0.01  -0.14  -5.04 dB | before/after > -60, -80, -100 dB: 0.088/0.088  0.102/0.102  0.133/0.133 ms
+  ADC sharp 44-48, DAC h-band spline n = 3, 20-44k           gain   0.00  -0.00  -3.70 dB | before/after > -60, -80, -100 dB: 0.105/0.105  0.184/0.184  0.354/0.354 ms
+  ADC sharp 44-48, DAC h-band our 20-40k linear              gain   0.00  -0.00  -6.02 dB | before/after > -60, -80, -100 dB: 0.162/0.162  0.197/0.197  0.229/0.229 ms
+
+## 6. 44.1k: the same rule needs zero from the start of the other filters' transition, 20 kHz; gain at 10 / 15 / 18 / 20 kHz
+  ADC + DAC half-band 20-24.1 none                           gain   0.00   0.00   0.00   0.00 dB | before/after > -60, -80, -100 dB: 0.816/0.816  1.114/1.114  1.385/1.385 ms
+  ADC + DAC half-band 20-24.1 F at 44.1k rate                gain  -0.40 -24.01 -76.66 -154.14 dB | before/after > -60, -80, -100 dB: 0.094/0.394  0.113/0.465  0.137/0.524 ms
+  ADC + DAC half-band 20-24.1 B at 44.1k rate                gain  -0.33  -9.16 -30.25 -62.80 dB | before/after > -60, -80, -100 dB: 0.191/0.191  0.223/0.222  0.290/0.289 ms
+  ADC + DAC half-band 20-24.1 linear 15-20k                  gain   0.00   0.00 -13.90 -223.01 dB | before/after > -60, -80, -100 dB: 0.591/0.591  0.763/0.763  0.879/0.879 ms
+  ADC + DAC half-band 20-24.1 linear 18-20k                  gain   0.00   0.00   0.00 -217.25 dB | before/after > -60, -80, -100 dB: 1.253/1.253  1.753/1.753  2.120/2.120 ms
+  ADC + DAC half-band 20-24.1 R4-like 18.4-22.05k            gain   0.00   0.00   0.00  -3.15 dB | before/after > -60, -80, -100 dB: 0.757/0.757  1.005/1.005  1.182/1.182 ms
+  ADC + DAC half-band 20-24.1 R3-like 20-22.05k              gain   0.00   0.00   0.00  -0.00 dB | before/after > -60, -80, -100 dB: 1.249/1.249  1.749/1.749  2.105/2.105 ms
+  ADC 20-22.05, DAC h-band   none                           gain   0.00   0.00   0.00   0.00 dB | before/after > -60, -80, -100 dB: 1.227/1.227  1.726/1.726  2.081/2.081 ms
+  ADC 20-22.05, DAC h-band   F at 44.1k rate                gain  -0.40 -24.01 -76.66 -154.14 dB | before/after > -60, -80, -100 dB: 0.094/0.394  0.113/0.465  0.137/0.524 ms
+  ADC 20-22.05, DAC h-band   B at 44.1k rate                gain  -0.33  -9.16 -30.25 -62.80 dB | before/after > -60, -80, -100 dB: 0.191/0.191  0.223/0.222  0.290/0.290 ms
+  ADC 20-22.05, DAC h-band   linear 15-20k                  gain   0.00   0.00 -13.90 -223.01 dB | before/after > -60, -80, -100 dB: 0.591/0.591  0.763/0.763  0.879/0.879 ms
+  ADC 20-22.05, DAC h-band   linear 18-20k                  gain   0.00   0.00   0.00 -217.25 dB | before/after > -60, -80, -100 dB: 1.253/1.253  1.753/1.753  2.120/2.120 ms
+  ADC 20-22.05, DAC h-band   R4-like 18.4-22.05k            gain   0.00   0.00   0.00  -3.15 dB | before/after > -60, -80, -100 dB: 0.756/0.756  1.222/1.222  1.920/1.920 ms
+  ADC 20-22.05, DAC h-band   R3-like 20-22.05k              gain   0.00   0.00   0.00  -0.00 dB | before/after > -60, -80, -100 dB: 1.448/1.448  2.095/2.095  2.642/2.642 ms
+  ADC 21.5-22.05, DAC h-band none                           gain   0.00   0.00   0.00   0.00 dB | before/after > -60, -80, -100 dB: 2.769/2.769  5.134/5.134  6.810/6.810 ms
+  ADC 21.5-22.05, DAC h-band F at 44.1k rate                gain  -0.40 -24.01 -76.66 -154.14 dB | before/after > -60, -80, -100 dB: 0.094/0.394  0.113/0.465  0.137/0.524 ms
+  ADC 21.5-22.05, DAC h-band B at 44.1k rate                gain  -0.33  -9.16 -30.25 -62.80 dB | before/after > -60, -80, -100 dB: 0.191/0.191  0.223/0.222  0.290/0.289 ms
+  ADC 21.5-22.05, DAC h-band linear 15-20k                  gain   0.00   0.00 -13.90 -223.01 dB | before/after > -60, -80, -100 dB: 0.591/0.591  0.763/0.763  0.879/0.879 ms
+  ADC 21.5-22.05, DAC h-band linear 18-20k                  gain   0.00   0.00   0.00 -217.25 dB | before/after > -60, -80, -100 dB: 1.253/1.253  1.753/1.753  2.120/2.120 ms
+  ADC 21.5-22.05, DAC h-band R4-like 18.4-22.05k            gain   0.00   0.00   0.00  -3.15 dB | before/after > -60, -80, -100 dB: 0.757/0.757  1.005/1.005  1.181/1.181 ms
+  ADC 21.5-22.05, DAC h-band R3-like 20-22.05k              gain   0.00   0.00   0.00  -0.00 dB | before/after > -60, -80, -100 dB: 1.227/1.227  1.726/1.726  2.081/2.081 ms

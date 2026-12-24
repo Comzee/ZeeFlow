@@ -1,0 +1,5 @@
+fs 44.1k: redesigned vs 48k table: max diff 0.005 dB, pink-noise loudness +0.004 LU | 48k coefficients used as they are: max diff 1.13 dB, pink-noise loudness +0.094 LU
+fs 48.0k: redesigned vs 48k table: max diff 0.000 dB, pink-noise loudness +0.000 LU | 48k coefficients used as they are: max diff 0.00 dB, pink-noise loudness +0.000 LU
+fs 96.0k: redesigned vs 48k table: max diff 0.028 dB, pink-noise loudness -0.023 LU | 48k coefficients used as they are: max diff 10.51 dB, pink-noise loudness -0.873 LU
+fs 192.0k: redesigned vs 48k table: max diff 0.040 dB, pink-noise loudness -0.034 LU | 48k coefficients used as they are: max diff 22.12 dB, pink-noise loudness -1.971 LU
+fs 705.6k: redesigned vs 48k table: max diff 0.049 dB, pink-noise loudness -0.042 LU | 48k coefficients used as they are: max diff 44.60 dB, pink-noise loudness -4.710 LU

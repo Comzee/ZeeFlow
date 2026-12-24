@@ -1,0 +1,37 @@
+DSD256 7th 140k: Hinf 1.191 Amin 1.379 Gauss 0.862 | ramp MSA 0.851
+  noise dB: 1e-05:-196.9 0.001:-197.2 0.03:-197.4 0.1:-197.3 0.25:-197.7 0.5:-198.7 [SNR 189.7 H3 -200, 20-50k -104.8 50-100k -57.4 100-200k -28.6 dB SACD, clean to 42 kHz] 0.7071:-200.1 [SNR 194.1 H3 -196] spread 3.2 dB
+  tone over median at DC 0 1e-5 1e-4 1e-3 1e-2: 12 12 13 12 12
+  holds, 2^30 samples (95 s):  L 0.714: dc 0 1k 0 10k 0 19+20k 0 sq1k 1 rand 324821 L 0.760: dc 0 1k 0 10k 0 19+20k 0 sq1k 76083 rand 2135392
+  28-bit rule, 2^26 bits: A 0.500: 0 windows over, largest 16/28; A 0.707: 102922 windows over, largest 22/28;
+  burst to 0.95: clip 0.714: 0 resets, noise after -198.6; clip 0.950: 178 resets, noise after -199.0;
+DSD256 7th 160k: Hinf 1.222 Amin 1.445 Gauss 0.833 | ramp MSA 0.820
+  noise dB: 1e-05:-204.4 0.001:-204.3 0.03:-204.2 0.1:-204.3 0.25:-205.4 0.5:-206.2 [SNR 197.1 H3 -207, 20-50k -112.0 50-100k -64.6 100-200k -27.8 dB SACD, clean to 46 kHz] 0.7071:-206.8 [SNR 200.8 H3 -202] spread 2.6 dB
+  tone over median at DC 0 1e-5 1e-4 1e-3 1e-2: 13 12 21 19 13
+  holds, 2^30 samples (95 s):  L 0.714: dc 0 1k 0 10k 0 19+20k 0 sq1k 50 rand 17864 L 0.760: dc 0 1k 0 10k 0 19+20k 0 sq1k 45651 rand 1767766
+  28-bit rule, 2^26 bits: A 0.500: 0 windows over, largest 16/28; A 0.707: 148986 windows over, largest 22/28;
+  burst to 0.95: clip 0.714: 0 resets, noise after -205.9; clip 0.950: 181 resets, noise after -206.1;
+DSD512 7th 200k: Hinf 1.133 Amin 1.259 Gauss 0.912 | ramp MSA 0.903
+  noise dB: 1e-05:-222.1 0.001:-222.2 0.03:-223.1 0.1:-223.4 0.25:-224.3 0.5:-225.8 [SNR 216.7 H3 -222, 20-50k -131.7 50-100k -84.6 100-200k -36.5 dB SACD, clean to 63 kHz] 0.7071:-226.8 [SNR 220.8 H3 -224] spread 4.7 dB
+  tone over median at DC 0 1e-5 1e-4 1e-3 1e-2: 13 11 20 12 12
+  holds, 2^30 samples (48 s):  L 0.714: dc 0 1k 0 10k 0 19+20k 0 sq1k 0 rand 0 L 0.760: dc 0 1k 0 10k 0 19+20k 0 sq1k 15 rand 120020
+  28-bit rule, 2^26 bits: A 0.500: 0 windows over, largest 16/28; A 0.707: 32988 windows over, largest 22/28;
+  burst to 0.95: clip 0.714: 0 resets, noise after -225.8; clip 0.950: 169 resets, noise after -225.9;
+DSD512 7th 280k: Hinf 1.191 Amin 1.381 Gauss 0.861 | ramp MSA 0.851
+  noise dB: 1e-05:-240.9 0.001:-241.8 0.03:-241.5 0.1:-242.1 0.25:-242.6 0.5:-243.9 [SNR 234.9 H3 -242, 20-50k -149.4 50-100k -102.3 100-200k -56.8 dB SACD, clean to 84 kHz] 0.7071:-244.9 [SNR 238.8 H3 -238] spread 4.0 dB
+  tone over median at DC 0 1e-5 1e-4 1e-3 1e-2: 15 9 13 11 10
+  holds, 2^30 samples (48 s):  L 0.714: dc 0 1k 0 10k 0 19+20k 0 sq1k 0 rand 307129 L 0.760: dc 0 1k 0 10k 0 19+20k 0 sq1k 34237 rand 1289909
+  28-bit rule, 2^26 bits: A 0.500: 0 windows over, largest 16/28; A 0.707: 107494 windows over, largest 22/28;
+  burst to 0.95: clip 0.714: 0 resets, noise after -243.9; clip 0.950: 351 resets, noise after -243.7;
+DSD1024 7th 200k: Hinf 1.065 Amin 1.122 Gauss 0.965 | ramp MSA 0.959
+  noise dB: 1e-05:-227.8 0.001:-227.4 0.03:-228.2 0.1:-229.0 0.25:-229.9 0.5:-231.2 [SNR 222.1 H3 -237, 20-50k -138.1 50-100k -91.0 100-200k -42.4 dB SACD, clean to 70 kHz] 0.7071:-233.6 [SNR 227.6 H3 -246] spread 6.2 dB
+  tone over median at DC 0 1e-5 1e-4 1e-3 1e-2: 12 12 12 12 12
+  holds, 2^30 samples (24 s):  L 0.714: dc 0 1k 0 10k 0 19+20k 0 sq1k 0 rand 0 L 0.760: dc 0 1k 0 10k 0 19+20k 0 sq1k 0 rand 0
+  28-bit rule, 2^26 bits: A 0.500: 0 windows over, largest 16/28; A 0.707: 596 windows over, largest 22/28;
+  burst to 0.95: clip 0.714: 0 resets, noise after -232.0; clip 0.950: 0 resets, noise after -232.2;
+DSD1024 7th 400k: Hinf 1.133 Amin 1.260 Gauss 0.912 | ramp MSA 0.903
+  noise dB: 1e-05:-268.2 0.001:-267.5 0.03:-267.8 0.1:-268.7 0.25:-269.7 0.5:-270.0 [SNR 261.0 H3 -265, 20-50k -176.7 50-100k -129.8 100-200k -84.0 dB SACD, clean to 130 kHz] 0.7071:-272.0 [SNR 266.0 H3 -266] spread 4.6 dB
+  tone over median at DC 0 1e-5 1e-4 1e-3 1e-2: 12 1 5 4 11
+  holds, 2^30 samples (24 s):  L 0.714: dc 0 1k 0 10k 0 19+20k 0 sq1k 0 rand 0 L 0.760: dc 0 1k 0 10k 0 19+20k 0 sq1k 42 rand 225587
+  28-bit rule, 2^26 bits: A 0.500: 0 windows over, largest 16/28; A 0.707: 33366 windows over, largest 22/28;
+  burst to 0.95: clip 0.714: 0 resets, noise after -271.5; clip 0.950: 315 resets, noise after -271.0;
+rc=0

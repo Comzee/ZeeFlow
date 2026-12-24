@@ -1,0 +1,20 @@
+11289600 1.07 0.5
+peak |w| 1.31 widths 3 22
+  E_up 0 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -124.5 dB  H2-5 re tone -146.4 dB
+  E_up 0.001 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -124.5 dB  H2-5 re tone -146.4 dB
+  E_up 0.001 E_down -0.003: tone -0.0000 dB  noise+dist re 0.5: -124.5 dB  H2-5 re tone -146.4 dB
+11289600 1.07 0.005
+peak |w| 1.31 widths 7 16
+  E_up 0 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -124.8 dB  H2-5 re tone -105.9 dB
+  E_up 0.001 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -124.8 dB  H2-5 re tone -105.9 dB
+  E_up 0.001 E_down -0.003: tone -0.0000 dB  noise+dist re 0.5: -124.8 dB  H2-5 re tone -105.9 dB
+22579200 1.06 0.5
+peak |w| 1.08 widths 3 21
+  E_up 0 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -167.8 dB  H2-5 re tone -188.4 dB
+  E_up 0.001 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -167.8 dB  H2-5 re tone -188.4 dB
+  E_up 0.001 E_down -0.003: tone -0.0000 dB  noise+dist re 0.5: -167.8 dB  H2-5 re tone -188.4 dB
+22579200 1.06 0.005
+peak |w| 1.09 widths 7 16
+  E_up 0 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -167.6 dB  H2-5 re tone -149.2 dB
+  E_up 0.001 E_down 0: tone -0.0000 dB  noise+dist re 0.5: -167.6 dB  H2-5 re tone -149.2 dB
+  E_up 0.001 E_down -0.003: tone -0.0000 dB  noise+dist re 0.5: -167.6 dB  H2-5 re tone -149.2 dB

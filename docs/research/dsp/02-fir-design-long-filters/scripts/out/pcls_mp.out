@@ -1,0 +1,43 @@
+# N = 199; peak = worst error of either band (dB), rms = rms error over each band (dB); larger is better
+## D = 6.4: minimax peak 105.36 dB (quad Remez)
+   PCLS +0.05 dB    active  29  peak   105.31  rms   108.89
+   PCLS +0.25       active  20  peak   105.11  rms   109.85
+   PCLS +1          active  11  peak   104.36  rms   111.86
+   PCLS +2          active   7  peak   103.36  rms   113.19
+   PCLS +3          active   5  peak   102.36  rms   113.93
+   PCLS +4.5        active   3  peak   100.86  rms   114.58
+   PCLS +6          active   2  peak    99.36  rms   114.95
+   PCLS +9          active   1  peak    96.36  rms   115.35
+   PCLS +12         active   1  peak    93.36  rms   115.62
+   least squares    active   0  peak    91.03  rms   115.73
+   Kaiser (mu=1)    beta 10.078  peak   100.12  rms   114.56   best possible rms at that peak   114.79 (gap 0.23 dB, active 3)
+   mu=0.8           beta 10.128  peak   102.35  rms   113.35   best possible rms at that peak   113.93 (gap 0.58 dB, active 5)
+   mu=0.5           beta 10.229  peak   103.26  rms   110.51   best possible rms at that peak   113.29 (gap 2.78 dB, active 6)
+## D = 13.5: minimax peak 206.24 dB (quad Remez)
+   PCLS +0.05 dB    active  35  peak   206.19  rms   209.44
+   PCLS +0.25       active  25  peak   205.99  rms   209.99
+   PCLS +1          active  15  peak   205.24  rms   211.23
+   PCLS +2          active  10  peak   204.24  rms   212.11
+   PCLS +3          active   7  peak   203.24  rms   212.65
+   PCLS +4.5        active   5  peak   201.74  rms   213.14
+   PCLS +6          active   3  peak   200.24  rms   213.44
+   PCLS +9          active   2  peak   197.24  rms   213.75
+   PCLS +12         active   1  peak   194.24  rms   213.89
+   least squares    active   0  peak   189.60  rms   214.04
+   Kaiser (mu=1)    beta 21.312  peak   200.20  rms   212.16   best possible rms at that peak   213.44 (gap 1.28 dB, active 3)
+   mu=0.8           beta 21.312  peak   201.95  rms   211.72   best possible rms at that peak   213.09 (gap 1.37 dB, active 5)
+   mu=0.5           beta 21.365  peak   203.59  rms   210.29   best possible rms at that peak   212.48 (gap 2.19 dB, active 8)
+## D = 17.8: minimax peak 267.77 dB (quad Remez)
+   PCLS +0.05 dB    active  34  peak   267.72  rms   271.02
+   PCLS +0.25       active  26  peak   267.52  rms   271.42
+   PCLS +1          active  16  peak   266.77  rms   272.38
+   PCLS +2          active  11  peak   265.77  rms   273.10
+   PCLS +3          active   8  peak   264.77  rms   273.55
+   PCLS +4.5        active   5  peak   263.27  rms   273.96
+   PCLS +6          active   4  peak   261.77  rms   274.21
+   PCLS +9          active   2  peak   258.77  rms   274.44
+   PCLS +12         active   1  peak   255.77  rms   274.56
+   least squares    active   0  peak   250.41  rms   274.70
+   Kaiser (mu=1)    beta 28.100  peak   260.30  rms   269.78   best possible rms at that peak   274.34 (gap 4.57 dB, active 3)
+   mu=0.8           beta 28.100  peak   261.34  rms   268.54   best possible rms at that peak   274.25 (gap 5.71 dB, active 3)
+   mu=0.5           beta 28.170  peak   261.14  rms   267.33   best possible rms at that peak   274.27 (gap 6.94 dB, active 3)

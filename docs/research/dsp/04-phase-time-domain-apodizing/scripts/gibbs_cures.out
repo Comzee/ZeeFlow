@@ -1,0 +1,13 @@
+# gibbs_cures.py output (computed here)
+
+## 1. Summation kernels, all zero above 22.05 kHz: step overshoot %, gain dB at 10/15/20 kHz, one-sided ring ms > -60 / > -100 dB, tail exponent (t^-n), most negative tap re peak
+  Dirichlet (ideal low-pass)               8.94 % |   0.00   0.00   0.00 dB |    7.20   743.04 ms | t^-1.00 | -0.2172
+  Lanczos sigma, sinc(f/B)                 1.19 % |  -3.17  -8.07 -19.91 dB |    0.30     2.97 ms | t^-1.99 | -0.0478
+  Lanczos sigma squared                    0.19 % |  -6.34 -16.14 -39.82 dB |    0.11     0.54 ms | t^-3.01 | -0.0105
+  raised cosine (Hann) over the band       0.63 % |  -4.84 -12.70 -33.48 dB |    0.15     0.71 ms | t^-3.01 | -0.0267
+  Fejer / Cesaro, 1 - f/B                  0.00 % |  -5.25  -9.90 -20.63 dB |    0.44     4.56 ms | t^-1.99 | +0.0000
+  Jackson-de la Vallee Poussin (cubic)    -0.00 % |  -9.75 -23.69 -55.88 dB |    0.15     0.50 ms | t^-3.97 | -0.0000
+  trapezoid, flat to 10 kHz                6.65 % |  -0.00  -4.66 -15.38 dB |    0.46     5.10 ms | t^-1.93 | -0.1317
+  trapezoid, flat to 15 kHz                8.35 % |   0.00  -0.00 -10.73 dB |    0.53     6.17 ms | t^-2.00 | -0.1920
+  trapezoid, flat to 18 kHz                8.78 % |   0.00   0.00  -5.91 dB |    0.67     7.78 ms | t^-1.94 | -0.2098
+  trapezoid, flat to 20 kHz                8.91 % |   0.00   0.00  -0.00 dB |    0.85    10.52 ms | t^-1.92 | -0.2155

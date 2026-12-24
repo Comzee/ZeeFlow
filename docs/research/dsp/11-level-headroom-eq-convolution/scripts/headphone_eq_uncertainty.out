@@ -1,0 +1,20 @@
+A. rig shows a 10 dB dip (Q 5) at 8.5 kHz; the listener's own dip is at f1. RMS error 6-12 kHz and highest peak, dB
+  f1  7500 Hz: no EQ rms  4.7 peak  -0.5 | full: rms  3.4 peak  +6.2 | max +6: rms  2.9 peak  +3.9 | 1-octave smoothed: rms  2.8 peak  +2.5
+  f1  8000 Hz: no EQ rms  4.7 peak  -0.6 | full: rms  1.9 peak  +3.6 | max +6: rms  1.8 peak  +2.5 | 1-octave smoothed: rms  2.6 peak  +2.1
+  f1  8250 Hz: no EQ rms  4.7 peak  -0.8 | full: rms  1.0 peak  +1.9 | max +6: rms  1.4 peak  +1.4 | 1-octave smoothed: rms  2.6 peak  +1.9
+  f1  8500 Hz: no EQ rms  4.7 peak  -0.9 | full: rms  0.0 peak  +0.0 | max +6: rms  1.3 peak  +0.0 | 1-octave smoothed: rms  2.5 peak  +1.7
+  f1  9000 Hz: no EQ rms  4.7 peak  -0.7 | full: rms  1.8 peak  +3.4 | max +6: rms  1.7 peak  +2.4 | 1-octave smoothed: rms  2.6 peak  +2.1
+  f1  9500 Hz: no EQ rms  4.7 peak  -0.5 | full: rms  3.1 peak  +5.8 | max +6: rms  2.6 peak  +3.7 | 1-octave smoothed: rms  2.7 peak  +2.4
+  f1 10000 Hz: no EQ rms  4.7 peak  -0.4 | full: rms  4.1 peak  +7.2 | max +6: rms  3.4 peak  +4.4 | 1-octave smoothed: rms  2.9 peak  +2.6
+  over listeners spread evenly 7.5-10 kHz: no EQ 4.71, full 2.45, max +6 2.19, smoothed 2.66 dB rms
+  the full fill stops paying at a shift of 0.319 octave
+
+B. a deviation of size D (rms over headphones) corrected from an estimate with error s, listener spread p. RMS error left, dB
+  200 Hz-2 kHz, good rig     D 5 s 1 p 1: none  5.1, full  1.4, scaled by 0.96  1.4
+  bass with leakage          D 5 s 2 p 3.5: none  6.1, full  4.0, scaled by 0.86  4.0
+  8-16 kHz                   D 5 s 4 p 4: none  6.4, full  5.7, scaled by 0.61  5.1
+  8-16 kHz, small deviation  D 3 s 5 p 4: none  5.0, full  6.4, scaled by 0.26  4.8
+
+C. published over-ear score 114.49 - 12.62 SD - 15.52 |slope| (Olive et al. 2018, as coded in AutoEq): SD of the deviation 50 Hz-10 kHz
+  SD 1 dB, no slope: 101.9  SD 2 dB, no slope:  89.2  SD 3 dB, no slope:  76.6  SD 4 dB, no slope:  64.0  SD 5 dB, no slope:  51.4  SD 6 dB, no slope:  38.8
+  one dB of SD is 12.6 points of 100; a slope of 1 dB per e-fold (0.69 dB/octave) is 15.5

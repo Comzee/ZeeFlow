@@ -1,0 +1,24 @@
+waveform           word                    rms dBFS | worst crest shift                | worst steepest-slope shift      
+997-class tone     binary64, one rounding    -331.8 | 4.09e-19 s   -274.1 dB of T48   | 1.89e-17 s   -240.8 dB of T48
+997-class tone     55-bit fixed              -335.9 | 1.53e-18 s   -262.7 dB of T48   | 4.58e-16 s   -213.2 dB of T48
+997-class tone     72-bit fixed              -438.2 | 1.24e-23 s   -364.5 dB of T48   | 3.15e-21 s   -316.4 dB of T48
+5 kHz              binary64, one rounding    -331.8 | 6.07e-20 s   -290.7 dB of T48   | 2.11e-18 s   -259.9 dB of T48
+5 kHz              55-bit fixed              -335.9 | 6.74e-20 s   -289.8 dB of T48   | 3.79e-18 s   -254.8 dB of T48
+5 kHz              72-bit fixed              -438.3 | 4.10e-25 s   -394.1 dB of T48   | 3.00e-23 s   -356.8 dB of T48
+20 kHz             binary64, one rounding    -331.4 | 2.97e-21 s   -316.9 dB of T48   | 4.79e-20 s   -292.8 dB of T48
+20 kHz             55-bit fixed              -335.9 | 3.67e-21 s   -315.1 dB of T48   | 5.42e-20 s   -291.7 dB of T48
+20 kHz             72-bit fixed              -438.3 | 2.83e-26 s   -417.3 dB of T48   | 5.58e-25 s   -391.4 dB of T48
+five tones         binary64, one rounding    -336.5 | 3.24e-20 s   -296.2 dB of T48   | 3.63e-19 s   -275.2 dB of T48
+five tones         55-bit fixed              -335.9 | 3.50e-20 s   -295.5 dB of T48   | 1.32e-18 s   -264.0 dB of T48
+five tones         72-bit fixed              -438.2 | 4.72e-25 s   -392.9 dB of T48   | 7.75e-24 s   -368.6 dB of T48
+20 kHz + 19 kHz    binary64, one rounding    -333.2 | 8.66e-21 s   -307.6 dB of T48   | 8.13e-20 s   -288.2 dB of T48
+20 kHz + 19 kHz    55-bit fixed              -335.9 | 4.78e-20 s   -292.8 dB of T48   | 6.07e-19 s   -270.7 dB of T48
+20 kHz + 19 kHz    72-bit fixed              -438.3 | 4.75e-25 s   -392.8 dB of T48   | 4.21e-24 s   -373.9 dB of T48
+eight tones        binary64, one rounding    -338.6 | 1.10e-19 s   -285.6 dB of T48   | 5.34e-18 s   -251.8 dB of T48
+eight tones        55-bit fixed              -335.9 | 2.36e-19 s   -278.9 dB of T48   | 6.43e-18 s   -250.2 dB of T48
+eight tones        72-bit fixed              -438.3 | 1.53e-24 s   -382.7 dB of T48   | 6.25e-23 s   -350.5 dB of T48
+1 kHz at -40 dB    binary64, one rounding    -368.5 | 2.93e-18 s   -257.0 dB of T48   | 1.65e-17 s   -242.0 dB of T48
+1 kHz at -40 dB    55-bit fixed              -335.9 | 1.64e-16 s   -222.1 dB of T48   | 4.36e-14 s   -173.6 dB of T48
+1 kHz at -40 dB    72-bit fixed              -438.3 | 1.10e-21 s   -325.6 dB of T48   | 3.42e-19 s   -275.7 dB of T48
+worst of the set (crest, slope): binary64, one rounding -257.0, -240.8; 55-bit fixed -222.1, -173.6; 72-bit fixed -325.6, -275.7
+reported for the ideal waveform rounded to FP64: crest 0.762 as = -268.7 dB, steepest slope 39.4 as = -234.5 dB; target -330 dB met with 55 bits (rms) and 72 bits (slope)

@@ -1,0 +1,4 @@
+factor  2 kaiser   : FFT N=1024, corner 0.49903, passband ripple 6.69e-07 dB, stopband from 1.05*corner  -147.9 dB; block error (white noise, rel. to output)   -96.6 dB; sum|h| beyond 3N/8   -71.4 dB
+factor  2 chebyshev: FFT N=1024, corner 0.49903, passband ripple 5.75e-10 dB, stopband from 1.05*corner  -207.1 dB; block error (white noise, rel. to output)  -119.7 dB; sum|h| beyond 3N/8   -93.9 dB
+factor 16 kaiser   : FFT N=8192, corner 0.06248, passband ripple 6.93e-07 dB, stopband from 1.05*corner  -148.7 dB; block error (white noise, rel. to output)   -97.0 dB; sum|h| beyond 3N/8   -71.2 dB
+factor 16 chebyshev: FFT N=8192, corner 0.06248, passband ripple 1.07e-09 dB, stopband from 1.05*corner  -204.0 dB; block error (white noise, rel. to output)  -119.2 dB; sum|h| beyond 3N/8   -93.8 dB

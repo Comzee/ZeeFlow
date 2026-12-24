@@ -1,0 +1,59 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# zf-upnp: the commands of the UPnP renderer image. The system runs from RAM: what must survive a boot is kept in
+# the directory zf-upnp of the card's FAT partition, which is mounted read-only at /boot and remounted only while one of these writes.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+STATE=/boot/zf-upnp
+keep() { # keep FILE NAME: copy FILE to the card as zf-upnp/NAME
+    [ -f /boot/zf-upnp.txt ] || { echo "zf-upnp: this image's card is not mounted; nothing is kept" >&2; return 1; }
+    mount -o remount,rw /boot || { echo "zf-upnp: the card cannot be written; nothing is kept" >&2; return 1; }
+    mkdir -p "$STATE" && cp "$1" "$STATE/$2"; r=$?
+    sync; mount -o remount,ro /boot
+    return $r
+}
+case "$1" in
+    status)
+        echo "image:   $(sed -n 's/^name=//p' /etc/target/image.conf) $(sed -n 's/^version=//p' /etc/target/image.conf)"
+        echo "address: $(cat /run/dhcp.ip 2> /dev/null || echo none yet)"
+        echo "time:    $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+        echo "name:    $(sed -n 's/^friendlyname = //p' /run/upmpdcli.conf)"
+        for p in mpd upmpdcli dropbear; do printf '%-8s %s\n' "$p:" "$(pidof $p > /dev/null && echo running || echo NOT running)"; done
+        echo "maxrate: $(sed -n 's/^ *max_rate "\(.*\)"/\1/p' /run/mpd.conf) (0: none; a stream above it is downsampled within its family)"
+        echo "module:  $(cat /run/zfrelease-load.status 2> /dev/null)"
+        grep -E '^(state|rate|underrun_events|clk_idle|idle_rate) ' /sys/class/misc/zfrelease/counters 2> /dev/null | sed 's/^/         /' ;;
+    passwd)
+        passwd root && keep /etc/shadow shadow && echo "zf-upnp: the password is kept on the card" ;;
+    name)
+        [ -n "$2" ] || { echo "usage: zf-upnp name <the name the player shows>" >&2; exit 2; }
+        shift
+        name=$(printf '%s' "$*" | tr -d '\r|&\\')   # without the three characters sed would read as its own
+        [ -n "$name" ] || { echo "zf-upnp: that name is empty" >&2; exit 2; }
+        echo "$name" > /run/name.txt && keep /run/name.txt name.txt || exit 1
+        sed -i "s|^\(av\)\{0,1\}friendlyname = .*|\1friendlyname = $name|" /run/upmpdcli.conf; killall upmpdcli 2> /dev/null
+        echo "zf-upnp: the name is '$name' (the renderer restarts under it)" ;;
+    maxrate)
+        # zf-upnp maxrate 48000|96000|192000|...|off: the highest rate played; a stream above it is downsampled within its family
+        case "$2" in off) r=0 ;; *[!0-9]* | "") echo "usage: zf-upnp maxrate <rate in Hz, 44100 or more> | off" >&2; exit 2 ;; *) r=$2 ;; esac
+        [ "$r" = 0 ] || [ "$r" -ge 44100 ] || { echo "zf-upnp: the lowest ceiling is 44100" >&2; exit 2; }
+        grep -q '^ *max_rate ' /run/mpd.conf || { echo "zf-upnp: the running mpd.conf has no max_rate line (zf-upnp reset mpd, reboot)" >&2; exit 1; }
+        echo "$r" > /run/maxrate.txt && keep /run/maxrate.txt maxrate.txt || exit 1
+        sed -i "s|^\( *max_rate\) .*|\1 \"$r\"|" /run/mpd.conf; killall mpd 2> /dev/null
+        echo "zf-upnp: the rate ceiling is $r (0: none); the player restarts with it" ;;
+    edit)
+        # zf-upnp edit mpd|upmpdcli: put the running configuration on the card, where it replaces the image's from the next boot
+        case "$2" in mpd | upmpdcli) ;; *) echo "usage: zf-upnp edit mpd|upmpdcli" >&2; exit 2 ;; esac
+        vi "/run/$2.conf" && keep "/run/$2.conf" "$2.conf" || { echo "zf-upnp: $2.conf was not kept" >&2; exit 1; }
+        killall "$2" 2> /dev/null
+        echo "zf-upnp: $2.conf is kept on the card and $2 restarts with it (zf-upnp reset $2 goes back to the image's)" ;;
+    reset)
+        case "$2" in mpd | upmpdcli | shadow | name.txt | maxrate.txt) ;; *) echo "usage: zf-upnp reset mpd|upmpdcli|shadow|name.txt|maxrate.txt" >&2; exit 2 ;; esac
+        f=$2; case $f in mpd | upmpdcli) f=$f.conf ;; esac
+        [ -f /boot/zf-upnp.txt ] || { echo "zf-upnp: this image's card is not mounted" >&2; exit 1; }
+        mount -o remount,rw /boot || { echo "zf-upnp: the card cannot be written" >&2; exit 1; }
+        rm -f "$STATE/$f"; sync; mount -o remount,ro /boot
+        echo "zf-upnp: $f is off the card; the image's is back at the next boot (reboot)" ;;
+    log) tail -n "${3:-40}" "/run/log/${2:-mpd}.log" ;;
+    *)
+        echo "usage: zf-upnp status | passwd | name <name> | maxrate <Hz>|off | edit mpd|upmpdcli | reset mpd|upmpdcli|shadow|name.txt|maxrate.txt | log [boot|mpd|upmpdcli|ntpd|dropbear] [lines]" >&2
+        exit 2 ;;
+esac

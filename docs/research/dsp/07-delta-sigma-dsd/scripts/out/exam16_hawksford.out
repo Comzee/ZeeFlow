@@ -1,0 +1,38 @@
+(a) table: word length, symmetric?, ones step by 1 (or 2) per level?, second-moment error per level (bipolar, sum s^2 b - level x common ratio) as share of that of an all-ones word: largest, rms
+  table 1: 16 bits, NOT symmetric, even steps (1), 0.3262, 0.1741; common ratio / all-ones 0.6738
+  table 2: 32 bits, symmetric, even steps (2), 0.1785, 0.0937; common ratio / all-ones 0.8215
+  table 3: 32 bits, symmetric, even steps (2), 0.0066, 0.0028; common ratio / all-ones 0.9992
+  table 4: 15 bits, symmetric, even steps (1), 0.0818, 0.0371; common ratio / all-ones 1.0595
+  table 5: 19 bits, symmetric, even steps (1), 0.0318, 0.0161; common ratio / all-ones 1.0041
+(b) in-band SNR (dB) near 0 dB, R 200, 19.9 kHz sine of amplitude sqrt 2 levels, NTF (1-1/z)^N: levels | bits. 'Out' = share of words beyond the table
+  table 1 (his order-4 peak: about 70): N1 73.7 | 73.7; N2 115.4 | 96.0; N3 153.9 | 89.2; N4 192.0 | 84.1 (out);
+  table 2 (his order-4 peak: about 115-120): N1 73.7 | 73.7; N2 115.4 | 115.4; N3 153.9 | 138.4; N4 192.0 | 138.4 (out);
+  table 3 (his order-4 peak: about 150, 3 dB under the levels): N1 73.7 | 73.7; N2 115.4 | 115.4; N3 153.9 | 153.9; N4 192.0 | 172.9 (out);
+  table 4 (his order-4 peak: about 125): N1 77.7 | 77.7; N2 115.2 | 115.1; N3 154.0 | 152.2; N4 191.5 | 151.2 (out);
+  table 5 (his order-4 peak: about 145): N1 77.7 | 77.7; N2 115.2 | 115.2; N3 154.0 | 153.9; N4 191.5 | 159.7 (out);
+(c) palindromes with equal bit average and exactly zero second-moment error against the held level: K | counts of ones (0 < k < K) that have one
+  8 |
+  12 |
+  16 | 4 (2) 8 (2) 12 (2)
+  20 | 8 (2) 12 (2)
+  24 | 12 (12)
+(d) DSD1024, 1 kHz at 0.5, 5 levels, 7th order H1.5, TPDF +-1 LSB: everything in band but the tone, dBc (H2, H3 alone)
+  8 bits, centred blocks (Craven's shape)              A 5e-01 levels -188.5 | bits -130.7 (H2 -148.4, H3 -163.9), overload 5.0e-03
+  8 bits, smallest second moments                      A 5e-01 levels -188.5 | bits -127.9 (H2 -152.2, H3 -154.5), overload 5.0e-03
+  16 bits, exact second moment                         A 5e-01 levels -143.7 | bits -143.7 (H2 -173.0, H3 -172.3), overload 4.7e-03
+  words used at 16 bits: 1101011111101011 0110100110010110 0010100000010100
+(e) 96 fixed 8-bit tables: best -138.6 dBc (11011011 10011001 01000010), worst -118.2
+(f) centred blocks with the second-moment error fed back into the loop
+  8 bits, centred blocks, 3-tap feedback               A 5e-01 levels -130.1 | bits -164.6 (H2 -193.0, H3 -205.0), overload 4.8e-03
+  8 bits, centred blocks, 4-tap feedback               A 5e-01 levels -130.3 | bits -186.0 (H2 -192.8, H3 -207.0), overload 5.8e-03
+  8 bits, centred blocks, 5-tap feedback               A 5e-01 levels 64.8 | bits 64.8 (H2 -14.8, H3 -9.6), overload 8.9e-01
+  8 bits, centred blocks, 6-tap feedback               A 5e-01 levels 68.2 | bits 68.2 (H2 -13.0, H3 -15.9), overload 1.0e+00
+  8 bits, best table of (e), 3-tap feedback            A 5e-01 levels -138.4 | bits -172.8 (H2 -205.8, H3 -211.1), overload 4.9e-03
+  8 bits, best table of (e), 4-tap feedback            A 5e-01 levels 19.6 | bits 19.6 (H2 -34.2, H3 -36.3), overload 6.1e-01
+  8 bits, best table of (e), 5-tap feedback            A 5e-01 levels -137.7 | bits -188.2 (H2 -206.0, H3 -205.9), overload 5.4e-03
+  8 bits, best table of (e), 6-tap feedback            A 5e-01 levels -137.2 | bits -188.1 (H2 -204.2, H3 -205.6), overload 6.8e-03
+  8 bits, centred blocks, 4-tap feedback               A 5e-02 levels -110.4 | bits -167.2 (H2 -195.9, H3 -196.7), overload 6.0e-05
+  8 bits, centred blocks, 4-tap feedback               A 1e-03 levels -76.4 | bits -133.3 (H2 -165.6, H3 -159.4), overload 5.1e-05
+  8 bits, centred blocks, 5-tap feedback               A 5e-02 levels -109.5 | bits -167.4 (H2 -196.4, H3 -193.8), overload 1.1e-04
+  8 bits, centred blocks, 5-tap feedback               A 1e-03 levels -75.5 | bits -133.4 (H2 -163.2, H3 -160.3), overload 1.0e-04
+(g) check without the moment series, FFT of the 2^23 bits themselves, best table, 5-tap: SNR 188.6, THD -200.1

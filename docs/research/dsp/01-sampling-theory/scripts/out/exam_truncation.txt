@@ -1,0 +1,12 @@
+1. sup error of the plain sinc for the tone at r, over the Yao-Thomas bound
+  r=0.5000: N=64: 1.000  N=512: 1.000  N=4096: 1.000
+  r=0.7500: N=64: 0.999  N=512: 1.000  N=4096: 1.000
+  r=0.9070: N=64: 0.974  N=512: 0.305  N=4096: 0.822
+  r=0.9524: N=64: 0.984  N=512: 0.377  N=4096: 0.989
+2. error against q*N, tones 0..r (r = 0.75)
+  N=16 qN= 4.0 D=2qN= 8.0: self-truncating   -95.2 dB (1962 bound  -40.5), Kaiser  -116.5 dB, exp(-pi D/2)/(pi sqrt D)  -128.1
+  N=24 qN= 6.0 D=2qN=12.0: self-truncating  -143.2 dB (1962 bound  -63.5), Kaiser  -172.7 dB, exp(-pi D/2)/(pi sqrt D)  -184.5
+  N=32 qN= 8.0 D=2qN=16.0: self-truncating  -177.8 dB (1962 bound  -85.4), Kaiser  -228.7 dB, exp(-pi D/2)/(pi sqrt D)  -240.3
+  N=40 qN=10.0 D=2qN=20.0: self-truncating  -217.3 dB (1962 bound -106.8), Kaiser  -283.3 dB, exp(-pi D/2)/(pi sqrt D)  -295.8
+  fitted decay exponent per unit qN, self-truncating: 2.31  (pi/e = 1.16, pi = 3.14)
+  fitted decay exponent per unit qN, Kaiser: 3.20  (pi/e = 1.16, pi = 3.14)

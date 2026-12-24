@@ -1,0 +1,47 @@
+# research_front.py output (computed here)
+
+## 1. Replacing the recording's transition: system = ADC x R
+  recording made by: sharp ADC 21.5-22.05k linear ramp, 100 dB
+    R = Nyquist brickwall          system ring -60 dB: pre   1.48 ms post   1.48 ms  -100 dB: pre  19.35 ms post  19.35 ms
+    R = apodizer T (19.5-22.05k)   system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   5.19 ms post   5.19 ms
+    R = T/ADC, regularised 40 dB  system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms  max boost  -0.0 dB
+    R = T/ADC, regularised 80 dB  system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms  max boost  -0.0 dB
+    target T alone                 ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms
+  recording made by: half-band ADC 20.0-24.1k raised cosine (alias band 22.05-24.1k ignored)
+    R = Nyquist brickwall          system ring -60 dB: pre   3.66 ms post   3.66 ms  -100 dB: pre 417.61 ms post 417.61 ms
+    R = apodizer T (19.5-22.05k)   system ring -60 dB: pre   0.57 ms post   0.57 ms  -100 dB: pre   2.50 ms post   2.50 ms
+    R = T/ADC, regularised 40 dB  system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms  max boost  -0.0 dB
+    R = T/ADC, regularised 80 dB  system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms  max boost  -0.0 dB
+    target T alone                 ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms
+  recording made by: Audition-like 21.8-22.05k raised cosine
+    R = Nyquist brickwall          system ring -60 dB: pre   3.39 ms post   3.39 ms  -100 dB: pre  12.94 ms post  12.94 ms
+    R = apodizer T (19.5-22.05k)   system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   4.06 ms post   4.06 ms
+    R = T/ADC, regularised 40 dB  system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms  max boost  -0.0 dB
+    R = T/ADC, regularised 80 dB  system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms  max boost  -0.0 dB
+    target T alone                 ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   2.83 ms post   2.83 ms
+  mismatch: recording by the sharp ADC 21.5-22.05k; R = T / (ADC model with its edges shifted), regularised 60 dB
+    model shifted  -100 Hz: system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre 299.17 ms post 299.17 ms  max |S-T|  -10.3 dB
+    model shifted   -20 Hz: system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   3.99 ms post   3.99 ms  max |S-T|  -47.6 dB
+    model shifted   +20 Hz: system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   3.31 ms post   3.31 ms  max |S-T|  -48.5 dB
+    model shifted  +100 Hz: system ring -60 dB: pre   0.52 ms post   0.52 ms  -100 dB: pre   6.12 ms post   6.12 ms  max |S-T|  -37.3 dB
+
+## 2. A minimum-phase ADC and its linearisation
+  min-phase half-band ADC: group delay at   0.1 kHz     49.3 us (excess over 100 Hz     0.0 us)
+  min-phase half-band ADC: group delay at   1.0 kHz     49.4 us (excess over 100 Hz     0.1 us)
+  min-phase half-band ADC: group delay at  10.0 kHz     60.2 us (excess over 100 Hz    10.9 us)
+  min-phase half-band ADC: group delay at  15.0 kHz     83.3 us (excess over 100 Hz    34.0 us)
+  min-phase half-band ADC: group delay at  19.0 kHz    145.7 us (excess over 100 Hz    96.4 us)
+  min-phase half-band ADC: group delay at  20.0 kHz    195.6 us (excess over 100 Hz   146.3 us)
+  recording of a click through it, Nyquist reconstruction:  -60 dB: pre   0.06 ms post   1.11 ms  -100 dB: pre   0.06 ms post   4.10 ms
+  after phase-linearising reconstruction (conjugate phase): -60 dB: pre   0.47 ms post   0.47 ms  -100 dB: pre   2.19 ms post   2.19 ms
+  (linearising restores the symmetric ring: the pre-ring is the price of an exact in-band phase)
+
+## 3. Later stages of a multistage upsampler (to 705.6k or DSD): their rings, linear phase, Kaiser 150 dB, pass to 20 kHz
+  x2 stage    44.1k ->    88.2k: transition 20.0-22.1 kHz,   427 taps, ring above -100 dB    1916.1 us each side, delay   2415.0 us
+  x2 stage    88.2k ->   176.4k: transition 20.0-68.2 kHz,    39 taps, ring above -100 dB      96.4 us each side, delay    107.7 us
+  x2 stage   176.4k ->   352.8k: transition 20.0-156.4 kHz,    27 taps, ring above -100 dB      31.2 us each side, delay     36.8 us
+  x2 stage   352.8k ->   705.6k: transition 20.0-332.8 kHz,    25 taps, ring above -100 dB      12.8 us each side, delay     17.0 us
+  x2 stage   705.6k ->  1411.2k: transition 20.0-685.6 kHz,    23 taps, ring above -100 dB       6.4 us each side, delay      7.8 us
+  x2 stage  1411.2k ->  2822.4k: transition 20.0-1391.2 kHz,    23 taps, ring above -100 dB       3.2 us each side, delay      3.9 us
+  (DSD64-1024 modulators are fed from the last PCM stage; their signal transfer is flat in band, so the audio-band
+   time response is set by the first stage alone; topic 07 for the modulator)

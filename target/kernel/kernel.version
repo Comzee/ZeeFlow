@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+# The pinned inputs of the Pi kernel build, read as shell by lib.sh. Every download is checked against its sha256 on every run.
+
+# --- The kernel source: Raspberry Pi's 6.12 long-term branch (https://github.com/raspberrypi/linux, rpi-6.12.y) at one commit ---
+# Raspberry Pi publishes no signed source archives, so the pin is the commit plus the sha256 of the archive GitHub makes of it. The
+# archive's own header names the commit, and lib.sh checks that too. GitHub does not promise the same bytes for ever: keep a copy of
+# the archive once you have it, and point PI_KERNEL_MIRROR at its directory (looked at before the download).
+# To move to a newer kernel: set VERSION, COMMIT and BUILD_DATE (the commit's date), download the archive, set its new sha256, run
+# test/check.sh, build, and rebuild every module made for the old kernel.
+KERNEL_VERSION=6.12.119
+KERNEL_COMMIT=8f5f2e15840330091c7116b2ef9454108d4bc423
+KERNEL_FILE=rpi-linux-$KERNEL_COMMIT.tar.gz
+KERNEL_URL=https://github.com/raspberrypi/linux/archive/$KERNEL_COMMIT.tar.gz
+KERNEL_SHA256=f95806c49443e846558ecf5b29c3ce6d4c76d220c17e8ac2b33e81c196df0f6d
+KERNEL_BUILD_DATE="2026-11-23 11:49:35 UTC"
+
+# --- The cross compiler: gcc and binutils for aarch64 from kernel.org ("nolibc": it builds kernels and modules, not programs) ---
+# The sha256 is the one kernel.org lists for this file in the signed sha256sums.asc of the same directory. It runs on an x86-64 PC. On
+# an ARM machine take the arm64 build of the same release (its own directory and sha256).
+TOOLCHAIN_FILE=x86_64-gcc-15.2.0-nolibc-aarch64-linux.tar.xz
+TOOLCHAIN_URL=https://cdn.kernel.org/pub/tools/crosstool/files/bin/x86_64/15.2.0/$TOOLCHAIN_FILE
+TOOLCHAIN_SHA256=a3b99f6f979ed427d43fbb9cfabfa2ca40e2f4e830dff9a37520d828ebc63e4d
+TOOLCHAIN_PREFIX=gcc-15.2.0-nolibc/aarch64-linux/bin/aarch64-linux-
+TOOLCHAIN_GCC_VERSION=15.2.0

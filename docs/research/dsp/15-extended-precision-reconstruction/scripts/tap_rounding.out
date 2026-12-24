@@ -1,0 +1,9 @@
+x16 Nyquist-centred Kaiser sincs; largest error in the stop band / pass band, dB re unity
+design                             beta | exact taps            | taps in binary64      | reported stop / pass
+shortest, 3841                   35.058 |    -322.8 /    -323.2 |    -322.6 /    -323.2 | -320 target
+Light, 4097                      37.395 |    -342.9 /    -343.2 |    -335.0 /    -340.2 | -330.26 / -330.26
+Light, 4097                      36.031 |    -331.0 /    -331.0 |    -329.9 /    -330.9 | -330.26 / -330.26
+Standard, 19777                  37.085 |    -340.6 /    -340.4 |    -332.8 /    -338.6 | -330.68 / -330.07
+Standard, 19777                  36.031 |    -331.3 /    -331.3 |    -329.9 /    -330.4 | -330.68 / -330.07
+Intense / dense master, 65537    36.130 |    -332.6 /    -332.6 |    -329.5 /    -328.6 | -325.36 / -325.36; master 327.43
+Intense / dense master, 65537    36.031 |    -331.3 /    -331.3 |    -328.6 /    -328.9 | -325.36 / -325.36; master 327.43

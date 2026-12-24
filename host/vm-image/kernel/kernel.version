@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: MIT
+# The pinned inputs of the kernel build. Read by build.sh, and by ../build.sh for zstd (sourced as shell).
+# To move to a newer kernel: take the newest number of a "longterm" series from https://www.kernel.org and its sha256 from
+# https://cdn.kernel.org/pub/linux/kernel/v6.x/sha256sums.asc, set both and the date, run ./build.sh and ./check.sh.
+# Do that when you build for real: a longterm series gets security fixes every few weeks.
+KERNEL_VERSION=6.18.66
+KERNEL_SHA256=ec20b4abccab56c0656ae93aa869d650b3436edb6a88cf557b66fb44911811a9
+KERNEL_URL=https://cdn.kernel.org/pub/linux/kernel/v6.x
+# Greg Kroah-Hartman's release key, as https://www.kernel.org/signature.html names it; the public key is in keys/gregkh.asc.
+KERNEL_SIGNER_FPR=647F28654894E3BD457199BE38DBBDC86092693E
+# The build's fixed clock (reproducible builds): any fixed date.
+KERNEL_BUILD_DATE="2026-11-30 00:00:00 UTC"
+
+# The compiler, linker and compressors. Fetched, checked by sha256 and unpacked fresh by build.sh; nothing of your system's gcc,
+# binutils, zstd or gzip goes into the kernel. The image contains the compiler's version string, so another compiler is another
+# image: build.sh stops when a tool does not report exactly the version below.
+# gcc + binutils: kernel.org's crosstool build (sha256 as listed in that directory's sha256sums.asc).
+TOOLCHAIN_URL=https://cdn.kernel.org/pub/tools/crosstool/files/bin/x86_64/15.2.0
+TOOLCHAIN_FILE=x86_64-gcc-15.2.0-nolibc-x86_64-linux.tar.xz
+TOOLCHAIN_SHA256=059275cac54eaf95306246b9d54f1020386abb02aff35357878597614c21fbc7
+TOOLCHAIN_PREFIX=gcc-15.2.0-nolibc/x86_64-linux/bin/x86_64-linux-
+TOOLCHAIN_GCC_VERSION=15.2.0
+# zstd compresses the kernel image and the initramfs: the release source (sha256 as published beside the release file).
+ZSTD_URL=https://github.com/facebook/zstd/releases/download/v1.5.7
+ZSTD_FILE=zstd-1.5.7.tar.gz
+ZSTD_SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+ZSTD_VERSION=1.5.7
+# gzip (the debug kernel embeds its config as /proc/config.gz): GNU's release source.
+GZIP_URL=https://ftp.gnu.org/gnu/gzip
+GZIP_FILE=gzip-1.14.tar.xz
+GZIP_SHA256=01a7b881bd220bfdf615f97b8718f80bdfd3f6add385b993dcf6efd14e8c0ac6
+GZIP_VERSION=1.14

@@ -1,0 +1,7 @@
+single stage 262145 taps @705.6k, fc 21 kHz, Kaiser 200 dB: worst image of 0-20k -243.9 dB
+  two stage, 2nd stage 25 taps (150 dB): max |dB diff| 0-20k 3.23e-07; max |H diff| 20-22.05k -151.4 dB; worst image -148.6 dB
+  two stage, 2nd stage 29 taps (180 dB): max |dB diff| 0-20k 6.80e-09; max |H diff| 20-22.05k -182.1 dB; worst image -182.1 dB
+  two stage, 2nd stage 33 taps (200 dB): max |dB diff| 0-20k 1.41e-09; max |H diff| 20-22.05k -197.5 dB; worst image -195.8 dB
+  two stage, 2nd stage 35 taps (220 dB): max |dB diff| 0-20k 1.90e-10; max |H diff| 20-22.05k -228.4 dB; worst image -213.2 dB
+  IIR half-band as last x2 (150 dB target): 3 coefficients, group delay 0-20k 3175.87..3210.47 ns, variation 34.597 ns
+  IIR half-band as last x2 (200 dB target): 4 coefficients, group delay 0-20k 4069.79..4113.81 ns, variation 44.019 ns

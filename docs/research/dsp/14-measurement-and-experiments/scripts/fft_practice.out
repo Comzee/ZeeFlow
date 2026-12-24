@@ -1,0 +1,48 @@
+1. windows, N=16384
+window                  ENBW scallop dB  sidelobe dB   leak@20 bins  leak@200 bins
+rect                   1.000     -3.922        -13.3          -36.2          -55.9
+Hann                   1.500     -1.424        -31.5          -88.6         -147.9
+Blackman-Harris 4      2.004     -0.826        -92.0         -138.8         -131.6
+flat-top (scipy)       3.770     -0.010        -93.0          -93.2         -110.2
+Kaiser b=20            2.564     -0.510       -155.6         -177.4         -198.1
+Kaiser b=28            3.020     -0.369       -226.1         -243.6         -266.0
+Dolph-Cheb 200 dB      2.726     -0.452       -196.1         -198.5         -203.6
+
+2. displayed floor of white noise (per bin, amplitude-scaled): level in 20 kHz -> bin level, dB
+fs  48000 N 2^15 BH4  floor = band level -38.3 dB ; capture 0.68 s
+fs  48000 N 2^15 Hann floor = band level -39.6 dB ; capture 0.68 s
+fs  48000 N 2^17 BH4  floor = band level -44.4 dB ; capture 2.73 s
+fs  48000 N 2^17 Hann floor = band level -45.6 dB ; capture 2.73 s
+fs  48000 N 2^20 BH4  floor = band level -53.4 dB ; capture 21.85 s
+fs  48000 N 2^20 Hann floor = band level -54.6 dB ; capture 21.85 s
+fs 192000 N 2^15 BH4  floor = band level -32.3 dB ; capture 0.17 s
+fs 192000 N 2^15 Hann floor = band level -33.6 dB ; capture 0.17 s
+fs 192000 N 2^17 BH4  floor = band level -38.3 dB ; capture 0.68 s
+fs 192000 N 2^17 Hann floor = band level -39.6 dB ; capture 0.68 s
+fs 192000 N 2^20 BH4  floor = band level -47.4 dB ; capture 5.46 s
+fs 192000 N 2^20 Hann floor = band level -48.6 dB ; capture 5.46 s
+fs 768000 N 2^15 BH4  floor = band level -26.3 dB ; capture 0.04 s
+fs 768000 N 2^15 Hann floor = band level -27.6 dB ; capture 0.04 s
+fs 768000 N 2^17 BH4  floor = band level -32.3 dB ; capture 0.17 s
+fs 768000 N 2^17 Hann floor = band level -33.6 dB ; capture 0.17 s
+fs 768000 N 2^20 BH4  floor = band level -41.3 dB ; capture 1.37 s
+fs 768000 N 2^20 Hann floor = band level -42.6 dB ; capture 1.37 s
+
+3. noise leaking into a harmonic reading: true harmonic h dB relative to bin noise, power average
+   the bin reads the SUM of powers, bias = 10log10(1+10^(-h/10))
+   harmonic  -6 dB re bin noise -> reads 6.97 dB high
+   harmonic  -3 dB re bin noise -> reads 4.76 dB high
+   harmonic  +0 dB re bin noise -> reads 3.01 dB high
+   harmonic  +3 dB re bin noise -> reads 1.76 dB high
+   harmonic  +6 dB re bin noise -> reads 0.97 dB high
+   harmonic +10 dB re bin noise -> reads 0.41 dB high
+   harmonic +20 dB re bin noise -> reads 0.04 dB high
+
+4. spread (1 sigma) of a power-averaged noise reading, K independent looks: 4.34/sqrt(K) dB
+   K=     1  4.343 dB
+   K=    16  1.086 dB
+   K=   100  0.434 dB
+   K=  1000  0.137 dB
+   K= 10000  0.043 dB
+   Monte Carlo K=16: 1.103 dB
+   Monte Carlo K=100: 0.435 dB

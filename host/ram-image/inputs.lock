@@ -1,0 +1,8 @@
+# sha256  arch  file (Alpine main repository, see build.sh). A build stops when a download does not match.
+f74b08817b02fba8ec093c3c56f637b40bc6e059fc4543b404e67883f63654b6  x86_64   linux-virt-7.3.11-r0.apk
+5822fd18865b838db1b7a803084e9c54c72055d6d471d2482ac2444315a6a41d  x86_64   busybox-static-1.38.0-r13.apk
+4562d3208109d16b778cc01842be2c3372d4b7a9d57c34b410e130fd27ac74ee  aarch64  linux-virt-7.3.11-r0.apk
+7b67f19e3bda637873475a1e7073c6f5e380ec34e12065865c58b9e308afdbcb  aarch64  busybox-static-1.38.0-r13.apk
+231fcdc52d01a4ae6279cff29f18432a5725a3e7fccba5c4e2ef2bd410fd9c54  x86_64   linux-lts-7.3.11-r0.apk
+0263d948974d1b56dc17eb4f9a57c4f5151863953403088bba5ad7909ea5c03f  x86_64   systemd-boot-262.2-r0.apk
+49e974bf273e1d9ff3c2670b93079e3771e1a230d367a5ca3d68cb06bbc199f7  aarch64  systemd-boot-262.2-r0.apk

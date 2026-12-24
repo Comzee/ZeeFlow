@@ -1,0 +1,8 @@
+164 files at 44.1 kHz from 56 folders of one library (seed 1); shares with 95 % Wilson intervals
+   top band empty (21.5 kHz more than 30 dB below the 12-18 kHz trend line):                            16 =  10 % (6-15)
+   not empty by that rule, but 21.0-21.8 kHz within 6 dB of the word length's dither:                    7 =   4 % (2-9)
+   occupied, notch at Nyquist (a filter that folds nothing, nothing added later):                        0 =   0 % (0-2)
+   occupied, no notch (folded, or content made at 44.1 kHz after the last filter):                     136 =  83 % (76-88)
+   occupied, last 12 Hz within 6 dB of dither, cannot tell:                                              5 =   3 % (1-7)
+   D of the occupied files, percentiles 5/25/50/75/95: -5.6 -2.2 -1.0 -0.0 2.3
+   near misses, D between 12 and 20 dB: 3

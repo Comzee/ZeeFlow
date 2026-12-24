@@ -1,0 +1,9 @@
+error rms, dBFS, against (a) the analytic waveform (b) the ideal interpolation of the words as given
+  FP64 class, 19,777 taps    16-bit, TPDF   (a)   -96.4   (b)  -129.1
+  FP64 class, 19,777 taps    24-bit, TPDF   (a)  -144.5   (b)  -176.9
+  FP64 class, 19,777 taps    32-bit, TPDF   (a)  -192.7   (b)  -223.8
+  FP64 class, 19,777 taps    unrounded      (a)  -294.3   (b)  -294.3
+  -990 class, 60,019 taps    16-bit, TPDF   (a)   -96.5   (b)  -132.8
+  -990 class, 60,019 taps    24-bit, TPDF   (a)  -144.5   (b)  -180.9
+  -990 class, 60,019 taps    32-bit, TPDF   (a)  -192.7   (b)  -227.9
+  -990 class, 60,019 taps    unrounded      (a)  -294.9   (b)  -295.0

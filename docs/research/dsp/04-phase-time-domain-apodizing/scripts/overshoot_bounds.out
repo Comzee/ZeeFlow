@@ -1,0 +1,19 @@
+# overshoot_bounds.py output (computed here)
+
+## 1. Largest gain at f of any non-negative kernel (no overshoot for any input) with nothing above 22.05 kHz
+  The bound is for continuous time. A sampled kernel has images at multiples of its rate, which relax it a little: hence two grids.
+    1000 Hz: bound  -0.075 dB; LP optimum  -0.081 (129 taps, 176.4k)  -0.079 (513 taps, 176.4k)  -0.080 (1025 taps, 352.8k)
+    2000 Hz: bound  -0.256 dB; LP optimum  -0.316 (129 taps, 176.4k)  -0.296 (513 taps, 176.4k)  -0.298 (1025 taps, 352.8k)
+    5000 Hz: bound  -1.249 dB; LP optimum  -1.620 (129 taps, 176.4k)  -1.221 (513 taps, 176.4k)  -1.241 (1025 taps, 352.8k)
+    7000 Hz: bound  -1.841 dB; LP optimum  -2.904 (129 taps, 176.4k)  -1.799 (513 taps, 176.4k)  -1.829 (1025 taps, 352.8k)
+   10000 Hz: bound  -3.010 dB; LP optimum  -5.121 (129 taps, 176.4k)  -2.913 (513 taps, 176.4k)  -2.985 (1025 taps, 352.8k)
+   11025 Hz: bound  -6.021 dB; LP optimum  -6.019 (129 taps, 176.4k)  -6.019 (513 taps, 176.4k)  -6.018 (1025 taps, 352.8k)
+   15000 Hz: bound  -6.021 dB; LP optimum  -5.763 (129 taps, 176.4k)  -5.752 (513 taps, 176.4k)  -5.961 (1025 taps, 352.8k)
+   20000 Hz: bound  -6.021 dB; LP optimum -22.058 (129 taps, 176.4k)  -5.629 (513 taps, 176.4k)  -5.926 (1025 taps, 352.8k)
+
+## 2. Linear phase: smallest step overshoot when the passband is flat to fp (+-0.1 dB) and the stopband is -80 dB from fst
+  stopband from 22.05k: overshoot % for fp = 2/5/10/15/18/20 kHz:  0.00   0.76   2.84   5.93   8.45    inf
+  stopband from 24.10k: overshoot % for fp = 2/5/10/15/18/20 kHz:  0.00   0.62   2.51   5.07   7.44   7.78
+  stopband from 28.20k: overshoot % for fp = 2/5/10/15/18/20 kHz:  0.00   0.35   1.69   3.07   4.96   6.11
+  stopband from 40.00k: overshoot % for fp = 2/5/10/15/18/20 kHz:  0.00   0.00   0.69   1.49   2.21   2.43
+  ('inf': no 181-tap filter at 176.4k meets the two bands)

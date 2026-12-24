@@ -1,0 +1,8 @@
+f0= 1000 Q=0.7: G1 +0.03 dB; Orfanidis@44.1k max 0.015 (20k -0.004); gains DC/f0/Nyq +0.000/+6.000/+0.027; RBJ max 0.042; Vicanek max 0.013
+f0= 5000 Q=0.7: G1 +0.66 dB; Orfanidis@44.1k max 0.177 (20k -0.097); gains DC/f0/Nyq +0.000/+6.000/+0.662; RBJ max 0.844; Vicanek max 0.268
+f0=10000 Q=0.7: G1 +2.42 dB; Orfanidis@44.1k max 0.757 (20k -0.223); gains DC/f0/Nyq -0.000/+6.000/+2.419; RBJ max 2.654; Vicanek max 0.588
+f0=15000 Q=0.7: G1 +4.55 dB; Orfanidis@44.1k: no design (bandwidth edge at or past Nyquist, G1 >= GB); RBJ max 4.189; Vicanek max 0.384
+f0= 1000 Q=2.0: G1 +0.00 dB; Orfanidis@44.1k max 0.002 (20k -0.001); gains DC/f0/Nyq +0.000/+6.000/+0.003; RBJ max 0.013; Vicanek max 0.002
+f0= 5000 Q=2.0: G1 +0.09 dB; Orfanidis@44.1k max 0.050 (20k -0.016); gains DC/f0/Nyq -0.000/+6.000/+0.091; RBJ max 0.335; Vicanek max 0.044
+f0=10000 Q=2.0: G1 +0.48 dB; Orfanidis@44.1k max 0.184 (20k -0.099); gains DC/f0/Nyq -0.000/+6.000/+0.480; RBJ max 1.360; Vicanek max 0.212
+f0=15000 Q=2.0: G1 +1.76 dB; Orfanidis@44.1k max 0.476 (20k -0.340); gains DC/f0/Nyq +0.000/+6.000/+1.757; RBJ max 3.101; Vicanek max 0.449

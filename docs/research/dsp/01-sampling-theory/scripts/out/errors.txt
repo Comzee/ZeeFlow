@@ -1,0 +1,40 @@
+== A. truncation error at mid-sample points, fs = 44.1 kHz ==
+   2M taps (M each side) | B=20 kHz: plain sinc / Kaiser beta=pi*D/2 | B=21.9 kHz: same   (error rms re signal rms)
+   B=20.0k M=    16 (D=    3.0): plain sinc   -31.1 dB, Kaiser   -57.7 dB
+   B=20.0k M=    64 (D=   11.9): plain sinc   -41.9 dB, Kaiser  -185.5 dB
+   B=20.0k M=   256 (D=   47.6): plain sinc   -54.7 dB, Kaiser  -275.1 dB
+   B=20.0k M=  1024 (D=  190.4): plain sinc   -66.8 dB, Kaiser  -275.1 dB
+   B=20.0k M=  4096 (D=  761.6): plain sinc   -80.3 dB, Kaiser  -268.3 dB
+   B=20.0k M= 16384 (D= 3046.5): plain sinc   -90.1 dB, Kaiser  -263.3 dB
+   B=21.9k M=    16 (D=    0.2): plain sinc   -26.1 dB, Kaiser   -26.3 dB
+   B=21.9k M=    64 (D=    0.9): plain sinc   -38.8 dB, Kaiser   -42.1 dB
+   B=21.9k M=   256 (D=    3.5): plain sinc   -51.5 dB, Kaiser   -83.4 dB
+   B=21.9k M=  1024 (D=   13.9): plain sinc   -60.1 dB, Kaiser  -229.7 dB
+   B=21.9k M=  4096 (D=   55.7): plain sinc   -74.3 dB, Kaiser  -273.9 dB
+   B=21.9k M= 16384 (D=  222.9): plain sinc   -87.0 dB, Kaiser  -273.9 dB
+
+== B. amplitude errors through the cardinal series ==
+   M=    10: sum sinc^2 = 0.979753 (iid errors: variance x this); worst case sum|sinc| = 2.716 = 8.68 dB; (2/pi)(ln 4M + gamma) = 2.716
+   M=  1000: sum sinc^2 = 0.999797 (iid errors: variance x this); worst case sum|sinc| = 5.648 = 15.04 dB; (2/pi)(ln 4M + gamma) = 5.648
+   M=100000: sum sinc^2 = 0.999998 (iid errors: variance x this); worst case sum|sinc| = 8.579 = 18.67 dB; (2/pi)(ln 4M + gamma) = 8.579
+
+== C. white sampling jitter ==
+   sigma   1000 ps,    1 kHz, fs   44.1k: SNR(total)  104.0 dB (formula  104.0); in-band (<20k) share   -0.4 dB -> in-band SNR  104.4 dB
+   sigma   1000 ps,    1 kHz, fs  705.6k: SNR(total)  104.1 dB (formula  104.0); in-band (<20k) share  -12.5 dB -> in-band SNR  116.6 dB
+   sigma   1000 ps,   10 kHz, fs   44.1k: SNR(total)   84.0 dB (formula   84.0); in-band (<20k) share   -0.4 dB -> in-band SNR   84.5 dB
+   sigma   1000 ps,   10 kHz, fs  705.6k: SNR(total)   84.1 dB (formula   84.0); in-band (<20k) share  -12.5 dB -> in-band SNR   96.5 dB
+   sigma   1000 ps,   20 kHz, fs   44.1k: SNR(total)   78.0 dB (formula   78.0); in-band (<20k) share   -0.4 dB -> in-band SNR   78.5 dB
+   sigma   1000 ps,   20 kHz, fs  705.6k: SNR(total)   78.0 dB (formula   78.0); in-band (<20k) share  -12.4 dB -> in-band SNR   90.4 dB
+   sigma    100 ps,    1 kHz, fs   44.1k: SNR(total)  124.0 dB (formula  124.0); in-band (<20k) share   -0.4 dB -> in-band SNR  124.5 dB
+   sigma    100 ps,    1 kHz, fs  705.6k: SNR(total)  124.1 dB (formula  124.0); in-band (<20k) share  -12.4 dB -> in-band SNR  136.4 dB
+   sigma    100 ps,   10 kHz, fs   44.1k: SNR(total)  104.0 dB (formula  104.0); in-band (<20k) share   -0.4 dB -> in-band SNR  104.4 dB
+   sigma    100 ps,   10 kHz, fs  705.6k: SNR(total)  104.1 dB (formula  104.0); in-band (<20k) share  -12.7 dB -> in-band SNR  116.8 dB
+   sigma    100 ps,   20 kHz, fs   44.1k: SNR(total)   98.0 dB (formula   98.0); in-band (<20k) share   -0.4 dB -> in-band SNR   98.4 dB
+   sigma    100 ps,   20 kHz, fs  705.6k: SNR(total)   98.0 dB (formula   98.0); in-band (<20k) share  -12.6 dB -> in-band SNR  110.6 dB
+   sigma     10 ps,    1 kHz, fs   44.1k: SNR(total)  144.0 dB (formula  144.0); in-band (<20k) share   -0.4 dB -> in-band SNR  144.4 dB
+   sigma     10 ps,    1 kHz, fs  705.6k: SNR(total)  144.0 dB (formula  144.0); in-band (<20k) share  -12.0 dB -> in-band SNR  156.0 dB
+   sigma     10 ps,   10 kHz, fs   44.1k: SNR(total)  124.1 dB (formula  124.0); in-band (<20k) share   -0.4 dB -> in-band SNR  124.5 dB
+   sigma     10 ps,   10 kHz, fs  705.6k: SNR(total)  124.1 dB (formula  124.0); in-band (<20k) share  -12.3 dB -> in-band SNR  136.3 dB
+   sigma     10 ps,   20 kHz, fs   44.1k: SNR(total)  118.1 dB (formula  118.0); in-band (<20k) share   -0.4 dB -> in-band SNR  118.5 dB
+   sigma     10 ps,   20 kHz, fs  705.6k: SNR(total)  118.0 dB (formula  118.0); in-band (<20k) share  -12.8 dB -> in-band SNR  130.8 dB
+0.40 s 267484 KB

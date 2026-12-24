@@ -1,0 +1,39 @@
+# splice_theory.py: 7th-order 1-bit loop of modsplit.c, DSD256, 0.25-amplitude 1 kHz sine, 2^22 samples
+# pole radii of the NTF: 0.834 0.850 0.850 0.894 0.894 0.961 0.961
+continuous: -210.3 dB
+
+## Part 1a: plain splice, measured against the pulse formula (warm-up 4096)
+segments 2^20 ( 3 splices): measured -127.4 dB, predicted (unweighted) -99.4 dB
+segments 2^18 (15 splices): measured -75.8 dB, predicted (unweighted) -76.3 dB
+segments 2^16 (63 splices): measured -69.5 dB, predicted (unweighted) -68.4 dB
+
+## Part 1b: one splice at mid-file, run B started V samples early, splice point = argmin d'Qd over the V samples
+# predicted in-band noise if there were one splice every 2^20 samples (92.9 ms), mean over 6 positions (best .. worst)
+overlap V = 2^0 : -83.4 dB (-111.9 .. -78.0)
+overlap V = 2^8 : -86.6 dB (-116.2 .. -82.5)
+overlap V = 2^12: -86.6 dB (-116.4 .. -82.5)   measured minus predicted for the real spliced stream: -0.0 dB, -0.0 dB
+overlap V = 2^16: -86.6 dB (-116.6 .. -82.5)   measured minus predicted for the real spliced stream: -0.0 dB, -0.0 dB
+overlap V = 2^18: -86.6 dB (-116.7 .. -82.5)   measured minus predicted for the real spliced stream: -0.0 dB, -0.0 dB
+overlap V = 2^20: -86.6 dB (-116.8 .. -82.5)   measured minus predicted for the real spliced stream: -0.0 dB, -0.0 dB
+eigenvalues of Q re the largest, dB: 0 -50 -58 -109 -117 -168 -194
+
+## Part 2: the same NTF as a CIFF integrator chain, in-band noise of y - u
+a_1..a_7 = 0.8094 0.3229 0.08154 0.014 0.001628 0.0001187 4.181e-06
+CIFF binary64                               :  -210.5 dB  max|v| 1.11
+CIFF binary32                               :  -171.6 dB  max|v| 1.11
+CIFF binary32, input as a float pair        :  -171.6 dB  max|v| 1.11
+  + 1st integrator float-float              :  -207.8 dB  max|v| 1.11
+  + first 2 float-float                     :  -210.2 dB  max|v| 1.11
+  + first 3 float-float                     :  -210.7 dB  max|v| 1.12
+  + first 4 float-float                     :  -210.6 dB  max|v| 1.12
+  + all 7 float-float                       :  -211.0 dB  max|v| 1.11
+
+## Part 3: NTF = (1 - z^-1)^L, 24-bit output, input with F = 24 fractional bits, TPDF dither: prefix sums mod 1 LSB
+L = 1, dither none: outputs that differ from the sequential loop: 0 of 1048576
+L = 1, dither TPDF: outputs that differ from the sequential loop: 0 of 1048576
+L = 2, dither none: outputs that differ from the sequential loop: 0 of 1048576
+L = 2, dither TPDF: outputs that differ from the sequential loop: 0 of 1048576
+L = 5, dither none: outputs that differ from the sequential loop: 0 of 1048576
+L = 5, dither TPDF: outputs that differ from the sequential loop: 0 of 1048576
+L = 9, dither none: outputs that differ from the sequential loop: 0 of 1048576
+L = 9, dither TPDF: outputs that differ from the sequential loop: 0 of 1048576

@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT
+# An optional, pinned cross toolchain: 64-bit ARM programs and kernel modules built on an x86-64 PC, the same bytes every time. The ordinary
+# build (build.sh without --aarch64-tc) uses the computer's own compiler and does not read this file. toolchain.sh unpacks it: every package
+# below is checked by sha256 before one byte of it is unpacked, and the compiler that was unpacked must report the version line pinned here.
+#
+# It is Ubuntu 26.04's gcc 15.2.0 cross compiler, its binutils, glibc 2.43 and libstdc++ headers, as .deb files in $RECEIVER_DEBS (default
+# ~/.cache/zeeflow/debs; toolchain.sh --fetch downloads the missing ones there from DEB_SOURCES below).
+#
+# DEBS: "package version sha256 file".
+DEBS=(
+"binutils-aarch64-linux-gnu 2.46-3ubuntu2.1 59169d08541ae36312dff9582b49c2028d5a88d145c9a7723ed417f2fecbeac8 binutils-aarch64-linux-gnu_2.46-3ubuntu2.1_amd64.deb"
+"cpp-15-aarch64-linux-gnu 15.2.0-16ubuntu1cross1 6d46985f5bae862626ad607db4ed3523246dab31875612446001809a206b9086 cpp-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb"
+"g++-15-aarch64-linux-gnu 15.2.0-16ubuntu1cross1 988221ff508e6150282f535b404ebeeb2601875daf1acf5814bc66d3ff66e10e g++-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb"
+"gcc-15-aarch64-linux-gnu-base 15.2.0-16ubuntu1cross1 2ae4051f435110b2bd8a1d168205808b53b6209bdb12192755cbba153498e3e0 gcc-15-aarch64-linux-gnu-base_15.2.0-16ubuntu1cross1_amd64.deb"
+"gcc-15-aarch64-linux-gnu 15.2.0-16ubuntu1cross1 72bec95928dcd2a954ec9f5aa4a35fad9b43a0798e1dc2d515f9c864c9908d89 gcc-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb"
+"libc6-arm64-cross 2.43-2ubuntu2cross1 43dc16e207bfc1423088240c8ce7b6387acc48a21057b998d8f7bb95dca20253 libc6-arm64-cross_2.43-2ubuntu2cross1_all.deb"
+"libc6-dev-arm64-cross 2.43-2ubuntu2cross1 5057ab46f4bf3f4e2aa9f84745f903c26301c541fcce1704bc511aa4aadf7a1a libc6-dev-arm64-cross_2.43-2ubuntu2cross1_all.deb"
+"libgcc-15-dev-arm64-cross 15.2.0-16ubuntu1cross1 b5064dd69c4ca98f319084186530265f0cfbf4b97dabcebab2bb003928562dbf libgcc-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb"
+"libgcc-s1-arm64-cross 16-20260322-1ubuntu1cross1 3e274aeaf7e731520de6cfe1fae0b9c2b16f382e037892cd3f99f993d20cc903 libgcc-s1-arm64-cross_16-20260322-1ubuntu1cross1_all.deb"
+"libstdc++-15-dev-arm64-cross 15.2.0-16ubuntu1cross1 a88bc813f2bb86ca21b57018c405510bd3cc3d93202ae16d44561b619e16d66d libstdc++-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb"
+"libstdc++6-arm64-cross 16-20260322-1ubuntu1cross1 8ac715b2727a65ad55e6ffb282e3b44152ed5414fcaf93d314281db2b6091bc3 libstdc++6-arm64-cross_16-20260322-1ubuntu1cross1_all.deb"
+"linux-libc-dev-arm64-cross 7.0.0-13.13cross1 3752af8900d16be48d042b232b0dac75e47411305ecb486b544ac77eb8759ac4 linux-libc-dev-arm64-cross_7.0.0-13.13cross1_all.deb"
+)
+
+# The cross compiler is an x86-64 program. The libraries that decide what code it generates (GMP and MPFR do its constant folding,
+# ISL its loop scheduling, MPC its complex folding) are not the host's: HOST_LIB_DEBS are unpacked into the toolchain tree with the
+# cross packages, and every build runs the compiler with LD_LIBRARY_PATH=<tree>/usr/lib/x86_64-linux-gnu, so an Ubuntu update of the
+# host's copies changes nothing. HOST_LIBS pins the file of each in the unpacked tree (soname sha256 package version); toolchain.sh
+# checks those and that the loader resolves each, for cc1 and cc1plus, to that file. Still the host's: the loader, libc, libm and
+# libstdc++ (they run the compiler, they do not decide its output) and zlib and zstd (they only compress debug sections).
+# HOST_LIB_DEBS: "package version sha256 file".
+HOST_LIB_DEBS=(
+"libgmp10 2:6.3.0+dfsg-5ubuntu2 a9bbe9d4a4bcd5875bbd0f53e67c379bc881d1c1a80522d51dfb4b107cc31819 libgmp10_6.3.0+dfsg-5ubuntu2_amd64.deb"
+"libisl23 0.27-1build1 02ea5de2ab6ddba978606ad58647bf6371ea68c0ed63aa5d6d0d3b8c1fe77ea3 libisl23_0.27-1build1_amd64.deb"
+"libmpc3 1.3.1-3 a95c75b486f26fe8b140a632fd9e2883b7e2efc21f7586e155d27d2d2ff0ddc0 libmpc3_1.3.1-3_amd64.deb"
+"libmpfr6 4.2.2-3 74defa71b7f81d66b103afccfce750ad356976696b40c96c846ddc956fcfe937 libmpfr6_4.2.2-3_amd64.deb"
+)
+HOST_LIBS=(
+"libisl.so.23 cef5afa0bca3dee62939b617c48a194138f238de0f8a7e272fae9fead65374ef libisl23 0.27-1build1"
+"libmpc.so.3 1fedb101971828caa0701a5b04620bb35841c2df3bf427cad131ec355bc0b5cd libmpc3 1.3.1-3"
+"libmpfr.so.6 1aed080b3143049fbe016cd82cdc5fb47db386386556cc1bb37cfccc133c0fae libmpfr6 4.2.2-3"
+"libgmp.so.10 fda9699eef15deda5f1c626e9140377a7f5d88c41516a54278ac02429cb20fa5 libgmp10 2:6.3.0+dfsg-5ubuntu2"
+)
+
+# Where each .deb above comes from: "file URL". Ubuntu's versioned pool as snapshot.ubuntu.com keeps it at 20261201T000000Z (each sha256
+# above equals that snapshot's Packages entry, its InRelease checked against the Ubuntu archive key).
+DEB_SOURCES=(
+"binutils-aarch64-linux-gnu_2.46-3ubuntu2.1_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/b/binutils/binutils-aarch64-linux-gnu_2.46-3ubuntu2.1_amd64.deb"
+"cpp-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-15-cross/cpp-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb"
+"g++-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-15-cross/g%2B%2B-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb"
+"gcc-15-aarch64-linux-gnu-base_15.2.0-16ubuntu1cross1_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-15-cross/gcc-15-aarch64-linux-gnu-base_15.2.0-16ubuntu1cross1_amd64.deb"
+"gcc-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-15-cross/gcc-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64.deb"
+"libc6-arm64-cross_2.43-2ubuntu2cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/c/cross-toolchain-base/libc6-arm64-cross_2.43-2ubuntu2cross1_all.deb"
+"libc6-dev-arm64-cross_2.43-2ubuntu2cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/c/cross-toolchain-base/libc6-dev-arm64-cross_2.43-2ubuntu2cross1_all.deb"
+"libgcc-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-15-cross/libgcc-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb"
+"libgcc-s1-arm64-cross_16-20260322-1ubuntu1cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-16-cross/libgcc-s1-arm64-cross_16-20260322-1ubuntu1cross1_all.deb"
+"libstdc++-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-15-cross/libstdc%2B%2B-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb"
+"libstdc++6-arm64-cross_16-20260322-1ubuntu1cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-16-cross/libstdc%2B%2B6-arm64-cross_16-20260322-1ubuntu1cross1_all.deb"
+"linux-libc-dev-arm64-cross_7.0.0-13.13cross1_all.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/c/cross-toolchain-base/linux-libc-dev-arm64-cross_7.0.0-13.13cross1_all.deb"
+"libgmp10_6.3.0+dfsg-5ubuntu2_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gmp/libgmp10_6.3.0%2Bdfsg-5ubuntu2_amd64.deb"
+"libisl23_0.27-1build1_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/i/isl/libisl23_0.27-1build1_amd64.deb"
+"libmpc3_1.3.1-3_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/m/mpclib3/libmpc3_1.3.1-3_amd64.deb"
+"libmpfr6_4.2.2-3_amd64.deb https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/m/mpfr4/libmpfr6_4.2.2-3_amd64.deb"
+)
+
+# The first line of `--version` of the unpacked compiler (toolchain.sh and build.sh check it).
+GXX_AARCH64_VERSION="aarch64-linux-gnu-g++-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0"

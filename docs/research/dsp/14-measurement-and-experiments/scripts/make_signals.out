@@ -1,0 +1,19 @@
+01-silence                     44100 Hz    4.0 s peak -138.47, true peak -240.00 dBFS crest -600.00 dB
+02-tone-997Hz-1dBFS            44100 Hz    4.0 s peak   -1.00, true peak   -1.00 dBFS crest  3.01 dB
+02-tone-997Hz-10dBFS           44100 Hz    4.0 s peak  -10.00, true peak  -10.00 dBFS crest  3.01 dB
+02-tone-997Hz-20dBFS           44100 Hz    4.0 s peak  -20.00, true peak  -20.00 dBFS crest  3.01 dB
+02-tone-997Hz-60dBFS           44100 Hz    4.0 s peak  -60.00, true peak  -60.00 dBFS crest  3.01 dB
+02-tone-997Hz-90dBFS           44100 Hz    4.0 s peak  -89.98, true peak  -90.00 dBFS crest  3.01 dB
+02-tone-997Hz-120dBFS          44100 Hz    4.0 s peak -119.39, true peak -120.00 dBFS crest  3.01 dB
+03-tone-10kHz-3dBFS            44100 Hz    4.0 s peak   -3.00, true peak   -3.00 dBFS crest  3.01 dB
+04-twin-19k-20k-7dBFS          44100 Hz    4.0 s peak   -1.03, true peak   -1.03 dBFS crest  6.02 dB
+05-smpte-60-7k                 44100 Hz    4.0 s peak   -1.11, true peak   -1.11 dBFS crest  4.68 dB
+06-multitone32                 44100 Hz    4.0 s peak   -1.10, true peak   -1.10 dBFS crest 12.58 dB
+07-jtest-44k1                  44100 Hz    4.0 s peak   -6.02, true peak   -3.01 dBFS crest  0.00 dB
+08-sync-sweep-20-20k           44100 Hz    5.1 s peak   -3.00, true peak   -2.87 dBFS crest  3.96 dB
+09-noise-on-37Hz-a             44100 Hz    3.0 s peak   -0.82, true peak   -0.65 dBFS crest  7.73 dB
+10-noise-on-37Hz-b             44100 Hz    3.0 s peak   -1.23, true peak   -0.61 dBFS crest  7.33 dB
+12-noise-2k-on-37Hz            44100 Hz    3.0 s peak   -0.71, true peak   -0.71 dBFS crest  7.73 dB
+11-words-all-bits-stereo       44100 Hz   20.0 s peak   -1.00, true peak   -7.91 dBFS crest 18.23 dB
+20-raw-step-25Hz-176k4        176400 Hz    4.0 s peak  -12.04, true peak   -9.90 dBFS crest  0.00 dB
+check 04: tones at [19000.02 20000.64] Hz, [-7.05 -7.05] dBFS; highest other bin -179.5 dBFS

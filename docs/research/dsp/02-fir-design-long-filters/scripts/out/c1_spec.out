@@ -1,0 +1,77 @@
+# 1. the published candidate and the corrected one: passband 0-21,017 Hz, stopband from 22,050 Hz, fc 21,533.5 Hz
+long filter: N=1048559, latency 743.03 ms, step peak 1.0895; pre-ringing 0.75 7.53 67.53 220.06 342.44 449.14 609.69
+published (beta 28)        N=  12207 (  763.0/phase) beta= 28.0000: pass err  -259.7 dB, stop  -259.6 dB, latency   8.649 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -279.2)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.89 4.96 5.82 6.61 7.88
+law, exactly 260 dB        N=  12191 (  762.0/phase) beta= 28.0316: pass err  -259.5 dB, stop  -260.1 dB, latency   8.638 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -278.7)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.87 4.96 5.80 6.61 7.86
+  +2                       N=  12193 (  762.1/phase) beta= 28.0316: pass err  -259.5 dB, stop  -260.1 dB, latency   8.639 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -278.6)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.87 4.96 5.80 6.61 7.86
+  +4                       N=  12195 (  762.2/phase) beta= 28.0316: pass err  -259.5 dB, stop  -260.1 dB, latency   8.641 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -278.6)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.89 4.96 5.80 6.61 7.86
+  +8                       N=  12199 (  762.5/phase) beta= 28.0316: pass err  -259.7 dB, stop  -260.0 dB, latency   8.644 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -278.8)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.89 4.96 5.82 6.61 7.86
+  +16                      N=  12207 (  763.0/phase) beta= 28.0316: pass err  -260.0 dB, stop  -259.9 dB, latency   8.649 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -279.5)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.89 4.96 5.82 6.61 7.88
+# 2. response of the corrected C1 and of the long filter, dB
+     20000.0 Hz   C1    0.0000000   long    0.0000000    image at  24100.0 Hz: C1   -286.1
+     21000.0 Hz   C1   -0.0000000   long   -0.0000000    image at  23100.0 Hz: C1   -284.4
+     21017.0 Hz   C1   -0.0000000   long   -0.0000000    image at  23083.0 Hz: C1   -272.3
+     21020.0 Hz   C1   -0.0000000   long   -0.0000029    image at  23080.0 Hz: C1   -271.2
+     21025.0 Hz   C1   -0.0000000   long   -6.0205580    image at  23075.0 Hz: C1   -269.9
+     21030.0 Hz   C1   -0.0000000   long -129.4446273    image at  23070.0 Hz: C1   -269.5
+     21032.3 Hz   C1   -0.0000000   long -262.9970205    image at  23067.7 Hz: C1   -269.5
+     21050.0 Hz   C1   -0.0000000   long -272.6521248    image at  23050.0 Hz: C1   -276.9
+     21100.0 Hz   C1   -0.0000021   long -282.2316236    image at  23000.0 Hz: C1   -273.1
+     21200.0 Hz   C1   -0.0012642   long -288.9281275    image at  22900.0 Hz: C1   -269.4
+     21300.0 Hz   C1   -0.0623418   long -307.8640303    image at  22800.0 Hz: C1   -268.0
+     21400.0 Hz   C1   -0.7689418   long -294.9355269    image at  22700.0 Hz: C1   -267.4
+     21533.5 Hz   C1   -6.0205999   long -317.2794472    image at  22566.5 Hz: C1   -281.0
+     21600.0 Hz   C1  -12.1023577   long -321.8944184    image at  22500.0 Hz: C1   -265.8
+     21700.0 Hz   C1  -27.4271324   long -300.6763242    image at  22400.0 Hz: C1   -264.3
+     21800.0 Hz   C1  -52.4490758   long -315.5833255    image at  22300.0 Hz: C1   -265.5
+     21900.0 Hz   C1  -91.8170759   long -301.4576138    image at  22200.0 Hz: C1   -265.9
+     22000.0 Hz   C1 -160.7466086   long -300.9763796    image at  22100.0 Hz: C1   -260.8
+     22050.0 Hz   C1 -260.1306953   long -297.6654059    image at  22050.0 Hz: C1   -260.1
+     23000.0 Hz   C1 -273.0734660   long -324.8729281    image at  21100.0 Hz: C1     -0.0
+     24100.0 Hz   C1 -286.0172776   long -282.0303592    image at  20000.0 Hz: C1      0.0
+# 3. depth: same edges, other depths
+A = 100 dB                 N=   4387 (  274.2/phase) beta= 10.0790: pass err   -99.7 dB, stop  -100.1 dB, latency   3.108 ms, step peak 1.0896, diff from long filter on white input  -17.2 dB (below 21 kHz -118.5)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.59 1.66 2.38 2.84 3.08 3.11 3.11
+A = 120 dB                 N=   5349 (  334.4/phase) beta= 12.2980: pass err  -119.7 dB, stop  -119.8 dB, latency   3.790 ms, step peak 1.0896, diff from long filter on white input  -17.1 dB (below 21 kHz -138.6)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.62 1.80 2.64 3.19 3.57 3.78 3.79
+A = 140 dB                 N=   6319 (  395.0/phase) beta= 14.5266: pass err  -140.2 dB, stop  -140.0 dB, latency   4.477 ms, step peak 1.0896, diff from long filter on white input  -17.1 dB (below 21 kHz -159.0)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.62 1.92 2.87 3.52 3.98 4.33 4.48
+A = 160 dB                 N=   7291 (  455.8/phase) beta= 16.7635: pass err  -160.0 dB, stop  -160.0 dB, latency   5.166 ms, step peak 1.0896, diff from long filter on white input  -17.0 dB (below 21 kHz -179.6)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.64 2.01 3.06 3.80 4.35 4.80 5.17
+A = 180 dB                 N=   8267 (  516.8/phase) beta= 19.0074: pass err  -179.7 dB, stop  -180.0 dB, latency   5.857 ms, step peak 1.0896, diff from long filter on white input  -17.0 dB (below 21 kHz -198.8)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.64 2.10 3.24 4.08 4.68 5.22 5.84
+A = 200 dB                 N=   9245 (  577.9/phase) beta= 21.2569: pass err  -199.6 dB, stop  -200.0 dB, latency   6.550 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -218.5)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.20 3.43 4.31 4.98 5.61 6.42
+A = 220 dB                 N=  10225 (  639.1/phase) beta= 23.5113: pass err  -219.6 dB, stop  -220.0 dB, latency   7.245 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -238.6)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.26 3.59 4.54 5.28 5.96 6.93
+A = 240 dB                 N=  11207 (  700.5/phase) beta= 25.7697: pass err  -239.7 dB, stop  -239.9 dB, latency   7.941 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -258.7)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.36 3.73 4.75 5.54 6.28 7.42
+A = 260 dB                 N=  12191 (  762.0/phase) beta= 28.0316: pass err  -259.5 dB, stop  -260.1 dB, latency   8.638 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -278.7)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.87 4.96 5.80 6.61 7.86
+# 4. width: 260 dB, passband 21,017 Hz, stopband moved in towards the long filter
+width 1033 Hz              N=  12191 (  762.0/phase) beta= 28.0316: pass err  -259.5 dB, stop  -260.1 dB, latency   8.638 ms, step peak 1.0896, diff from long filter on white input  -16.9 dB (below 21 kHz -278.7)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.66 2.43 3.87 4.96 5.80 6.61 7.86
+width 700 Hz               N=  17989 ( 1124.4/phase) beta= 28.0316: pass err  -260.0 dB, stop  -260.0 dB, latency  12.747 ms, step peak 1.0896, diff from long filter on white input  -18.6 dB (below 21 kHz -281.0)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.69 3.15 5.42 7.08 8.39 9.61 11.53
+width 500 Hz               N=  25185 ( 1574.1/phase) beta= 28.0316: pass err  -260.0 dB, stop  -260.1 dB, latency  17.846 ms, step peak 1.0896, diff from long filter on white input  -20.1 dB (below 21 kHz -282.0)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.72 3.87 7.18 9.63 11.51 13.27 16.05
+width 300 Hz               N=  41973 ( 2623.4/phase) beta= 28.0316: pass err  -260.1 dB, stop  -260.1 dB, latency  29.742 ms, step peak 1.0896, diff from long filter on white input  -22.4 dB (below 21 kHz -284.4)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.74 5.02 10.93 15.25 18.55 21.63 26.47
+width 200 Hz               N=  62961 ( 3935.1/phase) beta= 28.0316: pass err  -260.0 dB, stop  -260.0 dB, latency  44.615 ms, step peak 1.0896, diff from long filter on white input  -24.4 dB (below 21 kHz -286.6)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.75 5.88 15.02 21.87 27.05 31.86 39.36
+width 100 Hz               N= 125919 ( 7870.0/phase) beta= 28.0316: pass err  -260.2 dB, stop  -260.1 dB, latency  89.228 ms, step peak 1.0895, diff from long filter on white input  -27.9 dB (below 21 kHz -289.7)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.75 6.92 24.98 40.10 51.28 61.53 77.50
+width 50 Hz                N= 251839 (15740.0/phase) beta= 28.0316: pass err  -260.3 dB, stop  -260.4 dB, latency 178.457 ms, step peak 1.0895, diff from long filter on white input  -32.1 dB (below 21 kHz -292.4)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.75 7.38 38.93 72.13 96.44 118.42 152.37
+width 25 Hz                N= 503675 (31479.8/phase) beta= 28.0316: pass err  -260.2 dB, stop  -260.2 dB, latency 356.912 ms, step peak 1.0895, diff from long filter on white input  -39.2 dB (below 21 kHz -294.4)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.75 7.50 54.63 126.52 179.69 227.00 299.19
+width 12.03 Hz             N=1046705 (65419.1/phase) beta= 28.0316: pass err  -260.9 dB, stop  -260.4 dB, latency 741.712 ms, step peak 1.0895, diff from long filter on white input  -44.0 dB (below 21 kHz -294.9)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.75 7.55 67.49 219.82 341.92 448.43 608.63
+# 5. removing what the long filter removes: passband 20,000, stopband 21,032 Hz
+20.0/21.032 kHz            N=  12203 (  762.8/phase) beta= 28.0316: pass err  -259.9 dB, stop  -260.0 dB, latency   8.647 ms, step peak 1.0895, diff from long filter on white input  -16.9 dB (below 21 kHz  -17.1)
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.70 2.45 3.91 4.98 5.81 6.62 7.89

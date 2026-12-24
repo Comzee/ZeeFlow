@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# shellcheck disable=SC2154  # interface, ip, mask, router, dns and ntpsrv are set by udhcpc
+# busybox udhcpc's event script of the UPnP renderer image: the lease's address, default route, DNS and time servers on
+# eth0. When the address changes, upmpdcli is stopped (its `zf-upnp-run` loop starts it again on the new address).
+log() { echo "dhcp: $*" >> /run/log/boot.log; }
+case "$1" in
+    deconfig)
+        # the address is gone: remember it was ours (a new lease of the same address must put it back, and is no change for upmpdcli)
+        ip -4 addr flush dev "$interface"
+        ip link set "$interface" up
+        [ ! -s /run/dhcp.ip ] || mv /run/dhcp.ip /run/dhcp.ip.prev ;;
+    bound | renew)
+        new="$ip/${mask:-24}"
+        old=$(cat /run/dhcp.ip 2> /dev/null || cat /run/dhcp.ip.prev 2> /dev/null)
+        if ! ip -4 addr show dev "$interface" | grep -q "inet $new "; then
+            ip -4 addr flush dev "$interface"
+            ip addr add "$new" dev "$interface"
+        fi
+        if [ -n "$router" ]; then
+            ip route replace default via "${router%% *}" dev "$interface"
+        fi
+        : > /run/resolv.conf.new
+        for d in $dns; do echo "nameserver $d" >> /run/resolv.conf.new; done
+        mv /run/resolv.conf.new /run/resolv.conf
+        echo "$ntpsrv" > /run/dhcp.ntp
+        echo "$new" > /run/dhcp.ip; rm -f /run/dhcp.ip.prev
+        if [ "$old" != "$new" ]; then
+            log "$1 $new via ${router:-none}"
+            [ -z "$old" ] || killall upmpdcli 2> /dev/null
+        fi ;;
+esac
+exit 0

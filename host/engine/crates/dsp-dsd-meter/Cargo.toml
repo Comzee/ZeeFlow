@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dsd-meter"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Measures one-bit DSD modulators: noise, tones, repeatable error, stability, recovery, edges, speed"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+rustfft = "6.4"

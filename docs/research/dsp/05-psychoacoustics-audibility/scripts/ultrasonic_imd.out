@@ -1,0 +1,17 @@
+A. two tones at -20 dBFS each (e.g. 25 and 26 kHz): audible-band products, dBFS
+  good amplifier (HD2 -90, HD3 -100 dB at FS): f2-f1  -124.0 dBFS, 2f1-f2 (24 kHz, stays ultrasonic here)  -150.5 dBFS
+  typical DAC/preamp (HD2 -110, HD3 -110): f2-f1  -144.0 dBFS, 2f1-f2 (24 kHz, stays ultrasonic here)  -160.5 dBFS
+  tweeter driven near its limit at ultrasound (HD2 -40, HD3 -50): f2-f1   -74.0 dBFS, 2f1-f2 (24 kHz, stays ultrasonic here)  -100.5 dBFS
+  tweeter, moderate (HD2 -50, HD3 -60): f2-f1   -84.0 dBFS, 2f1-f2 (24 kHz, stays ultrasonic here)  -110.5 dBFS
+  simulation check, HD2 -40 dB: 1 kHz product   -74.0 dBFS (analytic -74.0)
+
+B. ultrasonic noise band: second-order products falling in 0-20 kHz, dB re FS sine
+  strong shaper noise (a stress case), -60 dBFS rms over 200-350 kHz; HD2 -90 dB:  -213.0 dB
+  strong shaper noise (a stress case), -60 dBFS rms over 200-350 kHz; HD2 -60 dB:  -183.0 dB
+  strong shaper noise (a stress case), -60 dBFS rms over 200-350 kHz; HD2 -40 dB:  -163.0 dB
+  DSD64-class noise, about -40 dBFS rms over 30-100 kHz (order-of-magnitude assumption); HD2 -90 dB:  -170.1 dB
+  DSD64-class noise, about -40 dBFS rms over 30-100 kHz (order-of-magnitude assumption); HD2 -60 dB:  -140.1 dB
+  DSD64-class noise, about -40 dBFS rms over 30-100 kHz (order-of-magnitude assumption); HD2 -40 dB:  -120.1 dB
+  hi-res music ultrasonics, -30 dBFS rms over 20-40 kHz (loud cymbal-like, assumption); HD2 -90 dB:  -147.0 dB
+  hi-res music ultrasonics, -30 dBFS rms over 20-40 kHz (loud cymbal-like, assumption); HD2 -60 dB:  -117.0 dB
+  hi-res music ultrasonics, -30 dBFS rms over 20-40 kHz (loud cymbal-like, assumption); HD2 -40 dB:   -97.0 dB

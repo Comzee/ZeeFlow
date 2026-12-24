@@ -1,0 +1,87 @@
+1a. beta = 36.03125: D = 2 beta/pi = 22.94, law -330.5 dB (reported: at least 327.43 after packing, -330 class)
+1b. the 'half the taps' claim: preserved edge 0.9070 of Nyquist, same window; worst of 24 frequencies at and past the stop edge
+    3841 taps, D=22.32, centred on Nyquist, stop edge mirrored above it  stop  -319.2 dB  pass  -319.5 dB  law  -321.9  copies input samples: yes
+    7681 taps, D=22.32, stop edge AT Nyquist                             stop  -320.4 dB  pass  -320.5 dB  law  -321.9  copies input samples: no
+    3841 taps, D=11.16, stop edge AT Nyquist, no extra taps              stop  -166.0 dB  pass  -166.1 dB  law  -166.7  copies input samples: no
+1c. taps for a Kaiser design by the law, x16 (centred on Nyquist)
+     260 dB: D  17.85 beta   28.04   20/22.05k    3072  21/22.05k    5998  98.09%   14954  99.4385%   50868
+     320 dB: D  22.18 beta   34.84   20/22.05k    3817  21/22.05k    7452  98.09%   18580  99.4385%   63202
+     330 dB: D  22.90 beta   35.98   20/22.05k    3941  21/22.05k    7695  98.09%   19185  99.4385%   65261
+     401 dB: D  28.04 beta   44.05   20/22.05k    4826  21/22.05k    9422  98.09%   23491  99.4385%   79906
+     745 dB: D  53.05 beta   83.33   20/22.05k    9130  21/22.05k   17825  98.09%   44441  99.4385%  151172
+     990 dB: D  70.92 beta  111.40   20/22.05k   12205  21/22.05k   23828  98.09%   59406  99.4385%  202077
+    1000 dB: D  71.65 beta  112.54   20/22.05k   12330  21/22.05k   24073  98.09%   60018  99.4385%  204157
+2. binary64 kernels built three ways: their error spectrum (built minus 80-bit kernel), dB re passband
+   (last figure: worst case with the design's own ripple added; reported leakage -330.26, -330.68, -325.36, not given)
+        taps construction                             max       rms     +design   taps at input samples exactly 0
+        4097 ordinary: sin(pi k/16) in double      -296.5    -306.4      -296.4   no
+        4097 sine reduced mod 32, numpy I0         -298.1    -306.6      -298.1   yes
+        4097 sine reduced mod 32, I0 by series     -296.1    -305.0      -296.0   yes
+        4097 80-bit, rounded once                  -332.7    -339.9      -330.2   yes
+       19777 ordinary: sin(pi k/16) in double      -284.7    -302.5      -284.7   no
+       19777 sine reduced mod 32, numpy I0         -295.1    -304.3      -295.1   yes
+       19777 sine reduced mod 32, I0 by series     -293.9    -303.0      -293.8   yes
+       19777 80-bit, rounded once                  -331.4    -339.4      -328.6   yes
+       65537 ordinary: sin(pi k/16) in double      -275.5    -304.5      -275.5   no
+       65537 sine reduced mod 32, numpy I0         -296.1    -305.4      -296.0   yes
+       65537 sine reduced mod 32, I0 by series     -295.1    -304.9      -295.0   yes
+       65537 80-bit, rounded once                  -331.9    -340.5      -325.6   yes
+     1048577 ordinary: sin(pi k/16) in double      -251.5    -298.5      -251.5   no
+     1048577 sine reduced mod 32, numpy I0         -296.9    -306.1      -296.7   yes
+     1048577 sine reduced mod 32, I0 by series     -299.0    -306.6      -298.8   yes
+     1048577 80-bit, rounded once                  -331.3    -340.6      -325.2   yes
+3a. products of a-bit by b-bit signed digits that always fit a sum below 2^53: 2^(55-a-b)
+   20x20: 32768  21x21: 8192  22x22: 2048  24x21: 1024  23x23: 512  24x24: 128  26x26: 8
+3b. real taps, 22-bit digits: worst case by count, by coefficient column, and the convolution itself (binary64 dot products against Python integers)
+    23841 taps, 1490 per phase, Q65 x Q87, 12 digit pairs: by count 2^52.54, by column 2^51.54 -> proven exact; recombined result identical to the integer sum
+    48417 taps, 3026 per phase, Q127 x Q127, 36 digit pairs: by count 2^53.56, by column 2^52.53 -> proven exact; recombined result identical to the integer sum
+    60019 taps, 3752 per phase, Q168 x Q168, 64 digit pairs: by count 2^53.87, by column 2^52.85 -> proven exact; recombined result identical to the integer sum
+    65537 taps, 4096 per phase, Q168 x Q168, 64 digit pairs: by count 2^54.00, by column 2^52.99 -> proven exact; recombined result identical to the integer sum
+   131073 taps, 8192 per phase, Q168 x Q168, 64 digit pairs: by count 2^55.00, by column 2^53.97 -> NOT proven; recombined result identical to the integer sum
+4a. displacement formulas against the root actually moved (in input samples, dB): output samples rounded to F bits; signal of 6 sines
+   F= 52: waveform rms  -323.9 dBFS;  crossing  -312.3 (formula off by 1e-14); crest  -297.3 (formula off by 6e-14); max slope  -268.0 (formula off by 3e-13)
+   F= 65: waveform rms  -402.5 dBFS;  crossing  -385.9 (formula off by 5e-19); crest  -387.9 (formula off by 6e-18); max slope  -343.6 (formula off by 3e-16)
+   F= 88: waveform rms  -541.2 dBFS;  crossing  -540.8 (formula off by 8e-26); crest  -520.3 (formula off by 3e-25); max slope  -487.3 (formula off by 1e-23)
+   F=127: waveform rms  -775.2 dBFS;  crossing  -766.7 (formula off by 4e-39); crest  -748.4 (formula off by 7e-37); max slope  -745.0 (formula off by 6e-35)
+   F=168: waveform rms -1022.5 dBFS;  crossing -1017.1 (formula off by 4e-51); crest  -992.7 (formula off by 8e-49); max slope  -981.9 (formula off by 2e-47)
+4b. fraction bits for a -330 dB target, one rounding of the output samples at 768 kHz (white error to 384 kHz), sine of amplitude 0.5 at f; +1 for the sign
+   waveform rms: 53.0 + 1
+   f = 20000 Hz: crossing 52.6, crest 56.1, max slope 60.0
+   f = 10000 Hz: crossing 53.6, crest 58.1, max slope 63.0
+   f =  5000 Hz: crossing 54.6, crest 60.1, max slope 66.0
+   f =  2000 Hz: crossing 56.0, crest 62.7, max slope 70.0
+   f =  1000 Hz: crossing 57.0, crest 64.7, max slope 73.0
+   f =   500 Hz: crossing 58.0, crest 66.7, max slope 76.0
+5. error of a finite Nyquist-centred filter against the ideal interpolation, as a share of the signal's energy inside the transition band
+   19,777 taps, 98.09 %         transition 0.0191 of Nyquist (421 Hz at 44.1k); error = energy in it -14.2 dB -> an error of -65.3 dB means -51.1 dB of the energy lies there
+   65,537 taps, 99.44 %         transition 0.0056 of Nyquist (123 Hz at 44.1k); error = energy in it -14.1 dB -> an error of -65.3 dB means -51.2 dB of the energy lies there
+   1,048,577 taps               transition 0.0004 of Nyquist (8 Hz at 44.1k); error = energy in it -14.6 dB -> an error of -65.3 dB means -50.7 dB of the energy lies there
+   60,019 taps, -990 dB class   transition 0.0191 of Nyquist (421 Hz at 44.1k); error = energy in it -16.6 dB -> an error of -65.3 dB means -48.7 dB of the energy lies there
+   music-like spectrum (falling 6 dB/octave, and 2.2 dB/kHz above 2 kHz), relative error:
+     full band          4097 taps -97.7; 19777 taps -104.9; 65537 taps -110.5; 1048577 taps -129.5; 60019 taps -107.4
+     limited to 20 kHz  4097 taps -317.0; 19777 taps -316.9; 65537 taps -318.8; 1048577 taps -320.8; 60019 taps -317.4
+     (binary64 evaluation of the responses: figures near -310 are its floor)
+6. Kaiser against equiripple at the same edges and about the same peak ripple, x4 from 48 kHz: largest error before the pulse, dB re its peak
+    70 dB: Kaiser 189 taps ripple -70.3, equiripple 173 taps ripple -70.9; smooth pulse, little energy near the edge  -109.0 against -78.5: 30.5 dB
+    70 dB: Kaiser 189 taps ripple -70.3, equiripple 173 taps ripple -70.9; burst near the edge (20.6 kHz +- 0.5)      -78.7 against -76.8: 1.9 dB
+    85 dB: Kaiser 233 taps ripple -84.1, equiripple 213 taps ripple -84.5; smooth pulse, little energy near the edge  -106.7 against -91.6: 15.1 dB
+    85 dB: Kaiser 233 taps ripple -84.1, equiripple 213 taps ripple -84.5; burst near the edge (20.6 kHz +- 0.5)      -93.3 against -89.8: 3.5 dB
+   100 dB: Kaiser 277 taps ripple -96.0, equiripple 249 taps ripple -95.7; smooth pulse, little energy near the edge  -136.5 against -101.8: 34.7 dB
+   100 dB: Kaiser 277 taps ripple -96.0, equiripple 249 taps ripple -95.7; burst near the edge (20.6 kHz +- 0.5)      -102.3 against -99.6: 2.7 dB
+7. which binary64 step costs a Kaiser kernel its accuracy: everything in 80 bits except one step; error spectrum max / rms, dB
+      65537 taps, beta 36.0, sine and its argument in double          -275.5 /   -311.4
+      65537 taps, beta 36.0, window argument r rounded to double      -299.3 /   -308.0
+      65537 taps, beta 36.0, I0 value rounded to double               -330.3 /   -337.7
+      65537 taps, beta 36.0, finished tap rounded once                -331.9 /   -340.5
+    1048577 taps, beta 36.1, sine and its argument in double          -251.5 /   -299.5
+    1048577 taps, beta 36.1, window argument r rounded to double      -297.4 /   -306.1
+    1048577 taps, beta 36.1, I0 value rounded to double               -323.9 /   -336.9
+    1048577 taps, beta 36.1, finished tap rounded once                -331.3 /   -340.6
+    1048577 taps, beta 20.0, sine and its argument in double          -249.0 /   -298.2
+    1048577 taps, beta 20.0, window argument r rounded to double      -314.4 /   -327.8
+    1048577 taps, beta 20.0, I0 value rounded to double               -331.3 /   -340.0
+    1048577 taps, beta 20.0, finished tap rounded once                -332.1 /   -340.6
+8. what would make each kind of figure read -990 dB at x16, 98.09 % edge (from the ladder's own offsets; inference)
+   waveform rms                                                     D 71.6, beta 112.5, 60019 taps;  168.7-bit words -> 8 digits of 22 bits (64 pairs), column bound about 2^52.87
+   crest timing (54.5 dB worse than the waveform in his Q128 row)   D 75.6, beta 118.8, 63351 taps;  177.7-bit words -> 9 digits of 22 bits (81 pairs), column bound about 2^52.95
+   kernel design bound only                                         D 70.9, beta 111.4, 59407 taps;

@@ -1,0 +1,85 @@
+# minphase_methods.py output (computed here)
+
+## A. Spectral-factor methods on G = |H|^2 (fp=0.2268, fs=0.2500 cycles/sample)
+M = length of the minimum-phase factor h; G has 2M-1 taps. err = max | |H|^2 - G | / max G
+
+M=32: G stopband -22.3 dB, G passband ripple 0.6783 dB
+  roots : err 6.28e-09  ripple 0.3391 dB  stopband -11.2 dB  (0.00 s)
+  cep-G nfft=16xM: err 1.56e-03  ripple 0.3408 dB  stopband -11.2 dB  (0.00 s)
+  cep-G nfft=64xM: err 1.10e-05  ripple 0.3392 dB  stopband -11.2 dB  (0.00 s)
+  cep-G nfft=256xM: err 4.80e-05  ripple 0.3393 dB  stopband -11.2 dB  (0.00 s)
+  cep-G nfft=4096xM: err 1.46e-08  ripple 0.3391 dB  stopband -11.2 dB  (0.02 s)
+  bauer n=2xM: err 7.31e-03  ripple 0.3348 dB  stopband -10.8 dB  (0.00 s)
+  bauer n=8xM: err 5.25e-04  ripple 0.3386 dB  stopband -11.1 dB  (0.00 s)
+  bauer n=32xM: err 3.64e-05  ripple 0.3391 dB  stopband -11.1 dB  (0.04 s)
+  wilson: 59 Newton steps, err 5.07e-08  ripple 0.3391 dB  stopband -11.2 dB  (0.01 s)
+
+M=64: G stopband -44.0 dB, G passband ripple 0.0550 dB
+  roots : err 8.47e-04  ripple 0.0275 dB  stopband -22.0 dB  (0.01 s)
+  cep-G nfft=16xM: err 1.13e-04  ripple 0.0274 dB  stopband -22.0 dB  (0.00 s)
+  cep-G nfft=64xM: err 8.69e-06  ripple 0.0275 dB  stopband -22.0 dB  (0.00 s)
+  cep-G nfft=256xM: err 2.46e-07  ripple 0.0275 dB  stopband -22.0 dB  (0.00 s)
+  cep-G nfft=4096xM: err 1.04e-08  ripple 0.0275 dB  stopband -22.0 dB  (0.02 s)
+  bauer n=2xM: err 5.65e-03  ripple 0.0290 dB  stopband -20.7 dB  (0.00 s)
+  bauer n=8xM: err 3.02e-04  ripple 0.0275 dB  stopband -21.9 dB  (0.01 s)
+  bauer n=32xM: err 2.00e-05  ripple 0.0275 dB  stopband -22.0 dB  (0.36 s)
+  wilson: 59 Newton steps, err 7.21e-08  ripple 0.0275 dB  stopband -22.0 dB  (0.01 s)
+
+M=128: G stopband -87.0 dB, G passband ripple 0.0004 dB
+  roots : err 3.64e+26  ripple 0.1659 dB  stopband 265.6 dB  (0.04 s)
+  cep-G nfft=16xM: err 6.27e-05  ripple 0.0003 dB  stopband -43.4 dB  (0.00 s)
+  cep-G nfft=64xM: err 1.66e-05  ripple 0.0002 dB  stopband -43.5 dB  (0.00 s)
+  cep-G nfft=256xM: err 2.35e-08  ripple 0.0002 dB  stopband -43.5 dB  (0.00 s)
+  cep-G nfft=4096xM: err 2.98e-09  ripple 0.0002 dB  stopband -43.5 dB  (0.06 s)
+  bauer n=2xM: err 1.18e-03  ripple 0.0013 dB  stopband -42.0 dB  (0.00 s)
+  bauer n=8xM: err 1.30e-04  ripple 0.0003 dB  stopband -43.2 dB  (0.04 s)
+  bauer n=32xM: err 8.90e-06  ripple 0.0002 dB  stopband -43.5 dB  (4.99 s)
+  wilson: 59 Newton steps, err 4.16e-09  ripple 0.0002 dB  stopband -43.5 dB  (0.02 s)
+
+M=256: G stopband -166.7 dB, G passband ripple 0.0000 dB
+  roots : err 1.17e+33  ripple 6018.0618 dB  stopband 330.7 dB  (0.26 s)
+  cep-G nfft=16xM: err 1.62e-05  ripple 0.0000 dB  stopband -83.4 dB  (0.00 s)
+  cep-G nfft=64xM: err 9.90e-07  ripple 0.0000 dB  stopband -83.4 dB  (0.00 s)
+  cep-G nfft=256xM: err 2.62e-06  ripple 0.0000 dB  stopband -83.4 dB  (0.01 s)
+  cep-G nfft=4096xM: err 4.39e-09  ripple 0.0000 dB  stopband -83.4 dB  (0.13 s)
+  bauer n=2xM: err 2.91e-03  ripple 0.0004 dB  stopband -62.5 dB  (0.01 s)
+  bauer n=8xM: err 5.26e-05  ripple 0.0000 dB  stopband -82.6 dB  (0.35 s)
+  wilson: 59 Newton steps, err 1.38e-08  ripple 0.0000 dB  stopband -83.4 dB  (0.11 s)
+
+M=512: G stopband -288.1 dB, G passband ripple 0.0000 dB
+  roots : err 2.97e+34  ripple 6034.4175 dB  stopband 344.7 dB  (1.42 s)
+  cep-G nfft=16xM: err 1.26e-04  ripple 0.0004 dB  stopband -144.4 dB  (0.00 s)
+  cep-G nfft=64xM: err 8.20e-07  ripple 0.0000 dB  stopband -144.3 dB  (0.00 s)
+  cep-G nfft=256xM: err 3.14e-06  ripple 0.0000 dB  stopband -144.4 dB  (0.01 s)
+  cep-G nfft=4096xM: err 7.72e-07  ripple 0.0000 dB  stopband -144.4 dB  (0.25 s)
+  wilson: 59 Newton steps, err 2.64e-04  ripple 0.0008 dB  stopband -143.5 dB  (0.68 s)
+
+M=1024: G stopband -288.6 dB, G passband ripple 0.0000 dB
+  cep-G nfft=16xM: err 3.68e-05  ripple 0.0001 dB  stopband -144.5 dB  (0.00 s)
+  cep-G nfft=64xM: err 2.11e-04  ripple 0.0005 dB  stopband -144.5 dB  (0.01 s)
+  cep-G nfft=256xM: err 7.87e-07  ripple 0.0000 dB  stopband -144.5 dB  (0.02 s)
+  cep-G nfft=4096xM: err 5.93e-07  ripple 0.0000 dB  stopband -144.5 dB  (0.64 s)
+
+## B. Lengths: minimum phase through |H|^2 against an ordinary linear-phase design, same specs
+target: passband ripple <= rp dB (peak-to-peak), stopband <= -A dB, fp=0.20, fs=0.25 cycles/sample
+(wider than section A so that remez converges on G; the ratio, not the length, is the result)
+  rp 0.1 dB, A 60 dB: linear-phase N = 59; min-phase via |H|^2: M = 47; ratio 0.797
+  rp 0.1 dB, A 80 dB: linear-phase N = 71; min-phase via |H|^2: M = 57; ratio 0.803
+  rp 0.01 dB, A 80 dB: linear-phase N = 85; min-phase via |H|^2: M = 67; ratio 0.788
+  rp 0.05 dB, A 90 dB: linear-phase N = 81; min-phase via |H|^2: M = 67; ratio 0.827
+  rp 0.01 dB, A 100 dB: linear-phase N = 97; min-phase via |H|^2: M = None; ratio n/a (remez did not converge on G: weight 4dp/ds^2 = 2.3e+07)
+
+## C. The |H| route (cepstrum of an ordinary design) and its truncation
+linear-phase N=255: ripple 0.0019 dB, stopband -118.9 dB
+  nfft=1024 (4xN): truncated to N: ripple 0.1108 dB stopband -111.1 dB; energy beyond N: -22.2 dB
+  nfft=4096 (16xN): truncated to N: ripple 0.0042 dB stopband -118.2 dB; energy beyond N: -39.8 dB
+  nfft=16384 (64xN): truncated to N: ripple 0.0020 dB stopband -118.9 dB; energy beyond N: -52.8 dB
+  nfft=65536 (257xN): truncated to N: ripple 0.0019 dB stopband -118.8 dB; energy beyond N: -74.6 dB
+  nfft=1048576 (4112xN): truncated to N: ripple 0.0019 dB stopband -118.9 dB; energy beyond N: -91.6 dB
+  partial energy E(n)/E of linear vs min phase (n in samples): 
+    n=2: linear 0.0000  min 0.0001
+    n=5: linear 0.0000  min 0.0883
+    n=10: linear 0.0000  min 0.6909
+    n=20: linear 0.0000  min 0.8801
+    n=50: linear 0.0000  min 0.9782
+    n=127: linear 0.2612  min 0.9998

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PS1="$(hostname)# "
+echo "ZeeFlow UPnP renderer. 'zf-upnp' lists the commands; 'zf-upnp status' shows what runs."

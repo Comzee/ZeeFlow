@@ -1,0 +1,68 @@
+0. weighting of white noise, 20 Hz-20 kHz: A -2.05 dB, CCIR-2k (the analyser's default) 1.67 dB, A on top of CCIR-2k -0.26 dB more
+   A-weighted minus unweighted, all noise: -2.05 dB
+   A-weighted minus unweighted, 70 % distortion at 2-5 kHz: 0.33 dB
+R26 noise in 20 kHz, high case: 7.57 uV rms, density 53.5 nV/rtHz (if white)
+R26 noise in 20 kHz, low case: 4.46 uV rms, density 31.5 nV/rtHz (if white)
+
+1. instrument noise against the DAC's own (20 kHz)
+  Cosmos ADC DM, 5.3 V range, stereo, grade B (126 dBA)      3.34 uV  reads high by  0.77 dB (high case),  1.94 dB (low case)
+  Cosmos ADC DM, 5.3 V range, mono, grade B (129 dBA)        2.37 uV  reads high by  0.41 dB (high case),  1.08 dB (low case)
+  RME ADI-2 Pro, +19 dBu range (120 dB unw.)                 6.90 uV  reads high by  2.63 dB (high case),  5.31 dB (low case)
+  Focusrite Scarlett 2i2 4th gen, +22 dBu (115.5 dBA)       20.61 uV  reads high by  9.25 dB (high case), 13.50 dB (low case)
+  MOTU M4 line input, +18 dBu (115 dBA)                     13.77 uV  reads high by  6.35 dB (high case), 10.23 dB (low case)
+  QA403, full scale 18 dBV (table 3)                         6.10 uV  reads high by  2.17 dB (high case),  4.58 dB (low case)
+  QA403, full scale 24 dBV (table 3)                        71.40 uV  reads high by 19.54 dB (high case), 24.11 dB (low case)
+  APx555B, spec 1.0 uV (low range / notch path)              1.00 uV  reads high by  0.08 dB (high case),  0.21 dB (low case)
+  Cosmos ADC behind APU notch (0.95 uV A -> 1.2 uV)          1.20 uV  reads high by  0.11 dB (high case),  0.30 dB (low case)
+
+2. flat TPDF at 705.6k against the DAC's own noise (white to 352.8 kHz assumed)
+  TPDF 24 bit   in 0-20 kHz  -153.9 dBFS =    0.100 uV; raises the audio band by 0.0008 dB (low case 0.0022)
+  TPDF 20 bit   in 0-20 kHz  -129.9 dBFS =    1.606 uV; raises the audio band by 0.1912 dB (low case 0.5301)
+  TPDF 16 bit   in 0-20 kHz  -105.8 dBFS =   25.690 uV; raises the audio band by 10.9771 dB (low case 15.3445)
+
+3. capture length to resolve a change of D dB in a noise band B (3 sigma, two equal captures)
+  D 1.00 dB, B   1000 Hz:      0.34 s each
+  D 1.00 dB, B  20000 Hz:      0.02 s each
+  D 1.00 dB, B 100000 Hz:      0.00 s each
+  D 0.50 dB, B   1000 Hz:      1.36 s each
+  D 0.50 dB, B  20000 Hz:      0.07 s each
+  D 0.50 dB, B 100000 Hz:      0.01 s each
+  D 0.10 dB, B   1000 Hz:     33.95 s each
+  D 0.10 dB, B  20000 Hz:      1.70 s each
+  D 0.10 dB, B 100000 Hz:      0.34 s each
+  D 0.02 dB, B   1000 Hz:    848.77 s each
+  D 0.02 dB, B  20000 Hz:     42.44 s each
+  D 0.02 dB, B 100000 Hz:      8.49 s each
+
+4. a steady line below the noise: capture length for a 10 dB peak over the bin noise (BH4 window, ENBW 2)
+  line -120 dBFS (5.000 uV):    0.00274 s
+  line -130 dBFS (1.581 uV):     0.0274 s
+  line -140 dBFS (0.500 uV):      0.274 s
+  line -150 dBFS (0.158 uV):       2.74 s
+  line -160 dBFS (0.050 uV):       27.4 s
+  the C19 divider's line, -119.2 dBc on a -3 dBFS tone, through the Scarlett: 0.032 s; twin-tone products at -100 dBc: 0.00097 s
+
+5. cross-spectrum of two ADCs on one output: rejection of the ADCs' own noise after m averages, 5 log10(m)
+  m=    10: 5 dB
+  m=   100: 10 dB
+  m=  1000: 15 dB
+  m= 10000: 20 dB
+  Monte Carlo, DUT 20 dB below each ADC, m=100: mean 0.0152 (true 0.0100), 1 sigma per bin 0.0749
+  Monte Carlo, DUT 20 dB below each ADC, m=1000: mean 0.0101 (true 0.0100), 1 sigma per bin 0.0228
+   ES9822PRO stopband (data sheet): fast filters -96 to -115 dB from 0.54 fs = 415 kHz, slow ones -81 to -83 dB from 0.81 fs = 622 kHz at 768 kHz
+
+6. images of a 705.6k zero-order hold and where a 768k ADC would fold them
+  tone  1000: image  704600 Hz at -57.0 dBc; aliases to  63400 Hz unless the ADC's filter stops it
+  tone  1000: image  706600 Hz at -57.0 dBc; aliases to  61400 Hz unless the ADC's filter stops it
+  tone 10000: image  695600 Hz at -36.8 dBc; aliases to  72400 Hz unless the ADC's filter stops it
+  tone 10000: image  715600 Hz at -37.1 dBc; aliases to  52400 Hz unless the ADC's filter stops it
+  tone 20000: image  685600 Hz at -30.7 dBc; aliases to  82400 Hz unless the ADC's filter stops it
+  tone 20000: image  725600 Hz at -31.2 dBc; aliases to  42400 Hz unless the ADC's filter stops it
+  44.1k NOS tone  1000: image  43100 at -32.7 dBc
+  44.1k NOS tone  1000: image  45100 at -33.1 dBc
+  44.1k NOS tone  1000: image  87200 at -38.8 dBc
+  44.1k NOS tone  1000: image 351800 at -50.9 dBc
+  44.1k NOS tone 20000: image  24100 at -1.6 dBc
+  44.1k NOS tone 20000: image  64100 at -10.1 dBc
+  44.1k NOS tone 20000: image  68200 at -10.7 dBc
+  44.1k NOS tone 20000: image 332800 at -24.4 dBc

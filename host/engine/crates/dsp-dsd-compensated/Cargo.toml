@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dsd-compensated"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "One-bit DSD modulators, fifth and seventh order, with a compensated quantiser and a search over 1 to 8 bit streams"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+
+[dev-dependencies]
+dsp-dsd-meter = { path = "../dsp-dsd-meter" }

@@ -1,0 +1,27 @@
+offset check (0 = the minimum window and the smoother are aligned): 0
+1. two-rate limiter: peak above the threshold at the output, dB (one-rate limiter first)
+  clipped at 44.1k, content to 22.05 kHz: before +2.42 dB
+   window 0.25 ms: one rate +0.0000; two rates +0.0236 (0.0292 % of samples); after a second pass +0.0005; in-band error -34.4 / -34.4 dB
+   window  0.5 ms: one rate +0.0000; two rates +0.0028 (0.0043 % of samples); after a second pass +0.0000; in-band error -33.0 / -33.0 dB
+   window    1 ms: one rate +0.0000; two rates +0.0005 (0.0014 % of samples); after a second pass +0.0000; in-band error -31.2 / -31.2 dB
+   window    2 ms: one rate +0.0000; two rates +0.0002 (0.0002 % of samples); after a second pass +0.0000; in-band error -29.3 / -29.3 dB
+   window    5 ms: one rate +0.0000; two rates +0.0000 (0.0000 % of samples); after a second pass +0.0000; in-band error -26.8 / -26.8 dB
+  the same, low-passed to 19-20 kHz: before +2.79 dB
+   window 0.25 ms: one rate +0.0000; two rates +0.0073 (0.0143 % of samples); after a second pass +0.0001; in-band error -34.9 / -34.9 dB
+   window  0.5 ms: one rate +0.0000; two rates +0.0010 (0.0033 % of samples); after a second pass +0.0000; in-band error -33.5 / -33.5 dB
+   window    1 ms: one rate +0.0000; two rates +0.0002 (0.0005 % of samples); after a second pass +0.0000; in-band error -31.8 / -31.8 dB
+   window    2 ms: one rate +0.0000; two rates +0.0001 (0.0000 % of samples); after a second pass +0.0000; in-band error -29.8 / -29.8 dB
+   window    5 ms: one rate +0.0000; two rates +0.0000 (0.0000 % of samples); after a second pass +0.0000; in-band error -27.0 / -27.0 dB
+2. real masters over 0 dBFS true peak
+  33 excerpts
+  excerpt true peak dB           median    0.241  p10    0.095  p90    1.337  max    3.540
+  samples over %                 median    0.015  p10    0.001  p90    0.169  max    1.654
+  lim 1 ms err                   median  -59.597  p10  -71.682  p90  -41.260  max  -30.488
+  duty %                         median    1.211  p10    0.082  p90    9.674  max   20.794
+  lim 5 ms err                   median  -55.574  p10  -67.920  p90  -37.349  max  -26.525
+  duty %                         median    4.892  p10    0.393  p90   23.461  max   54.581
+  lim 1 ms + 50 ms release err   median  -49.529  p10  -61.634  p90  -34.380  max  -23.016
+  duty %                         median   47.499  p10    7.530  p90   91.363  max   98.609
+  hard clip err                  median  -78.585  p10  -94.685  p90  -57.030  max  -46.055
+  soft clip err                  median  -53.832  p10  -59.151  p90  -48.058  max  -41.735
+  hard clip has less in-band error than the 1 ms limiter in 100 %, than the released one in 100 % of excerpts

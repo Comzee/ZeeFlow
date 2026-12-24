@@ -1,0 +1,2 @@
+decimal, 50 digits, index order       error against the analytic waveform: rms   -976.7 dBFS, largest   -969.0
+decimal, 50 digits, outer taps first  error against the analytic waveform: rms   -997.5 dBFS, largest   -990.5

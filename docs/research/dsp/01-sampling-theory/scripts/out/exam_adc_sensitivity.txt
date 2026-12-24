@@ -1,0 +1,36 @@
+
+half-band .453/.547 equiripple 100 dB: 133 taps, H(fs/2) -6.02 dB, cos(theta) 0.708 (error of 1/H at most 3.0 dB above the orthogonal projection)
+  slope    0 dB/oct: alias/true  -13.3 | pass  -13.0  1/H  -11.8  cut  -1.7  flat-prior  -13.5  Wiener  -13.5 dB | Wiener gains  0.4 on pass,  1.6 on 1/H (10log(1+mean alpha) = 0.2)
+  slope  -24 dB/oct: alias/true  -15.7 | pass  -15.7  1/H  -14.9  cut  -2.7  flat-prior  -16.4  Wiener  -16.4 dB | Wiener gains  0.7 on pass,  1.6 on 1/H (10log(1+mean alpha) = 0.1)
+  slope  -48 dB/oct: alias/true  -18.2 | pass  -18.9  1/H  -18.4  cut  -4.0  flat-prior  -19.9  Wiener  -19.9 dB | Wiener gains  1.0 on pass,  1.5 on 1/H (10log(1+mean alpha) = 0.1)
+  slope  -96 dB/oct: alias/true  -23.7 | pass  -26.1  1/H  -26.5  cut  -7.1  flat-prior  -27.7  Wiener  -28.0 dB | Wiener gains  1.8 on pass,  1.4 on 1/H (10log(1+mean alpha) = 0.0)
+
+half-band .453/.547 Kaiser 100 dB: 139 taps, H(fs/2) -6.02 dB, cos(theta) 0.708 (error of 1/H at most 3.0 dB above the orthogonal projection)
+  slope    0 dB/oct: alias/true  -13.3 | pass  -13.1  1/H  -11.9  cut  -1.7  flat-prior  -13.5  Wiener  -13.5 dB | Wiener gains  0.4 on pass,  1.6 on 1/H (10log(1+mean alpha) = 0.2)
+  slope  -24 dB/oct: alias/true  -15.7 | pass  -15.8  1/H  -14.9  cut  -2.7  flat-prior  -16.5  Wiener  -16.5 dB | Wiener gains  0.7 on pass,  1.6 on 1/H (10log(1+mean alpha) = 0.1)
+  slope  -48 dB/oct: alias/true  -18.2 | pass  -18.9  1/H  -18.4  cut  -4.0  flat-prior  -19.9  Wiener  -20.0 dB | Wiener gains  1.0 on pass,  1.5 on 1/H (10log(1+mean alpha) = 0.1)
+  slope  -96 dB/oct: alias/true  -23.7 | pass  -26.2  1/H  -26.6  cut  -7.1  flat-prior  -27.8  Wiener  -28.0 dB | Wiener gains  1.8 on pass,  1.4 on 1/H (10log(1+mean alpha) = 0.0)
+
+asymmetric .47/.58 (Cirrus) 95 dB: 105 taps, H(fs/2) -0.70 dB, cos(theta) 0.707 (error of 1/H at most 3.0 dB above the orthogonal projection)
+  slope    0 dB/oct: alias/true   -4.5 | pass   -6.3  1/H   -6.1  cut  -1.7  flat-prior   -8.0  Wiener   -8.0 dB | Wiener gains  1.7 on pass,  1.9 on 1/H (10log(1+mean alpha) = 1.3)
+  slope  -24 dB/oct: alias/true   -7.1 | pass   -9.9  1/H   -9.7  cut  -2.7  flat-prior  -11.1  Wiener  -11.3 dB | Wiener gains  1.4 on pass,  1.7 on 1/H (10log(1+mean alpha) = 0.8)
+  slope  -48 dB/oct: alias/true   -9.9 | pass  -13.9  1/H  -13.6  cut  -4.0  flat-prior  -14.4  Wiener  -15.1 dB | Wiener gains  1.2 on pass,  1.5 on 1/H (10log(1+mean alpha) = 0.4)
+  slope  -96 dB/oct: alias/true  -15.7 | pass  -22.8  1/H  -22.5  cut  -7.1  flat-prior  -21.3  Wiener  -23.8 dB | Wiener gains  1.0 on pass,  1.3 on 1/H (10log(1+mean alpha) = 0.1)
+
+asymmetric .458/.581 (AKM) 100 dB: 101 taps, H(fs/2) -1.49 dB, cos(theta) 0.707 (error of 1/H at most 3.0 dB above the orthogonal projection)
+  slope    0 dB/oct: alias/true   -5.8 | pass   -7.7  1/H   -7.1  cut  -1.7  flat-prior   -8.9  Wiener   -8.9 dB | Wiener gains  1.2 on pass,  1.8 on 1/H (10log(1+mean alpha) = 1.0)
+  slope  -24 dB/oct: alias/true   -8.4 | pass  -11.2  1/H  -10.6  cut  -2.7  flat-prior  -12.1  Wiener  -12.2 dB | Wiener gains  1.0 on pass,  1.6 on 1/H (10log(1+mean alpha) = 0.6)
+  slope  -48 dB/oct: alias/true  -11.1 | pass  -15.1  1/H  -14.5  cut  -4.0  flat-prior  -15.5  Wiener  -15.9 dB | Wiener gains  0.8 on pass,  1.5 on 1/H (10log(1+mean alpha) = 0.3)
+  slope  -96 dB/oct: alias/true  -16.9 | pass  -23.9  1/H  -23.2  cut  -7.1  flat-prior  -22.8  Wiener  -24.5 dB | Wiener gains  0.6 on pass,  1.3 on 1/H (10log(1+mean alpha) = 0.1)
+
+wide half-band .42/.58 Kaiser 100 dB: 83 taps, H(fs/2) -6.02 dB, cos(theta) 0.708 (error of 1/H at most 3.0 dB above the orthogonal projection)
+  slope    0 dB/oct: alias/true  -10.2 | pass  -10.8  1/H   -9.6  cut  -1.7  flat-prior  -11.2  Wiener  -11.2 dB | Wiener gains  0.4 on pass,  1.6 on 1/H (10log(1+mean alpha) = 0.4)
+  slope  -24 dB/oct: alias/true  -12.9 | pass  -13.5  1/H  -12.8  cut  -2.7  flat-prior  -14.3  Wiener  -14.4 dB | Wiener gains  0.9 on pass,  1.5 on 1/H (10log(1+mean alpha) = 0.2)
+  slope  -48 dB/oct: alias/true  -15.7 | pass  -16.4  1/H  -16.5  cut  -4.0  flat-prior  -17.8  Wiener  -18.0 dB | Wiener gains  1.5 on pass,  1.5 on 1/H (10log(1+mean alpha) = 0.1)
+  slope  -96 dB/oct: alias/true  -21.6 | pass  -22.9  1/H  -24.9  cut  -7.1  flat-prior  -25.6  Wiener  -26.3 dB | Wiener gains  3.4 on pass,  1.4 on 1/H (10log(1+mean alpha) = 0.0)
+
+sharp .465/.500 (SRC) Kaiser 120 dB: 447 taps, H(fs/2) -118.86 dB, cos(theta) 0.824 (error of 1/H at most 1.7 dB above the orthogonal projection)
+  slope    0 dB/oct: alias/true -125.6 | pass   -6.7  1/H  -11.9  cut  -1.7  flat-prior  -18.3  Wiener  -18.3 dB | Wiener gains 11.6 on pass,  6.5 on 1/H (10log(1+mean alpha) = 0.0)
+  slope  -24 dB/oct: alias/true -128.8 | pass   -8.9  1/H  -14.5  cut  -2.7  flat-prior  -20.0  Wiener  -20.3 dB | Wiener gains 11.4 on pass,  5.8 on 1/H (10log(1+mean alpha) = 0.0)
+  slope  -48 dB/oct: alias/true -132.1 | pass  -11.6  1/H  -17.5  cut  -4.0  flat-prior  -21.5  Wiener  -22.8 dB | Wiener gains 11.2 on pass,  5.2 on 1/H (10log(1+mean alpha) = 0.0)
+  slope  -96 dB/oct: alias/true -138.5 | pass  -17.9  1/H  -24.8  cut  -7.1  flat-prior  -24.0  Wiener  -28.9 dB | Wiener gains 11.1 on pass,  4.1 on 1/H (10log(1+mean alpha) = 0.0)

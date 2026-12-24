@@ -1,0 +1,13 @@
+1. flat 24-bit TPDF floor in 0-22.05 kHz: -144.5 - 10 log10(16) = -156.6 dB; to reach a given in-band floor (minimum, average over the rest)
+   in band  -202 dB: lowered by   45 dB, average rise outside   3.0 dB -> total noise at least about -141 dBFS
+   in band  -330 dB: lowered by  173 dB, average rise outside  11.6 dB -> total noise at least about -133 dBFS
+   in band  -740 dB: lowered by  583 dB, average rise outside  38.9 dB -> total noise at least about -106 dBFS
+   in band  -990 dB: lowered by  833 dB, average rise outside  55.6 dB -> total noise at least about -89 dBFS
+2. shaper actually run: 24-bit output, 705.6 kHz, one 1 kHz tone at -6 dBFS; in-band noise 0-20 kHz; largest shaped error
+   order 16, poles 0.60,  53-bit loop: in band  -267.0 dBFS, peak shaped error -105.6 dBFS
+   order 16, poles 0.60, 113-bit loop: in band  -368.5 dBFS, peak shaped error -105.7 dBFS
+   order 44, poles 0.72, 113-bit loop: in band  -132.4 dBFS, peak shaped error  -79.6 dBFS
+   order 44, poles 0.72, 169-bit loop: in band  -469.9 dBFS, peak shaped error  -79.3 dBFS
+   order 44, poles 0.72, 256-bit loop: in band  -634.1 dBFS, peak shaped error  -78.6 dBFS
+   order 84, poles 0.72, 256-bit loop: in band  -329.2 dBFS, peak shaped error  -27.9 dBFS
+   order 84, poles 0.72, 512-bit loop: in band -1049.8 dBFS, peak shaped error  -26.4 dBFS

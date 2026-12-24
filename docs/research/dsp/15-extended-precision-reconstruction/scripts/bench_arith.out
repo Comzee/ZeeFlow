@@ -1,0 +1,26 @@
+4096-tap dot product, one core; error relative to the exact result of the unrounded taps (dB)
+kernel                                                             per tap    ratio   error dB
+binary64, AVX2 FMA, 16 lanes (24-bit input)                       0.079 ns     1.0x     -317.0
+binary64, scalar, index order                                     0.406 ns     5.1x     -287.7
+Dot2 (Ogita-Rump-Oishi), AVX2, 16 lanes, binary64 taps            0.207 ns     2.6x     -369.5
+exact superaccumulator (scalar), binary64 taps                    2.353 ns    29.8x     -369.5
+x87 80-bit taps and accumulator, scalar                           0.616 ns     7.8x     -378.2
+double-double, AVX2, 8 lanes                                      0.672 ns     8.5x     -637.9
+triple-double, branch-free, AVX2, 8 lanes                         2.558 ns    32.4x     -954.5
+quad-double, branch-free, AVX2, 8 lanes                           5.480 ns    69.3x    -1299.2
+binary128 (__float128, software)                                 23.751 ns   300.5x     -660.0
+MPFR 53-bit, mpfr_mul + mpfr_add                                 24.022 ns   303.9x     -304.6
+MPFR 113-bit, mpfr_mul + mpfr_add                                26.025 ns   329.3x     -660.0
+MPFR 165-bit, mpfr_mul + mpfr_add                                30.208 ns   382.2x     -968.7
+MPFR 169-bit, mpfr_mul + mpfr_add                                30.213 ns   382.3x    -1001.5
+MPFR 212-bit, mpfr_mul + mpfr_add                                47.965 ns   606.8x    -1264.3
+MPFR 256-bit, mpfr_mul + mpfr_add                                47.746 ns   604.1x    -1514.5
+integer: 24-bit input x Q126 taps (2 limbs), exact sum            1.476 ns    18.7x     -725.3
+integer: 24-bit input x Q190 taps (3 limbs), exact sum            1.614 ns    20.4x    -1114.4
+integer: 24-bit input x Q254 taps (4 limbs), exact sum            2.176 ns    27.5x    -1499.9
+integer: Q127 x Q127, mpn_mul_n, exact sum                        5.190 ns    65.7x     -735.6
+integer: Q191 x Q191, mpn_mul_n, exact sum                        7.340 ns    92.9x    -1139.6
+integer: Q255 x Q255, mpn_mul_n, exact sum                        9.476 ns   119.9x    -1503.0
+exact digits in binary64: 24-bit input x Q168 taps (8 x 21 bits)    0.633 ns     8.0x     -976.4
+   column bound: 2^23 * max column sum = 2^52.94 (must stay under 2^53)
+   digits recombined against a GMP integer sum of the same Q168 taps: identical

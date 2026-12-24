@@ -1,0 +1,44 @@
+Alias removal in 20-22.05 kHz, half-band ADC, 1.5 s, harmonic tone f0 = 1860 Hz, partials -6 dB/oct.
+Error = output - acoustic target, band-passed to 20-22.05 kHz; 'rel' is re the target's power in that band;
+'abs' is the error power in dBFS.  Frames 4096 samples (93 ms), hop 1024; first and last 0.2 s excluded.
+
+case steady: true partials in band [20460.] Hz; folded partials land at [21780.] Hz
+   fitted f0 1860.000 Hz, B -2.17e-18; tracked lines (Hz, corr with f0 track, verdict): [(20462, 0.0, 'true'), (21781, 0.0, 'true')]
+   pass (Nyquist filter)          rel   -12.8 dB   abs   -44.0 dBFS
+   corr (pass / A)                rel   -10.3 dB   abs   -41.5 dBFS
+   wiener (oracle per-bin gain)   rel  -124.6 dB   abs  -155.8 dBFS
+   model (f0 estimated)           rel  -122.4 dB   abs  -153.6 dBFS
+   oracle (exact frequencies)     rel  -122.4 dB   abs  -153.6 dBFS
+   model, f0 and B fitted         rel  -122.4 dB   abs  -153.6 dBFS
+   tracked, FM-sign (blind)       rel   -10.3 dB   abs   -41.5 dBFS
+
+case vibrato: true partials in band [20460.] Hz; folded partials land at [21780.] Hz
+   fitted f0 1853.763 Hz, B -3.09e-05; tracked lines (Hz, corr with f0 track, verdict): [(20370, np.float64(1.0), 'true'), (21878, np.float64(-1.0), 'folded')]
+   pass (Nyquist filter)          rel   -12.8 dB   abs   -44.0 dBFS
+   corr (pass / A)                rel   -10.2 dB   abs   -41.4 dBFS
+   wiener (oracle per-bin gain)   rel   -89.9 dB   abs  -121.2 dBFS
+   model (f0 estimated)           rel   -15.0 dB   abs   -46.2 dBFS
+   oracle (exact frequencies)     rel  -119.8 dB   abs  -151.0 dBFS
+   model, f0 and B fitted         rel   -13.3 dB   abs   -44.5 dBFS
+   tracked, FM-sign (blind)       rel   -62.4 dB   abs   -93.6 dBFS
+
+case inharmonic: true partials in band [20583.] Hz; folded partials land at [21620.] Hz
+   fitted f0 1859.995 Hz, B 1.00e-04; tracked lines (Hz, corr with f0 track, verdict): [(20586, np.float64(-0.0), 'true'), (21619, np.float64(-0.0), 'true')]
+   pass (Nyquist filter)          rel   -17.9 dB   abs   -49.1 dBFS
+   corr (pass / A)                rel   -16.6 dB   abs   -47.8 dBFS
+   wiener (oracle per-bin gain)   rel  -100.7 dB   abs  -131.9 dBFS
+   model (f0 estimated)           rel   -17.9 dB   abs   -49.1 dBFS
+   oracle (exact frequencies)     rel  -122.3 dB   abs  -153.6 dBFS
+   model, f0 and B fitted         rel  -105.4 dB   abs  -136.7 dBFS
+   tracked, FM-sign (blind)       rel   -16.6 dB   abs   -47.8 dBFS
+
+case plus-noise: true partials in band [20460.] Hz; folded partials land at [21780.] Hz
+   fitted f0 1860.000 Hz, B -2.17e-18; tracked lines (Hz, corr with f0 track, verdict): [(20462, np.float64(0.01), 'true'), (21781, np.float64(-0.01), 'true')]
+   pass (Nyquist filter)          rel   -12.8 dB   abs   -44.0 dBFS
+   corr (pass / A)                rel   -10.3 dB   abs   -41.5 dBFS
+   wiener (oracle per-bin gain)   rel   -60.6 dB   abs   -91.8 dBFS
+   model (f0 estimated)           rel   -61.7 dB   abs   -93.0 dBFS
+   oracle (exact frequencies)     rel   -61.7 dB   abs   -93.0 dBFS
+   model, f0 and B fitted         rel   -61.7 dB   abs   -93.0 dBFS
+   tracked, FM-sign (blind)       rel   -10.3 dB   abs   -41.5 dBFS
+

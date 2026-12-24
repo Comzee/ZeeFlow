@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "engine-sender"
+version = "0.1.0"
+edition = "2024"
+description = "The engine's side of the ZeeFlow sender (host/sender/include/zf_sender.h): the FFI declarations, a safe wrapper and the link to the sender or its recording fake"
+license = "MIT"
+publish = false
+build = "build.rs"
+
+# No dependencies: std only (the same rule as in the control crate). build.rs links the product's sender from ZF_SENDER_LIB_DIR, or compiles the
+# recording fake with the system compiler.
+
+# The allocation test counts every allocation of the process: libtest's own main thread would add its own.
+[[test]]
+name = "alloc"
+path = "tests/alloc.rs"
+harness = false
+

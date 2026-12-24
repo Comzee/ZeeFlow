@@ -1,0 +1,10 @@
+#### Opus SILK silk_resampler, 16-bit: tones at -1 dBFS; gain of the tone and worst other component (dB re tone)
+8000->16000: 0.20k  -0.33 / -101.1@2.20k | 2.00k  +0.00 /  -97.3@6.00k | 3.20k  -0.33 /  -57.1@4.80k | 3.60k  -0.09 /  -26.5@4.40k | 3.80k  -0.53 /  -13.1@4.20k
+16000->48000: 0.40k  -0.14 /  -96.3@15.60k | 4.00k  -0.23 /  -86.6@12.00k | 6.40k  -0.13 /  -57.3@9.60k | 7.20k  -0.09 /  -26.7@8.80k | 7.60k  -0.28 /  -13.6@8.40k
+12000->48000: 0.30k  -0.08 /  -95.0@23.70k | 3.00k  -0.00 /  -89.3@21.00k | 4.80k  -0.07 /  -57.5@7.20k | 5.40k  -0.34 /  -26.7@6.60k | 5.70k  -0.35 /  -13.3@6.30k
+48000->16000: 0.40k  -0.07 / -103.2@0.00k | 4.00k  -0.00 /  -95.3@0.00k | 6.40k  -0.06 /  -95.6@3.20k | 7.20k  -0.38 /  -96.9@0.00k | 7.60k  +0.15 /  -99.9@0.00k | alias of 8.80k  -37.0 | alias of 10.40k  -48.2
+24000->16000: 0.40k  -0.04 /  -85.4@7.60k | 4.00k  -0.02 / -173.6@3.99k | 6.40k  -0.03 /  -78.2@1.60k | 7.20k  -0.41 /  -99.7@0.80k | 7.60k  +0.15 /  -73.7@0.40k | alias of 8.80k  -46.3 | alias of 10.40k  -49.9
+libDSP clFilter L=2 N=1024 Kaiser(auto): stopband from 1.05 corner  -148.5 dB; block error on white noise   -96.6 dB; tone residual at 0.1/0.5/0.9 of the corner -111.5 -232.2 -95.6 dB (lag 128)
+libDSP clFilter L=16 N=8192 Kaiser(auto): stopband from 1.05 corner  -148.7 dB; block error on white noise   -96.8 dB; tone residual at 0.1/0.5/0.9 of the corner -112.2 -254.3 -95.6 dB (lag 1024)
+libDSP clFilter L=2 N=1024 Dolph-Chebyshev: stopband from 1.05 corner  -204.3 dB; block error on white noise   -68.6 dB; tone residual at 0.1/0.5/0.9 of the corner -132.8 -232.2 -117.3 dB (lag 128)
+libDSP clFilter L=16 N=8192 Dolph-Chebyshev: stopband from 1.05 corner  -202.5 dB; block error on white noise   -86.9 dB; tone residual at 0.1/0.5/0.9 of the corner -133.5 -254.5 -117.2 dB (lag 1024)

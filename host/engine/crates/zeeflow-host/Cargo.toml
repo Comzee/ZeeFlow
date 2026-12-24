@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "zeeflow-host"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The host program: config file, threads, control server, player core"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-basic = { path = "../dsp-basic" }
+dsp-cascade = { path = "../dsp-cascade" }
+dsp-classic-sinc = { path = "../dsp-classic-sinc" }
+dsp-convolver = { path = "../dsp-convolver" }
+dsp-dither = { path = "../dsp-dither" }
+dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }
+dsp-dsd-follow = { path = "../dsp-dsd-follow" }
+dsp-dsd-rate = { path = "../dsp-dsd-rate" }
+dsp-dsd-words = { path = "../dsp-dsd-words" }
+dsp-edge-sinc = { path = "../dsp-edge-sinc" }
+dsp-gauss = { path = "../dsp-gauss" }
+dsp-interpolate = { path = "../dsp-interpolate" }
+dsp-level = { path = "../dsp-level" }
+dsp-long-sinc = { path = "../dsp-long-sinc" }
+dsp-plateau = { path = "../dsp-plateau" }
+dsp-short = { path = "../dsp-short" }
+dsp-tone = { path = "../dsp-tone" }
+engine-control = { path = "../control" }
+engine-core = { path = "../core" }
+engine-loader = { path = "../loader" }
+engine-sender = { path = "../sender" }
+# Pinning, scheduling, locked memory, signals.
+libc = "0.2"
+
+[features]
+# Development only: say on stderr what happens. Errors that end the program are always printed.
+debug-log = ["engine-core/debug-log", "engine-loader/debug-log"]
+
+[dev-dependencies]
+# The end of a DSD stream, as the player core makes it.
+dsp-seam = { path = "../dsp-seam" }
+
+[[test]]
+name = "whole_host"
+path = "tests/whole_host.rs"

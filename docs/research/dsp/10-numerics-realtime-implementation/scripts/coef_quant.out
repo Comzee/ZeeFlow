@@ -1,0 +1,24 @@
+# coef_quant.py: stopband floor from rounding taps; dB re passband (gain L = 16 removed)
+# columns: N, coefficient format, rms of |H| over the stopband (>= 1.1 x fs_in/2), max, law rms
+
+N = 2^16: unquantised design floor (rms over stopband) -244.9 dB
+N=2^16 fixed 16 frac bits: rms   -85.4  max   -66.2  law   -83.0
+N=2^16 fixed 20 frac bits: rms  -108.4  max   -92.0  law  -107.1
+N=2^16 fixed 24 frac bits: rms  -131.9  max  -117.3  law  -131.2
+N=2^16 fixed 28 frac bits: rms  -155.7  max  -142.8  law  -155.3
+N=2^16 fixed 32 frac bits: rms  -179.5  max  -166.9  law  -179.4
+N=2^16 fixed 36 frac bits: rms  -203.5  max  -190.5  law  -203.5
+N=2^16 fixed 40 frac bits: rms  -227.5  max  -214.2  law  -227.5
+N=2^16 fixed 44 frac bits: rms  -244.1  max  -219.4  law  -251.6
+N=2^16 binary32 taps     : rms  -166.0  max  -158.8
+
+N = 2^20: unquantised design floor (rms over stopband) -269.0 dB
+N=2^20 fixed 16 frac bits: rms   -75.4  max   -40.5  law   -71.0
+N=2^20 fixed 20 frac bits: rms   -97.5  max   -66.5  law   -95.1
+N=2^20 fixed 24 frac bits: rms  -120.6  max   -93.9  law  -119.2
+N=2^20 fixed 28 frac bits: rms  -144.0  max  -120.3  law  -143.2
+N=2^20 fixed 32 frac bits: rms  -167.7  max  -146.9  law  -167.3
+N=2^20 fixed 36 frac bits: rms  -191.5  max  -173.7  law  -191.4
+N=2^20 fixed 40 frac bits: rms  -215.5  max  -200.3  law  -215.5
+N=2^20 fixed 44 frac bits: rms  -239.6  max  -225.5  law  -239.6
+N=2^20 binary32 taps     : rms  -167.3  max  -156.7

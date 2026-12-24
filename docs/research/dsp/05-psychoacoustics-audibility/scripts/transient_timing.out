@@ -1,0 +1,9 @@
+delay of each transient against the exact waveform, ps, bulk delay removed (200 random real positions)
+filter                      in band mean  in band sd   max dev |  full band: peak time sd   max dev | residual <20k
+LONG 32,767 taps                   0.000    1.86e-09   5.5e-09 |                      6.1      18.8 |     -183.6 dB
+SHORT 601 taps                     0.000    1.85e-09   5.5e-09 |                  45631.8   64605.9 |     -120.4 dB
+  minimum phase of SHORT    44651941.054    7.51e-09   1.5e-08 |                  12540.8   23504.3 |       -8.7 dB
+POOR 97 taps                       0.000    1.86e-09   5.5e-09 |                4040572.0 8275269.5 |      -50.7 dB
+linear interpolation              -0.000    1.86e-09   5.4e-09 |                5875934.9 10996924.8 |      -39.1 dB
+zero-order hold              9920634.921    2.23e-09   5.6e-09 |                7676390.3 27655444.8 |      -22.9 dB
+reference: best interaural time threshold of trained listeners 6.9 us = 6.9e6 ps (Thavam and Dietz 2019)

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: MIT
+# What build.sh downloads: name, sha256, address. A file with another sha256 is not used. Debian's main server drops old versions; for the
+# same file for ever build.sh then asks snapshot.debian.org, at the date below. Nothing here is stored in the repo.
+SNAPSHOT=https://snapshot.debian.org/archive/debian/20261201T000000Z
+PACKAGES=(
+"raspi-firmware 56b6f8792fb27bcc22f101a5a0d27af637e0d13e85dfc0fde5ff140abc929b0f http://archive.raspberrypi.com/debian/pool/main/r/raspi-firmware/raspi-firmware_1.20260915-1_all.deb"
+"busybox-static c833be48abfa16bc19c4966ec93e289ff1ce5d2f1476cad3a57bd105378cd15c https://deb.debian.org/debian/pool/main/b/busybox/busybox-static_1.37.0-6+b9_arm64.deb"
+"dropbear-bin 1cfab9f1d5dbf89a8ad790cafe5585a8e08a7c0e0ce098c7a89f957a6428976e https://deb.debian.org/debian/pool/main/d/dropbear/dropbear-bin_2025.89-1~deb13u1_arm64.deb"
+"libc6 0966fc3da1a26cc57647c68b5736f791b6e7eb498173a7993f63b6c89b4ed4f5 https://deb.debian.org/debian/pool/main/g/glibc/libc6_2.41-12+deb13u5_arm64.deb"
+"libcrypt1 b9aaa808aa3812b3de3e54eb5dfb16762c1779db032604abef2354c02fdc29b8 https://deb.debian.org/debian/pool/main/libx/libxcrypt/libcrypt1_4.4.38-1_arm64.deb"
+"zlib1g 0e41b3d7ad8ad7fcd36dd4d61ca91a70018478fc4af652e044f4be770784ddff https://deb.debian.org/debian/pool/main/z/zlib/zlib1g_1.3.dfsg+really1.3.1-1+deb13u1_arm64.deb"
+"libtomcrypt1 30c14959f4ae9ba1b41dab47f6d7ca212b7cf45ce340d1a3a52e1fd25a5b643b https://deb.debian.org/debian/pool/main/libt/libtomcrypt/libtomcrypt1_1.18.2+dfsg-7+b2_arm64.deb"
+"libtommath1 7e53ae5d16d06801b1c0c88e2fcb3b38e08d76aa3855bcbd6abc8e9639cb6945 https://deb.debian.org/debian/pool/main/libt/libtommath/libtommath1_1.3.0-1_arm64.deb"
+"libgmp10 a27bbc27f119161ea9702c8dd66f54131cdf0d2ca73000f50ea91ef2fdfef0fb https://deb.debian.org/debian/pool/main/g/gmp/libgmp10_6.3.0+dfsg-3_arm64.deb"
+)
+# The files of libc6 that dropbear loads.
+LIBC_KEEP="ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1 libutil.so.1 libresolv.so.2 libnss_files.so.2"

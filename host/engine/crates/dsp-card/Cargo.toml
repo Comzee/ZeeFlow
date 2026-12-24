@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-card"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Runs long filters and convolutions on a graphics card in 64-bit, with the processor as a click-free stand-in; optional, off by default"
+publish = false
+
+[features]
+# Builds the kernels in card/ with NVIDIA's nvcc. Without it the crate is plain Rust and everything stays on the processor.
+cuda = []
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
+realfft = "3.5"
+
+[dev-dependencies]
+rustfft = "6.4"

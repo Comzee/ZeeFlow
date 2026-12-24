@@ -1,0 +1,57 @@
+(a) stage 1 alone, 0 dB SACD (A 0.5) and +3 dB (0.707); levels, TPDF peak T LSB; fraction of steps with quantiser overload
+DSD256  9 levels T 0.25 5th H1.5 | words SNR 99.5 overload 0 | words SNR 102.0 overload 0 |
+DSD256  9 levels T 0.25 7th H1.5 | words SNR 108.8 overload 0 | words SNR 111.8 overload 0 |
+DSD256  9 levels T 0.25 7th H2.0 | words SNR 138.7 overload 0 | words SNR 141.8 overload 0 |
+DSD256  9 levels T 0.25 7th H2.5 | words SNR 154.2 overload 0 | words SNR 156.7 overload 0.00033 |
+DSD256  9 levels T 1.00 5th H1.5 | words SNR 94.1 overload 7.5e-06 | words SNR 97.6 overload 0.00084 |
+DSD256  9 levels T 1.00 7th H1.5 | words SNR 104.5 overload 3.8e-06 | words SNR 107.4 overload 0.00086 |
+DSD256  9 levels T 1.00 7th H2.0 | words SNR 134.5 overload 0.00047 | unstable |
+DSD256  9 levels T 1.00 7th H2.5 | words SNR 149.6 overload 0.0046 | unstable |
+DSD256  5 levels T 0.25 5th H1.5 | words SNR 92.5 overload 0 | words SNR 96.4 overload 0 |
+DSD256  5 levels T 0.25 7th H1.5 | words SNR 102.6 overload 0 | words SNR 106.3 overload 0 |
+DSD256  5 levels T 0.25 7th H2.0 | words SNR 131.9 overload 3.8e-05 | unstable |
+DSD256  5 levels T 0.25 7th H2.5 | unstable | unstable |
+DSD256  5 levels T 1.00 5th H1.5 | words SNR 88.2 overload 0.0039 | unstable |
+DSD256  5 levels T 1.00 7th H1.5 | words SNR 98.7 overload 0.004 | unstable |
+DSD256  5 levels T 1.00 7th H2.0 | unstable | unstable |
+DSD256  5 levels T 1.00 7th H2.5 | unstable | unstable |
+DSD1024 9 levels T 0.25 5th H1.5 | words SNR 164.9 overload 0 | words SNR 165.9 overload 0 |
+DSD1024 9 levels T 0.25 7th H1.5 | words SNR 196.9 overload 0 | words SNR 200.3 overload 0 |
+DSD1024 9 levels T 0.25 7th H2.0 | words SNR 227.3 overload 0 | words SNR 230.0 overload 0 |
+DSD1024 9 levels T 0.25 7th H2.5 | words SNR 242.6 overload 0 | unstable |
+DSD1024 9 levels T 1.00 5th H1.5 | words SNR 159.8 overload 3.8e-06 | words SNR 163.4 overload 0.0011 |
+DSD1024 9 levels T 1.00 7th H1.5 | words SNR 194.1 overload 1.1e-05 | words SNR 196.7 overload 0.0012 |
+DSD1024 9 levels T 1.00 7th H2.0 | words SNR 224.7 overload 0.00054 | unstable |
+DSD1024 9 levels T 1.00 7th H2.5 | unstable | unstable |
+DSD1024 5 levels T 0.25 5th H1.5 | words SNR 157.8 overload 0 | words SNR 162.7 overload 0 |
+DSD1024 5 levels T 0.25 7th H1.5 | words SNR 192.7 overload 0 | words SNR 195.9 overload 0 |
+DSD1024 5 levels T 0.25 7th H2.0 | words SNR 222.6 overload 7.5e-05 | unstable |
+DSD1024 5 levels T 0.25 7th H2.5 | unstable | unstable |
+DSD1024 5 levels T 1.00 5th H1.5 | words SNR 153.3 overload 0.0044 | unstable |
+DSD1024 5 levels T 1.00 7th H1.5 | words SNR 187.5 overload 0.0049 | unstable |
+DSD1024 5 levels T 1.00 7th H2.0 | unstable | unstable |
+DSD1024 5 levels T 1.00 7th H2.5 | unstable | unstable |
+(b) placement, T 1. Search at A 0.5 on a short run, then the winner on 2^23 bits: noise dB (absolute) at A 0.5 0.707 0.05 1e-3 1e-5; H-sum THD at 0.5; words SNR; L->H edges per bit;
+    ISI = SNR / THD at 0.5 with an error pulse of 1e-3 of a step at every L->H edge
+DSD256 plain 7th 140k RPDF 0.3: SNR 187.0 THD -199.1 | ISI 93.5 / -76.9
+DSD256 stage 1 7th H1.5, 9 levels, all patterns: best q1 5 f 0.03, q2 1 f 0.25 a 1e-01
+    [A 0.5: noise -113.5, words noise -113.6, 1-bit SNR 104.5 THD -125.1, words SNR 104.6, edges 0.31, ISI 93.6 / -78.4] [A 0.7071: noise -112.5, words noise -113.9] [A 0.05: noise -113.8, words noise -113.8] [A 0.001: noise -113.7, words noise -113.7] [A 1e-05: noise -113.8, words noise -113.8]
+DSD256 stage 1 7th H1.5, 5 levels, palindromic words: best q2 1 f 0.02
+    [A 0.5: noise -107.3, words noise -107.6, 1-bit SNR 98.3 THD -118.0, words SNR 98.6, edges 0.23, ISI 92.0 / -81.0] [A 0.7071 unstable] [A 0.05: noise -107.7, words noise -107.7] [A 0.001: noise -107.7, words noise -107.8] [A 1e-05: noise -107.7, words noise -107.8]
+DSD256 stage 1 7th H2.0, 9 levels, all patterns: best q1 4 f 0.10, q2 2 f 0.25 a 1e-01
+    [A 0.5: noise -141.6, words noise -143.8, 1-bit SNR 132.6 THD -154.8, words SNR 134.8, edges 0.28, ISI 89.2 / -78.4] [A 0.7071 unstable] [A 0.05: noise -140.9, words noise -143.8] [A 0.001: noise -141.0, words noise -143.9] [A 1e-05: noise -140.9, words noise -143.7]
+DSD512 plain 7th 200k RPDF 0.3: SNR 213.1 THD -224.6 | ISI 95.7 / -77.8
+DSD512 stage 1 7th H1.5, 9 levels, all patterns: best q1 4 f 0.16, q2 2 f 0.25 a 1e-02
+    [A 0.5 unstable] [A 0.7071 unstable] [A 0.05: noise -157.5, words noise -158.5] [A 0.001: noise -157.5, words noise -158.5] [A 1e-05: noise -157.5, words noise -158.5]
+DSD512 stage 1 7th H1.5, 5 levels, palindromic words: best q2 2 f 0.16
+    [A 0.5: noise -152.6, words noise -152.7, 1-bit SNR 143.6 THD -160.4, words SNR 143.6, edges 0.25, ISI 94.6 / -82.2] [A 0.7071 unstable] [A 0.05: noise -152.3, words noise -152.3] [A 0.001: noise -152.3, words noise -152.3] [A 1e-05: noise -152.8, words noise -152.8]
+DSD512 stage 1 7th H2.0, 9 levels, all patterns: best q1 5 f 0.03, q2 3 f 0.03 a 1e-01
+    [A 0.5: noise -166.4, words noise -188.5, 1-bit SNR 157.3 THD -186.0, words SNR 179.5, edges 0.30, ISI 95.5 / -78.4] [A 0.7071 unstable] [A 0.05: noise -166.0, words noise -188.8] [A 0.001: noise -165.8, words noise -188.7] [A 1e-05: noise -165.7, words noise -188.8]
+DSD1024 plain 7th 200k RPDF 0.3: SNR 217.8 THD -227.2 | ISI 97.2 / -79.8
+DSD1024 stage 1 7th H1.5, 9 levels, all patterns: best q1 5 f 0.06, q2 2 f 0.25 a 1e-01
+    [A 0.5: noise -188.1, words noise -203.4, 1-bit SNR 179.1 THD -206.2, words SNR 194.4, edges 0.29, ISI 96.8 / -78.5] [A 0.7071 unstable] [A 0.05: noise -186.1, words noise -203.4] [A 0.001: noise -186.1, words noise -203.6] [A 1e-05: noise -187.0, words noise -204.1]
+DSD1024 stage 1 7th H1.5, 5 levels, palindromic words: best q2 4 f 0.04
+    [A 0.5: noise -197.5, words noise -197.5, 1-bit SNR 188.5 THD -202.0, words SNR 188.5, edges 0.24, ISI 97.7 / -82.3] [A 0.7071 unstable] [A 0.05: noise -197.4, words noise -197.4] [A 0.001: noise -197.6, words noise -197.6] [A 1e-05: noise -198.0, words noise -198.0]
+DSD1024 stage 1 7th H2.0, 9 levels, all patterns: best q1 5 f 0.06, q2 2 f 0.25 a 1e-01
+    [A 0.5 unstable] [A 0.7071 unstable] [A 0.05: noise -186.4, words noise -233.8] [A 0.001: noise -186.4, words noise -233.7] [A 1e-05: noise -186.4, words noise -234.3]
+rc=0

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT
+# The host program on a machine of its own: the clean VM, or a small PC kept for it. host.example.toml explains every key.
+
+[control]
+listen = ["0.0.0.0:18800"]
+# The program does not start before you put one here: openssl rand -hex 16
+token = ""
+
+[source]
+allow = ["http://192.168.1.10:8878"]
+
+[threads]
+# The sender's thread gets SCHED_FIFO 99. Needs the right CAP_SYS_NICE.
+realtime = true
+# No sample ever waits for the memory manager. Needs CAP_IPC_LOCK or `ulimit -l unlimited`.
+lock_memory = true
+# Four processors: control and loading, one DSP thread per channel, the sender alone on the last.
+main_cpu = "first"
+dsp_cpus = "middle"
+output_cpu = "last"
+
+[output.speakers]
+address = "zeeflow:192.168.1.50:18900"
+max_rate_hz = 768000
+bits = 24
+filter = "deep-linear"
+filter_hires = "bell-gentle-linear"
+dither = "triangular"
+processes = ["limiter-patient"]
+volume_start_db = -30

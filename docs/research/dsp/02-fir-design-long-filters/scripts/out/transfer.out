@@ -1,0 +1,12 @@
+# weighted LS, D = 13.0, stopband/passband amplitude weight 1e+06
+  designed directly, fc = fs/4       N=     601 D=13.0: pass peak  125.41 dB, stop peak  245.35 dB, stop rms  274.24, transition     0.022 Hz
+  transferred, C1's place            N=    8881 D=13.0: pass peak  126.07 dB, stop peak  156.83 dB, stop rms  167.38, transition  1032.857 Hz
+  transferred to a million taps      N= 1048559 D=13.0: pass peak  129.78 dB, stop peak  159.07 dB, stop rms  193.21, transition     8.748 Hz
+# weighted LS, D = 14.0, stopband/passband amplitude weight 1e+06
+  designed directly, fc = fs/4       N=     601 D=14.0: pass peak  138.82 dB, stop peak  258.97 dB, stop rms  288.06, transition     0.023 Hz
+  transferred, C1's place            N=    9563 D=14.0: pass peak  139.55 dB, stop peak  164.92 dB, stop rms  168.11, transition  1032.981 Hz
+  transferred to a million taps      N= 1048559 D=14.0: pass peak  143.52 dB, stop peak  177.77 dB, stop rms  207.58, transition     9.421 Hz
+# weighted LS, D = 17.8, stopband/passband amplitude weight 1
+  designed directly, fc = fs/4       N=     601 D=17.8: pass peak  245.86 dB, stop peak  245.86 dB, stop rms  275.32, transition     0.030 Hz
+  transferred, C1's place            N=   12159 D=17.8: pass peak  247.91 dB, stop peak  246.01 dB, stop rms  291.35, transition  1032.953 Hz
+  transferred to a million taps      N= 1048559 D=17.8: pass peak  256.71 dB, stop peak  253.79 dB, stop rms  310.67, transition    11.978 Hz

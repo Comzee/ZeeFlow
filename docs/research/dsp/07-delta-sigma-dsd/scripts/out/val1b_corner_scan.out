@@ -1,0 +1,12 @@
+dc  80 Hinf 1.335 SNR 92.0 THD -131.1 bad -1
+dc  90 Hinf 1.384 SNR 95.6 THD -139.0 bad -1
+dc  100 Hinf 1.435 SNR 99.3 THD -143.9 bad -1
+dc  110 Hinf 1.488 SNR 102.4 THD -148.2 bad -1
+dc  120 Hinf 1.543 SNR 12.0 THD -34.7 bad 499737
+dc  140 Hinf 1.66 SNR -12.3 THD -2.6 bad 2130
+res 80 Hinf 1.334 SNR 106.5 THD -111.7 bad -1
+res 90 Hinf 1.383 SNR 110.3 THD -117.6 bad -1
+res 100 Hinf 1.434 SNR 113.9 THD -122.2 bad -1
+res 110 Hinf 1.487 SNR 116.9 THD -125.5 bad -1
+res 120 Hinf 1.542 SNR 119.5 THD -128.1 bad -1
+res 140 Hinf 1.659 SNR -14.7 THD -0.2 bad 876

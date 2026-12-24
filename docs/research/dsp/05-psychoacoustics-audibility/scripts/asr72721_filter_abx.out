@@ -1,0 +1,43 @@
+SET 1 (21 Sep), each against the unfiltered 96/24 original
+   apamwdsaz: bit-identical control                     RandomEar   11/16   68.8 %  p = 0.11
+   pawbdkxmcw: positive control, +-1 dB ripple, 20 kHz  pma         38/48   79.2 %  p = 3.1e-05
+   pawbdkxmcw: positive control, +-1 dB ripple, 20 kHz  Thomas_A    21/30   70.0 %  p = 0.021
+   pawbdkxmcw: positive control, +-1 dB ripple, 20 kHz  RandomEar   16/16  100.0 %  p = 1.5e-05
+                                                        together    75/94   79.8 % [70, 87]  p = 2.4e-09
+   cahadwlas: 20 kHz, ripple 1e-4 dB                    Thomas_A    16/20   80.0 %  p = 0.0059
+   cahadwlas: 20 kHz, ripple 1e-4 dB                    RandomEar    6/16   37.5 %  p = 0.89
+                                                        together    22/36   61.1 % [43, 77]  p = 0.12
+   drvabdeal: 20 kHz, ripple 1e-4 dB                    Thomas_A    15/30   50.0 %  p = 0.57
+   drvabdeal: 20 kHz, ripple 1e-4 dB                    RandomEar    8/16   50.0 %  p = 0.6
+                                                        together    23/46   50.0 % [35, 65]  p = 0.56
+SET 2 (26 Sep), low ripple
+   rebkaldc: one of four                                Thomas_A    11/16   68.8 %  p = 0.11
+   psxbvwg: 11 kHz, sharp (pma's own file)              pma         10/12   83.3 %  p = 0.019
+   psxbvwg: 11 kHz, sharp (pma's own file)              Thomas_A    16/16  100.0 %  p = 1.5e-05
+                                                        together    26/28   92.9 % [76, 99]  p = 1.5e-06
+EARLIER SET, 20 kHz brickwall (F4)
+   F4                                                   RandomEar   19/32   59.4 %  p = 0.19
+RIPPLE ONLY (pkane, 15 Oct), 3 kHz period
+   1 dB, music                                          RandomEar   14/16   87.5 %  p = 0.0021
+   1 dB, white noise                                    Thomas_A    15/20   75.0 %  p = 0.021
+   0.5 dB, music                                        pma         12/16   75.0 %  p = 0.038
+   0.5 dB, music                                        pjug        12/16   75.0 %  p = 0.038
+   0.5 dB, music                                        RandomEar   27/40   67.5 %  p = 0.019
+                                                        together    51/72   70.8 % [59, 81]  p = 0.00027
+
+Both low-ripple 20 kHz filters together: 45/82 = 54.9 % [43, 66], p = 0.22
+Thomas_A's 16/20, corrected for the four files tried: p = 0.024
+Thomas_A, one low-ripple filter against the other (16/20 v 15/30), Fisher one-sided p = 0.031
+Both listeners, same comparison (22/36 v 23/46), Fisher one-sided p = 0.22
+Power of 16 trials (needs 12) for a true 60 %: 17 %
+Power of 16 trials (needs 12) for a true 70 %: 45 %
+Power of 36 trials (needs 24) for a true 60 %: 26 %
+Power of 36 trials (needs 24) for a true 70 %: 74 %
+
+Echo pair of a +-d dB cosine ripple (each echo; a single echo with the same peaks is 6 dB higher):
+   +-0.0001 dB: -104.8 dB each, single-echo equivalent -98.8 dB
+   +-0.02 dB: -58.8 dB each, single-echo equivalent -52.7 dB
+   +-0.1 dB: -44.7 dB each, single-echo equivalent -38.7 dB
+   +-0.5 dB: -30.6 dB each, single-echo equivalent -24.5 dB
+   +-1.0 dB: -24.3 dB each, single-echo equivalent -18.3 dB
+   period 3 kHz: echoes at +-0.33 ms

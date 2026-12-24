@@ -1,0 +1,76 @@
+10^(-990/20) = 3.16228e-50  = 2^-164.44  decimal digits 49.50
+one bit = 6.0206 dB, one decimal digit = 20 dB
+read as a POWER ratio (10 log10): 10^-99 = 2^-328.87
+
+A. roundoff of one operation, by format
+format                                 p     u (dB)    rms (dB)*  smallest (dB)
+binary16                              11      -66.2        -74.0           -144
+binary32                              24     -144.5       -152.3           -897
+binary64                              53     -319.1       -326.9          -6466
+x87 80-bit                            64     -385.3       -393.1         -99009
+double-double (2x53)                 106     -638.2       -646.0          -6466
+double-double, sign counted          107     -644.2       -652.0          -6466
+binary128                            113     -680.3       -688.1         -99304
+triple-double (3x53)                 159     -957.3       -965.1          -6466
+mpmath dps=50                        169    -1017.5      -1025.3
+Boost cpp_bin_float_50               168    -1011.5      -1019.2
+quad-double (4x53)                   212    -1276.4      -1284.1          -6466
+binary256                            237    -1426.9      -1434.7       -1579673
+MPFR 256                             256    -1541.3      -1549.1               
+decimal, 50 digits                     -     -986.0   (u = 10^(1-50)/2)
+* rms rounding error of one value spread like a full-scale sine: (u/sqrt3) rms(y), rms(y)=0.707 (upper model)
+
+B. fixed point: LSB 2^-F, rounding error rms LSB/sqrt(12), re amplitude 1
+  F= 31  LSB    -186.6 dB   rms    -197.4 dB
+  F= 63  LSB    -379.3 dB   rms    -390.1 dB
+  F=127  LSB    -764.6 dB   rms    -775.4 dB
+  F=160  LSB    -963.3 dB   rms    -974.1 dB
+  F=162  LSB    -975.3 dB   rms    -986.1 dB
+  F=163  LSB    -981.4 dB   rms    -992.1 dB
+  F=164  LSB    -987.4 dB   rms    -998.2 dB
+  F=191  LSB   -1149.9 dB   rms   -1160.7 dB
+  F=255  LSB   -1535.3 dB   rms   -1546.0 dB
+
+C. working precision p that makes each kind of measurement read -990 dB
+  u itself:                                         p = 164.44
+  rounding of one full-scale sine value, rms:       p = 163.14
+  FFT convolution, K=2^12, u sqrt(log2K) rms(y):    p = 165.44
+  FFT convolution, K=2^16, u sqrt(log2K) rms(y):    p = 165.65
+  FFT convolution, K=2^20, u sqrt(log2K) rms(y):    p = 165.81
+  FFT convolution, K=2^22, u sqrt(log2K) rms(y):    p = 165.88
+  FFT convolution, K=2^24, u sqrt(log2K) rms(y):    p = 165.94
+  naive direct sum, N=2^6, (u/sqrt3)sqrt(N/2)rms y: p = 165.36
+  naive direct sum, N=2^10, (u/sqrt3)sqrt(N/2)rms y: p = 167.36
+  naive direct sum, N=2^16, (u/sqrt3)sqrt(N/2)rms y: p = 170.36
+  naive direct sum, N=2^20, (u/sqrt3)sqrt(N/2)rms y: p = 172.36
+  per-bin floor of a 2^12-point spectrum of the FFT-convolution error (K=2^22): p = 160.88
+  per-bin floor of a 2^16-point spectrum of the FFT-convolution error (K=2^22): p = 158.88
+  per-bin floor of a 2^20-point spectrum of the FFT-convolution error (K=2^22): p = 156.88
+  per-bin floor of a 2^24-point spectrum of the FFT-convolution error (K=2^22): p = 154.88
+
+D. what each format reads in the same tests (dB)
+format                        u round, rms FFTconv 2^22   naive N=2^16 spectrum bin 2^20
+binary64                 -319.1     -326.9       -310.4         -283.4           -364.6
+x87                      -385.3     -393.1       -376.6         -349.7           -430.8
+double-double            -638.2     -646.0       -629.5         -602.5           -683.7
+binary128                -680.3     -688.1       -671.6         -644.7           -725.8
+triple-double            -957.3     -965.1       -948.6         -921.6          -1002.8
+165-bit                  -993.4    -1001.2       -984.7         -957.7          -1038.9
+168/169-bit (50 dig)    -1017.5    -1025.3      -1008.8         -981.8          -1063.0
+192-bit                 -1156.0    -1163.7      -1147.3        -1120.3          -1201.4
+quad-double             -1276.4    -1284.1      -1267.7        -1240.7          -1321.9
+256-bit                 -1541.3    -1549.1      -1532.6        -1505.6          -1586.8
+
+E. arithmetic coincidences worth knowing
+  -330 dB (rms rounding floor of binary64 at full scale) x 3 = -990: three responses multiplied, or three words
+  10 log10(1e-99) = -990.0 ; 20 log10(1e-50) = -1000.0 ; 20 log10(FLT smallest subnormal 2^-149) = -897.1
+  a signal that nulls at -990 dBFS in binary64 has a level of about -666 dBFS
+
+F. size of a filter whose own error is -990 dB (theorem of dsp-02: Kaiser 2 e^(-pi D/2)/(pi sqrt D); minimax half)
+  A=  98  D_Kaiser=  6.309 D_minimax=  5.890 beta=    9.9  taps at 705.6k for a transition of  20-24.1k: 1086  20-22.05k: 2172  21-22.05k: 4240  10 Hz: 445161
+  A= 146  D_Kaiser=  9.690 D_minimax=  9.264 beta=   15.2  taps at 705.6k for a transition of  20-24.1k: 1668  20-22.05k: 3336  21-22.05k: 6512  10 Hz: 683758
+  A= 200  D_Kaiser= 13.542 D_minimax= 13.111 beta=   21.3  taps at 705.6k for a transition of  20-24.1k: 2331  20-22.05k: 4662  21-22.05k: 9101  10 Hz: 955509
+  A= 310  D_Kaiser= 21.458 D_minimax= 21.023 beta=   33.7  taps at 705.6k for a transition of  20-24.1k: 3693  20-22.05k: 7386  21-22.05k: 14420  10 Hz: 1514046
+  A= 640  D_Kaiser= 45.406 D_minimax= 44.968 beta=   71.3  taps at 705.6k for a transition of  20-24.1k: 7815  20-22.05k: 15629  21-22.05k: 30513  10 Hz: 3203836
+  A= 990  D_Kaiser= 70.917 D_minimax= 70.477 beta=  111.4  taps at 705.6k for a transition of  20-24.1k: 12205  20-22.05k: 24410  21-22.05k: 47656  10 Hz: 5003880
+  a 1,048,560-tap Kaiser at 705.6k reaches -990 dB with a transition of 47.7 Hz

@@ -1,0 +1,36 @@
+# ringing_theory.py output (computed here)
+
+## Gibbs: overshoot of a truncated Fourier series / ideal low-pass step = Si(pi)/pi - 1/2 = 0.089490 of the jump
+   peak of the step response = 1.089490 (i.e. 0.744 dB), at t = 1/(2 fc) after the edge
+   first undershoot after it = Si(2pi)/pi + 1/2 = 0.951412; pre-edge undershoot = -0.089490
+
+## Envelope of the ringing for three transition shapes, same 10-90 % transition width (fc = 21025 Hz, W = 2050 Hz)
+h(t) = 2 fc sinc(2 fc t) G(t);  envelope relative to h(0) <= |G(t)| / (2 pi fc t)
+t (ms):            0.25     0.5       1       2       3       5      10
+no window (dB):   -30.4   -36.4   -42.4   -48.4   -52.0   -56.4   -62.4
+linear ramp       -36.5   -48.5   -60.5   -72.6   -79.6   -88.5  -100.5   (D=2562 Hz, envelope ~ t^-2 (bounded by 1/(2 pi^2 fc D t^2)))
+raised cosine     -36.5   -57.3   -75.9   -94.1  -104.7  -118.0  -136.1   (D=3473 Hz, envelope ~ t^-3)
+Gaussian (erf)    -37.2   -63.8  -152.1  -487.2  -1039.1  -2798.3  -6000.0   (sigma=800 Hz, envelope exp(-2 pi^2 sigma^2 t^2)/t)
+(the linear and raised-cosine rows are upper envelopes of an oscillating G)
+
+## Two-frequency beat in the tail: linear-ramp transition 21.5-22.05 kHz (Adobe Audition 1.5-like)
+sinc(2 fc t) * sinc(D t) = [cos(2 pi (fc - D/2) t) - cos(2 pi (fc + D/2) t)] / (2 pi^2 fc D t^2): beats between the two band edges
+  linear-ramp transition 21.5-22.05k: two strongest spectral peaks of the pre-tail 2.0-3.5 ms early: [20053, 21775] Hz
+  linear-ramp transition 21.5-22.05k: two strongest spectral peaks of the pre-tail 20-30 ms early: [21500, 22050] Hz
+  Kaiser (smooth transition) 21.5-22.05k, same window of its pre-tail: single peak at 21775 Hz
+
+## Step response overshoot and 10-90 % rise of real designs (44.1k source, at 705.6k unless noted)
+  (Gaussian: sigma_f = 24064 Hz; its gain at 22.05k -3.65 dB, at 24.1k -4.36 dB, -100 dB at 115.5 kHz)
+  ideal sinc truncated (rect window), 20k taps     overshoot   8.97 %  pre-undershoot   8.97 %  rise 10-90 %   19.8 us
+  Kaiser 120 dB 20.0-22.05k                        overshoot   8.94 %  pre-undershoot   8.94 %  rise 10-90 %   19.8 us
+  Kaiser 120 dB 21.0-22.05k                        overshoot   8.96 %  pre-undershoot   8.96 %  rise 10-90 %   19.8 us
+  half-band 20.0-24.1k, 100 dB                     overshoot   8.88 %  pre-undershoot   8.88 %  rise 10-90 %   19.8 us
+  apodizing 18.5-22.05k, 120 dB                    overshoot   8.93 %  pre-undershoot   8.93 %  rise 10-90 %   22.7 us
+  slow 15.7-28.2k, 90 dB                           overshoot   8.52 %  pre-undershoot   8.52 %  rise 10-90 %   19.8 us
+  very slow 10-40k, 80 dB                          overshoot   6.95 %  pre-undershoot   6.95 %  rise 10-90 %   17.0 us
+  Kaiser 120 dB 20.0-22.05k [minimum phase]        overshoot  22.69 %  pre-undershoot  -0.00 %  rise 10-90 %   36.8 us
+  half-band 20.0-24.1k, 100 dB [minimum phase]     overshoot  22.08 %  pre-undershoot  -0.00 %  rise 10-90 %   32.6 us
+  apodizing 18.5-22.05k, 120 dB [minimum phase]    overshoot  22.57 %  pre-undershoot  -0.00 %  rise 10-90 %   36.8 us
+  slow 15.7-28.2k, 90 dB [minimum phase]           overshoot  21.02 %  pre-undershoot  -0.00 %  rise 10-90 %   28.3 us
+  Gaussian, -3 dB at 20 kHz                        overshoot   0.00 %  pre-undershoot  -0.00 %  rise 10-90 %   17.0 us
+  (reference: a 1st-order 10-90 % rise is 0.35/f_3dB; for 20 kHz that is 17.5 us)

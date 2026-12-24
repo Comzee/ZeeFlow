@@ -1,0 +1,9 @@
+check LR4 40 Hz, summed: max ||H|-1| = 8.9e-16
+check LR8 80 Hz, summed: max ||H|-1| = 1.6e-15
+90 random 44.1k/16 tracks from 38 folders, 462 s; excerpt true peak median +0.03, max +2.94 dBFS
+  LR4 40 Hz, summed        p50 +2.10 [+1.85, +2.64]  p90 +4.09 [+3.46, +5.02]  p99 +5.71 [+4.08, +5.99]  min -0.55 max +5.99; over +1 dB 76 %, over +2 dB 53.3 %, |.| > 0.1 dB 99 %
+  LR4 120 Hz, summed       p50 +2.70 [+2.19, +3.14]  p90 +4.76 [+3.99, +5.42]  p99 +5.68 [+4.96, +6.01]  min -0.74 max +6.01; over +1 dB 82 %, over +2 dB 67.8 %, |.| > 0.1 dB 96 %
+  LR4 300 Hz, summed       p50 +2.50 [+2.02, +3.05]  p90 +4.67 [+3.83, +5.14]  p99 +5.50 [+4.50, +5.53]  min -1.40 max +5.53; over +1 dB 80 %, over +2 dB 62.2 %, |.| > 0.1 dB 100 %
+  LR4 2 kHz, summed        p50 +1.30 [+0.99, +1.65]  p90 +3.26 [+2.19, +3.84]  p99 +3.99 [+3.34, +4.60]  min -1.29 max +4.60; over +1 dB 67 %, over +2 dB 27.8 %, |.| > 0.1 dB 94 %
+  LR8 80 Hz, summed        p50 +2.93 [+2.26, +3.44]  p90 +4.91 [+4.11, +5.31]  p99 +6.24 [+5.14, +6.27]  min -0.89 max +6.27; over +1 dB 82 %, over +2 dB 65.6 %, |.| > 0.1 dB 99 %
+  LR4 80 Hz, larger band   p50 +2.25 [+1.72, +2.55]  p90 +3.49 [+3.11, +3.81]  p99 +4.45 [+3.80, +4.61]  min -1.89 max +4.61; over +1 dB 74 %, over +2 dB 53.3 %, |.| > 0.1 dB 99 %

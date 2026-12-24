@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dsd-rate"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The steps from the chosen filter to a DSD modulator's rate, DSD64 to DSD2048, in either rate family"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
+
+[dev-dependencies]
+dsp-basic = { path = "../dsp-basic" }
+rustfft = "6.4"

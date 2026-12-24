@@ -1,0 +1,22 @@
+1. phase accumulator phi += f mod 1 for a tone, binary64; phase error in cycles, and the null it leaves (20 log10(2 pi e))
+   f=0.001412982      1000000 samples (  0.00 h)  error  -1.37e-11   -201.3 dB
+   f=0.001412982     10000000 samples (  0.00 h)  error  -1.37e-10   -181.3 dB
+   f=0.001412982    100000000 samples (  0.04 h)  error  -1.37e-09   -161.3 dB
+   f=0.001412982   1000000000 samples (  0.39 h)  error  -1.37e-08   -141.3 dB
+   f=0.001412982   2540160000 samples (  1.00 h)  error  -3.47e-08   -133.2 dB
+   f=0.014182256      1000000 samples (  0.00 h)  error   9.18e-12   -204.8 dB
+   f=0.014182256     10000000 samples (  0.00 h)  error   9.18e-11   -184.8 dB
+   f=0.014182256    100000000 samples (  0.04 h)  error   9.18e-10   -164.8 dB
+   f=0.014182256   1000000000 samples (  0.39 h)  error   9.18e-09   -144.8 dB
+   f=0.014182256   2540160000 samples (  1.00 h)  error   2.33e-08   -136.7 dB
+   f=0.918750000      1000000 samples (  0.00 h)  error   0.00e+00     -inf dB
+   f=0.918750000     10000000 samples (  0.00 h)  error   0.00e+00     -inf dB
+   f=0.918750000    100000000 samples (  0.04 h)  error   0.00e+00     -inf dB
+   f=0.918750000   1000000000 samples (  0.39 h)  error   0.00e+00     -inf dB
+   f=0.918750000   2540160000 samples (  1.00 h)  error   0.00e+00     -inf dB
+2. recursive moving sum y += x[n]-x[n-16] (CIC / running sum), 24-bit-scale input times a binary64 gain; error of y, dB re 1
+       1000000 samples ( 0.00 h)    -304.1 dB
+      10000000 samples ( 0.00 h)    -256.5 dB
+     100000000 samples ( 0.04 h)    -269.4 dB
+    1000000000 samples ( 0.39 h)    -242.6 dB
+3. feedforward FIR error does not accumulate: see fft-and-convolution-error.md (dsp-10); integers never drift

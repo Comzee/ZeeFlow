@@ -1,0 +1,184 @@
+SPDX-License-Identifier: GPL-2.0-only
+
+dwc_otg: guard every packet of a high-speed isochronous transfer, not only the first
+
+The driver does not start a packet in the last 16.7 us of a 125 us microframe, because the controller may then lose it (its own
+comment). It applies that rule to the first packet of a transfer only; packets 2 and on are started by its interrupt handler without
+it. When another interrupt delays that handler, a packet of a USB DAC's stream can be lost. This patch applies the same rule there: such
+a packet goes out one microframe later instead.
+
+/sys/module/dwc_otg/parameters/fiq_hs_isoc_guard switches it (default Y); fiq_hs_isoc_guard_out and _in count how often it acted.
+
+Changes Raspberry Pi's drivers/usb/host/dwc_otg (Synopsys's driver under its own permissive licence; fiq_fsm by Raspberry Pi).
+
+diff --git a/drivers/usb/host/dwc_otg/dwc_otg_driver.c b/drivers/usb/host/dwc_otg/dwc_otg_driver.c
+--- a/drivers/usb/host/dwc_otg/dwc_otg_driver.c
++++ b/drivers/usb/host/dwc_otg/dwc_otg_driver.c
+@@ -1353,6 +1353,12 @@ module_param(nak_holdoff, ushort, 0644);
+ MODULE_PARM_DESC(nak_holdoff, "Throttle duration for bulk split-transaction endpoints on a NAK. Default 8");
+ module_param(fiq_fsm_enable, bool, 0444);
+ MODULE_PARM_DESC(fiq_fsm_enable, "Enable the FIQ to perform split transactions as defined by fiq_fsm_mask");
++module_param(fiq_hs_isoc_guard, bool, 0644);
++MODULE_PARM_DESC(fiq_hs_isoc_guard, "when the FIQ re-arms a high-speed isochronous channel inside the EOF1 back-off, sleep one microframe instead. Default on");
++module_param(fiq_hs_isoc_guard_out, uint, 0444);
++MODULE_PARM_DESC(fiq_hs_isoc_guard_out, "fiq_hs_isoc_guard hits on isochronous OUT channels since boot");
++module_param(fiq_hs_isoc_guard_in, uint, 0444);
++MODULE_PARM_DESC(fiq_hs_isoc_guard_in, "fiq_hs_isoc_guard hits on isochronous IN channels since boot");
+ module_param(fiq_fsm_mask, ushort, 0444);
+ MODULE_PARM_DESC(fiq_fsm_mask, "Bitmask of transactions to perform in the FIQ.\n"
+ 					"Bit 0 : Non-periodic split transactions\n"
+diff --git a/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.c b/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.c
+--- a/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.c
++++ b/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.c
+@@ -100,6 +100,55 @@ static void notrace fiq_fsm_restart_channel(struct fiq_state *st, int n, int for
+ 	fiq_print(FIQDBG_INT, st, "HCGO %01d %01d", n, force);
+ }
+ 
++/* ZeeFlow: the switch and the hit counters of the guard below (module parameters, dwc_otg_driver.c). */
++bool fiq_hs_isoc_guard = true;
++unsigned int fiq_hs_isoc_guard_out;
++unsigned int fiq_hs_isoc_guard_in;
++
++/**
++ * fiq_fsm_rearm_hs_isoc() - Arm a high-speed isochronous channel for its next packet
++ * @state: Pointer to fiq_state
++ * @n: channel to arm
++ * @hfnum: out: the HFNUM read for the arming (its frnum sets oddfrm, its frrem the guard)
++ *
++ * As fiq_fsm_restart_channel() for a high-speed isochronous channel,
++ * with the rule fiq_fsm_queue_isoc_transaction() applies to a transfer's first
++ * packet: inside the EOF1 back-off (frrem below PERIODIC_FRREM_BACKOFF) the channel
++ * is not enabled; it sleeps one microframe and the next SOF arms it here again.
++ * A packet that would be lost to a frame overrun goes one microframe later instead.
++ * uframe_sleeps is set to 1, never left at 0: fiq_fsm_do_sof() wakes at
++ * --uframe_sleeps == 0, so a 0 would wrap and the channel would sleep for good.
++ *
++ * Return: 1 when the channel was enabled, 0 when the guard put it to sleep.
++ */
++static int notrace fiq_fsm_rearm_hs_isoc(struct fiq_state *state, int n, hfnum_data_t *hfnum)
++{
++	struct fiq_channel_state *st = &state->channel[n];
++	hcchar_data_t hcchar = { .d32 = FIQ_READ(state->dwc_regs_base + HC_START + (HC_OFFSET * n) + HCCHAR) };
++
++	hfnum->d32 = FIQ_READ(state->dwc_regs_base + HFNUM);
++	if (READ_ONCE(fiq_hs_isoc_guard) && hfnum->b.frrem < PERIODIC_FRREM_BACKOFF) {
++		st->fsm = FIQ_HS_ISOC_SLEEPING;
++		st->uframe_sleeps = 1;
++		if (st->hcchar_copy.b.epdir)
++			fiq_hs_isoc_guard_in++;
++		else
++			fiq_hs_isoc_guard_out++;
++		fiq_print(FIQDBG_INT, state, "HSGUARD%01d", n);
++		return 0;
++	}
++	st->fsm = FIQ_HS_ISOC_TURBO;
++
++	hcchar.b.chen = 0;
++	hcchar.b.oddfrm = (hfnum->b.frnum & 0x1) ? 0 : 1;
++	FIQ_WRITE(state->dwc_regs_base + HC_START + (HC_OFFSET * n) + HCCHAR, hcchar.d32);
++	hcchar.d32 = FIQ_READ(state->dwc_regs_base + HC_START + (HC_OFFSET * n) + HCCHAR);
++	hcchar.b.chen = 1;
++	FIQ_WRITE(state->dwc_regs_base + HC_START + (HC_OFFSET * n) + HCCHAR, hcchar.d32);
++	fiq_print(FIQDBG_INT, state, "HCGO %01d 0", n);
++	return 1;
++}
++
+ /**
+  * fiq_fsm_setup_csplit() - Prepare a host channel for a CSplit transaction stage
+  * @st: Pointer to the channel's state
+@@ -609,8 +658,10 @@ static int notrace noinline fiq_fsm_do_sof(struct fiq_state *state, int num_chan
+ 		case FIQ_HS_ISOC_SLEEPING:
+ 			/* Is it time to wake this channel yet? */
+ 			if (--state->channel[n].uframe_sleeps == 0) {
+-				state->channel[n].fsm = FIQ_HS_ISOC_TURBO;
+-				fiq_fsm_restart_channel(state, n, 0);
++				/* guarded; may sleep one more microframe */
++				hfnum_data_t hf_rearm;
++
++				fiq_fsm_rearm_hs_isoc(state, n, &hf_rearm);
+ 			}
+ 			break;
+ 
+@@ -710,6 +761,7 @@ static int notrace noinline fiq_fsm_do_hcintr(struct fiq_state *state, int num_c
+ 	int restart = 0;
+ 	int last_csplit = 0;
+ 	int start_next_periodic = 0;
++	int rearm_hs_isoc = 0;
+ 	struct fiq_channel_state *st = &state->channel[n];
+ 	hfnum_data_t hfnum;
+ 
+@@ -1079,7 +1131,8 @@ static int notrace noinline fiq_fsm_do_hcintr(struct fiq_state *state, int num_c
+ 				st->uframe_sleeps = st->hs_isoc_info.stride - 1;
+ 				st->fsm = FIQ_HS_ISOC_SLEEPING;
+ 			} else {
+-				restart = 1;
++				/* re-armed below, guarded */
++				rearm_hs_isoc = 1;
+ 			}
+ 		} else {
+ 			st->fsm = FIQ_HS_ISOC_DONE;
+@@ -1162,6 +1215,11 @@ static int notrace noinline fiq_fsm_do_hcintr(struct fiq_state *state, int num_c
+ 			fiq_fsm_restart_channel(state, n, 0);
+ 		}
+ 	}
++	if (rearm_hs_isoc) {
++		hfnum_data_t hf_rearm;
++
++		fiq_fsm_rearm_hs_isoc(state, n, &hf_rearm);
++	}
+ 	if (start_next_periodic) {
+ 		fiq_fsm_start_next_periodic(state, num_channels);
+ 	}
+diff --git a/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.h b/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.h
+--- a/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.h
++++ b/drivers/usb/host/dwc_otg/dwc_otg_fiq_fsm.h
+@@ -465,6 +465,27 @@ extern void local_fiq_disable(void);
+ 
+ #endif
+ 
++/*
++ * Pushing a periodic request into the queue near the EOF1 point
++ * in a microframe causes erroneous behaviour (frmovrun) interrupt.
++ * Usually, the request goes out on the bus causing a transfer but
++ * the core does not transfer the data to memory.
++ * This guard interval (in number of 60MHz clocks) is required which
++ * must cater for CPU latency between reading the value and enabling
++ * the channel.
++ */
++#define PERIODIC_FRREM_BACKOFF 1000
++
++/*
++ * The same back-off where the FIQ re-arms a high-speed
++ * isochronous channel for its next packet (fiq_fsm_rearm_hs_isoc()).
++ * fiq_hs_isoc_guard switches it (module parameter, writable at run time);
++ * the two counters are its hits on OUT (data) and IN (feedback) channels.
++ */
++extern bool fiq_hs_isoc_guard;
++extern unsigned int fiq_hs_isoc_guard_out;
++extern unsigned int fiq_hs_isoc_guard_in;
++
+ extern int fiq_fsm_too_late(struct fiq_state *st, int n);
+ 
+ extern int fiq_fsm_tt_in_use(struct fiq_state *st, int num_channels, int n);
+diff --git a/drivers/usb/host/dwc_otg/dwc_otg_hcd.c b/drivers/usb/host/dwc_otg/dwc_otg_hcd.c
+--- a/drivers/usb/host/dwc_otg/dwc_otg_hcd.c
++++ b/drivers/usb/host/dwc_otg/dwc_otg_hcd.c
+@@ -1685,17 +1685,7 @@ static int fiq_fsm_np_tt_contended(dwc_otg_hcd_t *hcd, dwc_otg_qh_t *qh)
+ 	return 0;
+ }
+ 
+-/*
+- * Pushing a periodic request into the queue near the EOF1 point
+- * in a microframe causes erroneous behaviour (frmovrun) interrupt.
+- * Usually, the request goes out on the bus causing a transfer but
+- * the core does not transfer the data to memory.
+- * This guard interval (in number of 60MHz clocks) is required which
+- * must cater for CPU latency between reading the value and enabling
+- * the channel.
+- */
+-#define PERIODIC_FRREM_BACKOFF 1000
+-
++/* PERIODIC_FRREM_BACKOFF: dwc_otg_fiq_fsm.h (the FIQ uses it too). */
+ static int fiq_fsm_queue_isoc_transaction(dwc_otg_hcd_t *hcd, dwc_otg_qh_t *qh)
+ {
+ 	dwc_hc_t *hc = qh->channel;

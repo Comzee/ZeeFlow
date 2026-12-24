@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-source-care"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "What a recording went through before it reached the player, measured, and careful repairs: clean-up filters, declipping, edge repair, loudness, true peak"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
+num-complex = "0.4"
+realfft = "3"

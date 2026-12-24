@@ -1,0 +1,21 @@
+1 Gardner 1995, multiplications per output sample, N = 32: 2N direct, then N N 2N 2N 4N 4N ...
+   n = 2^ 8: Table 4 summed  123   fit 34 log2 n - 151 =  121
+   n = 2^ 9: Table 4 summed  155   fit 34 log2 n - 151 =  155
+   n = 2^10: Table 4 summed  190   fit 34 log2 n - 151 =  189
+   n = 2^12: Table 4 summed  269   fit 34 log2 n - 151 =  257
+   n = 2^14: Table 4 summed  360   fit 34 log2 n - 151 =  325
+   n = 2^17: Table 4 summed  519   fit 34 log2 n - 151 =  427
+   n = 2^20: Table 4 summed  705   fit 34 log2 n - 151 =  529
+2 2^20 taps at 705.6 kHz, flops per output (GFLOP/s per channel)
+   B0 =    64: optimum, delay B0   1029.2 (0.726) | doubling from tap 0 (delay 2 B0)   2106.5 (1.486), with half-size spectra reused   1651.5 (1.165) | zero delay: direct 128 taps    256.0 (0.181) + optimum   1013.1 (0.715) =   1269.1 (0.895)  6x64 6x256 14x1024 14x8192 14x65536
+   B0 =   256: optimum, delay B0    910.3 (0.642) | doubling from tap 0 (delay 2 B0)   1924.1 (1.358), with half-size spectra reused   1511.6 (1.067) | zero delay: direct 512 taps   1024.0 (0.723) + optimum    894.3 (0.631) =   1918.3 (1.354)  6x256 14x1024 14x8192 14x65536
+   B0 =  1024: optimum, delay B0    772.1 (0.545) | doubling from tap 0 (delay 2 B0)   1702.0 (1.201), with half-size spectra reused   1342.0 (0.947) | zero delay: direct 2048 taps   4096.0 (2.890) + optimum    756.1 (0.534) =   4852.1 (3.424)  14x1024 14x8192 14x65536
+   B0 =  4096: optimum, delay B0    658.0 (0.464) | doubling from tap 0 (delay 2 B0)   1440.0 (1.016), with half-size spectra reused   1142.5 (0.806) | zero delay: direct 8192 taps  16384.0 (11.561) + optimum    642.0 (0.453) =  17026.0 (12.014)  14x4096 30x32768
+3 untapered giant FFT, 44.1 -> 48 kHz, 13.65 s, 15 kHz tone switched on at 2 s and off at 6 s
+   1-3 ms after the start of the tone   giant FFT - tone   -44.9 dB   plain sinc - tone   -44.9 dB   giant FFT - plain sinc  -126.2 dB
+   5-7 ms                               giant FFT - tone   -57.6 dB   plain sinc - tone   -57.6 dB   giant FFT - plain sinc  -126.2 dB
+   100-102 ms                           giant FFT - tone   -83.5 dB   plain sinc - tone   -83.4 dB   giant FFT - plain sinc  -126.2 dB
+   500-502 ms                           giant FFT - tone   -96.8 dB   plain sinc - tone   -96.5 dB   giant FFT - plain sinc  -126.3 dB
+   middle, 4 s                          giant FFT - tone  -104.3 dB   plain sinc - tone  -103.6 dB   giant FFT - plain sinc  -126.5 dB
+   0-2 ms from the start of the file    giant FFT - tone  -111.2 dB   plain sinc - tone  -113.2 dB   giant FFT - plain sinc  -124.9 dB
+   last 2 ms of the file                giant FFT - tone  -111.2 dB   plain sinc - tone  -130.6 dB   giant FFT - plain sinc  -112.2 dB

@@ -1,0 +1,6 @@
+soxr VHQ 44100->47999, default (small, <= 0.01 dB): 15k -0.000064 dB  18k -0.001336 dB  19k -0.002986 dB  20k -0.006203 dB
+soxr VHQ 44100->47999, SOXR_ROLLOFF_NONE: 15k +0.000000 dB  18k +0.000000 dB  19k -0.000000 dB  20k +0.000000 dB
+libDSP L=2 N=1024 auto Kaiser: raw -96.6 dB, gain ratio +0.000000 dB, after removing it -96.6 dB (lag 128); block-to-block share: -96.6
+libDSP L=16 N=8192 auto Kaiser: raw -97.0 dB, gain ratio -0.000001 dB, after removing it -97.0 dB (lag 1024); block-to-block share: -97.0
+libDSP L=2 N=1024 Chebyshev: raw -67.9 dB, gain ratio -0.000001 dB, after removing it -67.9 dB (lag 128); block-to-block share: -67.9
+libDSP L=16 N=8192 Chebyshev: raw -87.3 dB, gain ratio -0.000000 dB, after removing it -87.3 dB (lag 1024); block-to-block share: -87.3

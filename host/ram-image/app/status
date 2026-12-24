@@ -1,0 +1,11 @@
+#!/bin/busybox sh
+echo "image       $(cat /etc/image-id) $(cat /etc/variant)"
+echo "kernel      $(uname -r) $(uname -m)"
+echo "uptime      $(cut -d' ' -f1 /proc/uptime) s"
+echo "cpus        $(nproc)"
+echo "clock       $(cat /sys/devices/system/clocksource/clocksource0/current_clocksource)"
+echo "memory      $(awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {printf "%d MB, %d MB free", t/1024, a/1024}' /proc/meminfo)"
+echo "disks       $(ls -d /sys/class/block/*/device 2>/dev/null | wc -l)"
+n=0; for p in /proc/[0-9]*; do readlink "$p/exe" >/dev/null 2>&1 && n=$((n + 1)); done
+echo "processes   $n, this answer included (kernel threads not counted)"
+if touch /written 2>/dev/null; then rm -f /written; echo "root        writable"; else echo "root        read-only"; fi

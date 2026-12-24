@@ -1,0 +1,38 @@
+# 1. sizes: D(260 dB) = 17.8456, N = D fs / 2066 = 6095
+C1N: N = 6095 (380.9/phase), beta 28.0316, edges 21017/23083 Hz: pass -259.5 dB, stop -259.8 dB, latency 4.318 ms, step peak 1.0891, h[c] = np.float64(1.0), largest other tap of the copy branch 0.0e+00
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.56 1.44 2.10 2.60 3.01 3.39 3.98
+C1N: N = 6111 (381.9/phase), beta 28.0316, edges 21017/23083 Hz: pass -259.8 dB, stop -260.0 dB, latency 4.330 ms, step peak 1.0891, h[c] = np.float64(1.0), largest other tap of the copy branch 0.0e+00
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.56 1.44 2.12 2.62 3.01 3.39 3.98
+C1N: N = 6143 (383.9/phase), beta 28.0316, edges 21017/23083 Hz: pass -260.2 dB, stop -259.9 dB, latency 4.352 ms, step peak 1.0891, h[c] = np.float64(1.0), largest other tap of the copy branch 0.0e+00
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.56 1.44 2.12 2.62 3.03 3.41 4.01
+C1N, the one specified: N = 6111 (381.9/phase), beta 28.0316, edges 21017/23083 Hz: pass -259.8 dB, stop -260.0 dB, latency 4.330 ms, step peak 1.0891, h[c] = np.float64(1.0), largest other tap of the copy branch 0.0e+00
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.56 1.44 2.12 2.62 3.01 3.39 3.98
+# 2. response, and the image of a component at f, dB
+    20000 Hz: gain    0.0000   image at  24100 Hz   -272.2
+    21000 Hz: gain   -0.0000   image at  23100 Hz   -263.0
+    21017 Hz: gain    0.0000   image at  23083 Hz   -268.3
+    21100 Hz: gain   -0.0000   image at  23000 Hz   -171.1
+    21200 Hz: gain   -0.0000   image at  22900 Hz   -126.9
+    21300 Hz: gain   -0.0001   image at  22800 Hz    -96.6
+    21400 Hz: gain   -0.0018   image at  22700 Hz    -73.6
+    21500 Hz: gain   -0.0148   image at  22600 Hz    -55.4
+    21600 Hz: gain   -0.0794   image at  22500 Hz    -40.8
+    21700 Hz: gain   -0.3057   image at  22400 Hz    -29.2
+    21800 Hz: gain   -0.9037   image at  22300 Hz    -20.1
+    21900 Hz: gain   -2.1677   image at  22200 Hz    -13.1
+    22000 Hz: gain   -4.4232   image at  22100 Hz     -8.0
+    22050 Hz: gain   -6.0206   image at  22050 Hz     -6.0
+# 3. image power: equivalent bandwidth at Nyquist's density, and dBFS rms from the census percentiles
+   flat source: image power 22.8 Hz of input density = -29.9 dB re the whole signal; attenuation missing below Nyquist -29.9 dB
+    5th percentile densities (-137.4, -141.3 dBFS/Hz): content 21.0-22.05 kHz -109.0 dBFS, its images above 22.05 kHz -127.6 dBFS
+   25th percentile densities (-119.6, -127.7 dBFS/Hz): content 21.0-22.05 kHz  -92.8 dBFS, its images above 22.05 kHz -113.8 dBFS
+   50th percentile densities (-110.0, -116.2 dBFS/Hz): content 21.0-22.05 kHz  -82.5 dBFS, its images above 22.05 kHz -102.4 dBFS
+   75th percentile densities (-100.9, -106.9 dBFS/Hz): content 21.0-22.05 kHz  -73.4 dBFS, its images above 22.05 kHz  -93.1 dBFS
+   95th percentile densities (-87.6, -93.9 dBFS/Hz): content 21.0-22.05 kHz  -60.2 dBFS, its images above 22.05 kHz  -80.1 dBFS
+# 4. the independent experimenter's cases: Nyquist-centred Kaiser, 20 kHz passband
+   320 dB: law N = 3816, beta 34.833
+   330 dB: law N = 3941, beta 35.969
+3,841 taps: N = 3841 (240.1/phase), beta 34.8334, edges 20000/24100 Hz: pass -303.5 dB, stop -311.2 dB, latency 2.721 ms, step peak 1.0890, h[c] = np.float64(1.0), largest other tap of the copy branch 0.0e+00
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.44 0.92 1.26 1.55 1.76 1.99 2.35
+4,097 taps: N = 4097 (256.1/phase), beta 36.0312, edges 20000/24100 Hz: pass -307.1 dB, stop -310.7 dB, latency 2.902 ms, step peak 1.0891, h[c] = np.float64(1.0), largest other tap of the copy branch 0.0e+00
+      pre-ringing ms above -40/-60/-80/-100/-120/-144/-200 dB: 0.44 0.94 1.33 1.62 1.85 2.08 2.49

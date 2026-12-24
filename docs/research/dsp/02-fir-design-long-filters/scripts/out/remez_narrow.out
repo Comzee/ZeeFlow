@@ -1,0 +1,10 @@
+# very narrow passband: edges at D/2 and 3D/2 bins from 0 Hz, the geometry of Filip's Example 1.4 (D = 13),
+# then cutoffs further from 0 Hz: when is an edge 'isolated'?
+N=   801 D= 13.000 K=1e+00 As= 200.835 Ap= 200.835 gap=0.0e+00 dB it=8
+N=  1601 D= 13.000 K=1e+00 As= 200.935 Ap= 200.935 gap=0.0e+00 dB it=8
+N=  3201 D= 13.000 K=1e+00 As= 200.994 Ap= 200.994 gap=5.1e-05 dB it=8
+N=  1601 D= 13.000 K=1e+00 As= 200.256 Ap= 200.256 gap=0.0e+00 dB it=6
+N=  1601 D= 13.000 K=1e+00 As= 200.343 Ap= 200.343 gap=0.0e+00 dB it=6
+N=  1601 D= 13.000 K=1e+00 As= 199.976 Ap= 199.976 gap=0.0e+00 dB it=8
+N=  1601 D= 13.000 K=1e+00 As= 198.443 Ap= 198.443 gap=0.0e+00 dB it=9
+N=  1601 D= 13.000 K=1e+00 As= 198.137 Ap= 198.137 gap=0.0e+00 dB it=5

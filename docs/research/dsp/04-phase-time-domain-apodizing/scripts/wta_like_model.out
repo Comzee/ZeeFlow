@@ -1,0 +1,8 @@
+# wta_like_model.py output (computed here; a model of 'mostly-sinc' windows, not the WTA itself)
+  N = 1015809 taps at 705.6 kHz (half-length 720 ms); FFT 4194304
+  Tukey alpha=0.05 (flat 95 %)       -0.1 dB   22024.3 Hz, -100 dB   22142.0 Hz (transition   117.8 Hz), at 22.05k   -53.6 dB, worst >22.05k   -54.0 dB | pre-ring above -80/-100/-120 dB:   72.2 /  688.8 /  712.5 ms
+  Tukey alpha=0.2 (flat 80 %)        -0.1 dB   22026.8 Hz, -100 dB   22072.7 Hz (transition    45.9 Hz), at 22.05k   -79.1 dB, worst >22.05k   -79.3 dB | pre-ring above -80/-100/-120 dB:   72.2 /  612.6 /  691.0 ms
+  Tukey alpha=0.5 (flat 50 %)        -0.1 dB   22027.8 Hz, -100 dB   22055.4 Hz (transition    27.6 Hz), at 22.05k  -138.9 dB, worst >22.05k   -94.7 dB | pre-ring above -80/-100/-120 dB:   72.2 /  495.8 /  650.0 ms
+  rectangular                        -0.1 dB   22024.4 Hz, -100 dB   29054.2 Hz (transition  7029.7 Hz), at 22.05k   -51.1 dB, worst >22.05k   -49.2 dB | pre-ring above -80/-100/-120 dB:   72.2 /  719.8 /  719.8 ms
+  Kaiser beta=20.0                   -0.1 dB   22037.9 Hz, -100 dB   22043.8 Hz (transition     5.9 Hz), at 22.05k  -196.2 dB, worst >22.05k  -196.4 dB | pre-ring above -80/-100/-120 dB:   66.4 /  238.8 /  380.6 ms
+  Kaiser beta=40.0                   -0.1 dB   22036.9 Hz, -100 dB   22045.8 Hz (transition     8.9 Hz), at 22.05k  -300.2 dB, worst >22.05k  -266.6 dB | pre-ring above -80/-100/-120 dB:   62.3 /  186.7 /  285.2 ms

@@ -1,0 +1,277 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#111314">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ZeeFlow Player">
+<title>ZeeFlow Player</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="apple-touch-icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/icons.css">
+<link rel="stylesheet" href="/static/dialogs.css">
+<link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+
+<main id="screens">
+
+    <!-- SEARCH -->
+    <section class="screen" id="screen-search">
+        <div class="screen-top">
+            <h1 class="screen-title">Search</h1>
+            <button class="top-action" data-action="screen" data-screen="youtube" title="YouTube" aria-label="YouTube import">
+                <span class="icon icon-video"></span>
+            </button>
+        </div>
+        <div class="search-bar">
+            <span class="icon icon-search"></span>
+            <input type="search" id="searchInput" placeholder="Tracks, albums, artists…"
+                   enterkeyhint="search" autocapitalize="off" autocomplete="off">
+        </div>
+        <div id="search-results">
+            <div class="empty-state no-spinner">Search for music to get started</div>
+        </div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="screen" id="screen-library" hidden>
+        <div class="screen-top"><h1 class="screen-title">Library</h1></div>
+        <div class="segmented" id="library-seg">
+            <button class="seg active" data-section="tracks" data-action="lib-section">Tracks</button>
+            <button class="seg" data-section="albums" data-action="lib-section">Albums</button>
+            <button class="seg" data-section="artists" data-action="lib-section">Artists</button>
+            <button class="seg" data-section="playlists" data-action="lib-section">Playlists</button>
+        </div>
+        <div id="lib-tracks"></div>
+        <div id="lib-albums" hidden></div>
+        <div id="lib-artists" hidden></div>
+        <div id="lib-playlists" hidden></div>
+    </section>
+
+    <!-- DISCOVER -->
+    <section class="screen" id="screen-discover" hidden>
+        <div class="screen-top"><h1 class="screen-title">Discover</h1></div>
+        <div class="segmented" id="discover-seg">
+            <button class="seg active" data-section="mixes" data-action="disc-section">Mixes</button>
+            <button class="seg" data-section="browse" data-action="disc-section">Browse</button>
+            <button class="seg" data-section="genres" data-action="disc-section">Genres</button>
+        </div>
+        <div id="disc-mixes"></div>
+        <div id="disc-browse" hidden></div>
+        <div id="disc-genres" hidden></div>
+    </section>
+
+    <!-- LOCAL -->
+    <section class="screen" id="screen-local" hidden>
+        <div class="screen-top"><h1 class="screen-title">Local</h1></div>
+        <div id="local-breadcrumb" class="breadcrumb"></div>
+        <div id="local-content"></div>
+    </section>
+
+    <!-- QUEUE -->
+    <section class="screen" id="screen-queue" hidden>
+        <div class="screen-top">
+            <h1 class="screen-title">Queue</h1>
+            <button class="top-action top-action--text" data-action="save-pl-open" aria-label="Save the queue to a Tidal playlist">Save</button>
+            <button class="top-action top-action--text" data-action="queue-clear">Clear</button>
+        </div>
+        <div id="queue-content"></div>
+    </section>
+
+    <!-- YOUTUBE (reached from Search) -->
+    <section class="screen" id="screen-youtube" hidden>
+        <div class="screen-top">
+            <button class="top-back" data-action="screen" data-screen="search" aria-label="Back"><span class="icon icon-arrow-back"></span></button>
+            <h1 class="screen-title">YouTube</h1>
+        </div>
+        <div class="search-bar">
+            <input type="url" id="youtubeInput" placeholder="Paste a YouTube video or playlist URL…"
+                   enterkeyhint="go" autocapitalize="off" autocomplete="off">
+            <button class="search-go" data-action="youtube-resolve">Look&nbsp;Up</button>
+        </div>
+        <div id="youtube-content"></div>
+    </section>
+
+    <!-- DETAIL (album / artist / playlist / mix / genre drill-down) -->
+    <section class="screen" id="screen-detail" hidden>
+        <div class="screen-top screen-top--detail">
+            <button class="top-back" data-action="detail-back" aria-label="Back"><span class="icon icon-arrow-back"></span></button>
+            <h1 class="screen-title" id="detail-title"></h1>
+        </div>
+        <div id="detail-content"></div>
+    </section>
+
+</main>
+
+<!-- MINI PLAYER -->
+<div id="miniplayer" class="miniplayer" hidden role="button" tabindex="0" data-action="np-open" aria-label="Open now playing">
+    <div class="mini-progress"><span id="mini-progress-fill"></span></div>
+    <img id="mini-art" alt="">
+    <div class="mini-info">
+        <div class="mini-title" id="mini-title">Not playing</div>
+        <div class="mini-artist" id="mini-artist"></div>
+    </div>
+    <button class="mini-pp" id="mini-pp" data-action="play-pause" aria-label="Play/Pause">
+        <span class="icon icon-play"></span>
+    </button>
+</div>
+
+<!-- BOTTOM TAB BAR -->
+<nav id="tabbar" class="tabbar">
+    <button class="tab active" data-screen="search" data-action="screen">
+        <span class="icon icon-search"></span><span class="tab-label">Search</span>
+    </button>
+    <button class="tab" data-screen="library" data-action="screen">
+        <span class="icon icon-library"></span>
+        <span class="tab-label">Library</span>
+    </button>
+    <button class="tab" data-screen="discover" data-action="screen">
+        <span class="icon icon-discover"></span>
+        <span class="tab-label">Discover</span>
+    </button>
+    <button class="tab" data-screen="local" data-action="screen">
+        <span class="icon icon-folder"></span>
+        <span class="tab-label">Local</span>
+    </button>
+    <button class="tab" data-screen="queue" data-action="screen">
+        <span class="icon icon-queue"></span>
+        <span class="tab-label">Queue</span><span class="tab-badge" id="tab-queue-badge" hidden></span>
+    </button>
+</nav>
+
+<!-- FULL-SCREEN NOW PLAYING -->
+<div id="nowplaying" class="nowplaying">
+    <div class="np-grabber-row" id="np-grabber-row">
+        <span class="np-context" id="np-context">Now Playing</span>
+        <button class="np-grabber" data-action="np-close" aria-label="Minimize now playing"><span class="np-grabber-bar"></span></button>
+        <button class="np-quality" id="np-quality" data-action="quality-toggle" title="Toggle quality" aria-label="Toggle quality">FLAC</button>
+    </div>
+
+    <div class="np-art-wrap" id="np-art-wrap">
+        <img id="np-art" class="np-art" alt="" draggable="false" data-action="np-art-open" role="button" tabindex="0" aria-label="View album art">
+    </div>
+
+    <div class="np-meta-row">
+        <div class="np-meta">
+            <div class="np-title" id="np-title">Not playing</div>
+            <a class="np-artist np-link no-link" id="np-artist" href="#" data-action="np-open-artist"></a>
+            <a class="np-album np-link no-link" id="np-album" href="#" data-action="np-open-album"></a>
+        </div>
+        <button class="np-heart" id="np-heart" data-action="np-heart" aria-label="Favorite"><span class="icon icon-heart"></span></button>
+    </div>
+
+    <span class="np-badge" id="np-badge" hidden></span>
+
+    <div class="np-seek" id="np-seek">
+        <input type="range" id="np-seek-slider" min="0" max="1" step="1" value="0" aria-label="Seek">
+        <div class="np-seek-times"><span id="np-pos">0:00</span><span id="np-len">0:00</span></div>
+    </div>
+
+    <div class="np-transport">
+        <button class="np-t" id="np-shuffle" data-action="shuffle" aria-label="Shuffle the queue" aria-pressed="false"><span class="icon icon-shuffle"></span></button>
+        <button class="np-t" id="np-prev" data-action="prev" aria-label="Previous"><span class="icon icon-previous"></span></button>
+        <button class="np-t np-play" id="np-pp" data-action="play-pause" aria-label="Play/Pause"><span class="icon icon-play"></span></button>
+        <button class="np-t" id="np-next" data-action="next" aria-label="Next"><span class="icon icon-next"></span></button>
+        <button class="np-t" id="np-repeat" data-action="repeat" aria-label="Repeat"><span class="icon icon-repeat"></span></button>
+    </div>
+
+    <div class="np-volume">
+        <span class="icon icon-volume" id="np-vol-icon" data-action="mute" role="button" tabindex="0" aria-label="Mute"></span>
+        <input type="range" id="np-vol-slider" min="-60" max="0" step="1" value="-60" aria-label="Volume">
+        <span class="np-vol-db" id="np-vol-db">– dB</span>
+        <button class="np-vol-gear" id="np-vol-gear" data-action="vol-gear" aria-label="Volume settings"><span class="icon icon-settings"></span></button>
+    </div>
+
+    <div class="np-footer">
+        <button class="np-foot-btn" id="np-lyrics" data-action="np-lyrics"><span class="icon icon-lyrics"></span> Lyrics</button>
+        <button class="np-foot-btn" id="np-radio" data-action="np-radio"><span class="icon icon-radio"></span> Radio</button>
+        <div class="np-output" id="np-output"></div>
+    </div>
+</div>
+
+<!-- ALBUM ART VIEWER (pinch-zoom / pan) -->
+<div class="overlay art-viewer" id="art-viewer" hidden role="dialog" aria-modal="true" aria-label="Album art">
+    <div class="art-viewer-stage" id="art-viewer-stage">
+        <img id="art-viewer-img" class="art-viewer-img" alt="" draggable="false">
+    </div>
+    <button class="art-viewer-close" id="art-viewer-close" data-action="art-viewer-close" aria-label="Close"><span class="icon icon-close"></span></button>
+</div>
+
+<!-- LYRICS OVERLAY -->
+<div class="overlay" id="lyrics-overlay" hidden>
+    <div class="sheet">
+        <div class="sheet-header">
+            <span id="lyrics-title">Lyrics</span>
+            <button data-action="lyrics-close" aria-label="Close"><span class="icon icon-close"></span></button>
+        </div>
+        <div class="sheet-body" id="lyrics-body"></div>
+    </div>
+</div>
+
+<!-- SAVE QUEUE TO A PLAYLIST -->
+<div class="overlay" id="save-pl-overlay" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="save-pl-title">
+        <div class="sheet-header">
+            <span id="save-pl-title">Save queue to a playlist</span>
+            <button data-action="save-pl-close" aria-label="Close"><span class="icon icon-close"></span></button>
+        </div>
+        <div class="sheet-body save-pl-body">
+            <div class="search-bar">
+                <input type="text" id="save-pl-name" maxlength="100" placeholder="New playlist name"
+                       aria-label="New playlist name" enterkeyhint="done" autocomplete="off">
+                <button class="search-go" data-action="save-pl-new">Save&nbsp;new</button>
+            </div>
+            <div class="save-pl-label">Or add to one of your playlists</div>
+            <div id="save-pl-list"></div>
+        </div>
+    </div>
+</div>
+
+<!-- VOLUME SETTINGS OVERLAY -->
+<div class="overlay" id="volset-overlay" hidden>
+    <div class="sheet">
+        <div class="sheet-header">
+            <span>Settings</span>
+            <button data-action="volset-close" aria-label="Close"><span class="icon icon-close"></span></button>
+        </div>
+        <div class="sheet-body volset-body">
+            <div class="volset-row" id="sound-row" hidden>
+                <div>
+                    <div class="volset-title">Sound</div>
+                    <div class="volset-sub">Filter, dither and output format of the host</div>
+                </div>
+                <button class="volset-open" data-action="sound">Choose</button>
+            </div>
+            <div class="volset-row">
+                <div>
+                    <div class="volset-title">ReplayGain match</div>
+                    <div class="volset-sub">Even out loudness across tracks, from the next track on</div>
+                </div>
+                <button class="volset-switch" id="volset-switch" data-action="vol-match" role="switch" aria-checked="false" aria-label="Toggle ReplayGain matching"></button>
+            </div>
+            <div class="volset-row" id="volset-base-row" hidden>
+                <div>
+                    <div class="volset-title">Reference level</div>
+                    <div class="volset-sub">Loudness target for matched tracks</div>
+                </div>
+                <div class="volset-stepper">
+                    <button data-action="vol-base" data-delta="-1" aria-label="Lower reference">−</button>
+                    <span id="volset-base-db">0 dB</span>
+                    <button data-action="vol-base" data-delta="1" aria-label="Raise reference">+</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast-host"></div>
+
+<script type="module" src="/static/mobile/main.js"></script>
+</body>
+</html>

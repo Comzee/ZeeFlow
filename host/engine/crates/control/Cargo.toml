@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "engine-control"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The host's control server: the ZeeFlow control API (player/control-api.md) over the player core"
+publish = false
+
+# No dependencies: std only.
+[dependencies]
+
+[features]
+# The deterministic fake engine (a clock moved by hand; no audio, no fetch). Tests and the test server only.
+fake = []
+
+[dev-dependencies]
+# Turns the fake engine on for this crate's own tests.
+engine-control = { path = ".", features = ["fake"] }
+
+# A server on 127.0.0.1 over the fake engine, to write and test a player against.
+[[bin]]
+name = "fake-host"
+path = "src/bin/fake-host.rs"
+required-features = ["fake"]

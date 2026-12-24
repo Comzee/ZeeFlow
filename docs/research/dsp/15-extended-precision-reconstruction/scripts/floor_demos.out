@@ -1,0 +1,55 @@
+CASE b. NULL TEST between two computations of the same FIR sum in binary64 (index order against tails inwards)
+  signal at      0 dBFS: difference   -309.2 dBFS absolute,  -305.0 dB relative to the signal
+  signal at   -120 dBFS: difference   -431.6 dBFS absolute,  -306.9 dB relative to the signal
+  signal at   -330 dBFS: difference   -638.9 dBFS absolute,  -304.6 dB relative to the signal
+  signal at   -670 dBFS: difference   -979.6 dBFS absolute,  -304.9 dB relative to the signal
+  signal at  -6100 dBFS: difference  -6411.3 dBFS absolute,  -305.9 dB relative to the signal
+  identical order in both paths: difference exactly 0 (-inf dB), whatever the error of either
+
+CASE c. ROUND TRIP: x16 up, keep every 16th sample, compare with the input (binary64); and the true error between samples
+  sample and hold                            round trip     -inf dB    between the samples     -5.9 dB
+  linear interpolation                       round trip     -inf dB    between the samples    -19.1 dB
+  16 taps per phase, Nyquist-centred sinc    round trip     -inf dB    between the samples    -73.3 dB
+  256 taps per phase, Nyquist-centred sinc   round trip     -inf dB    between the samples   -215.7 dB
+  256 taps per phase, cutoff 21,025 Hz       round trip   -235.7 dB    between the samples   -214.8 dB
+  (a Nyquist-centred kernel is 1 at 0 and exactly 0 at every other input sample, so its round trip is exact for any window)
+
+CASE d. MATHEMATICALLY BAND-LIMITED PERIODIC SIGNAL: FFT zero-padding x16 of a sum of bin-centred sines, against the formula
+  binary64                           error rms   -321.7 dBFS  max   -309.5   floor per bin of its 4096-point spectrum   -351.8 dB
+  64-bit float                       error rms   -387.1 dBFS  max   -374.3   floor per bin of its 4096-point spectrum   -417.2 dB
+  106-bit float                      error rms   -641.4 dBFS  max   -629.7   floor per bin of its 4096-point spectrum   -671.5 dB
+  113-bit float                      error rms   -682.8 dBFS  max   -670.4   floor per bin of its 4096-point spectrum   -712.9 dB
+  159-bit float                      error rms   -960.5 dBFS  max   -948.6   floor per bin of its 4096-point spectrum   -990.6 dB
+  164-bit float                      error rms   -989.4 dBFS  max   -977.7   floor per bin of its 4096-point spectrum  -1019.5 dB
+  169-bit float                      error rms  -1020.2 dBFS  max  -1007.9   floor per bin of its 4096-point spectrum  -1050.3 dB
+  212-bit float                      error rms  -1279.7 dBFS  max  -1267.3   floor per bin of its 4096-point spectrum  -1309.8 dB
+  256-bit float                      error rms  -1543.9 dBFS  max  -1532.5   floor per bin of its 4096-point spectrum  -1574.0 dB
+  169-bit float, 24-bit input        error rms   -149.7 dBFS  max   -141.4   floor per bin of its 4096-point spectrum   -179.8 dB
+  169-bit float, 16-bit input        error rms   -101.2 dBFS  max    -92.4   floor per bin of its 4096-point spectrum   -131.3 dB
+  (169 bits is mpmath with mp.dps = 50; 168 is Boost cpp_bin_float_50)
+
+CASE e. THE MEASUREMENT'S OWN FLOOR
+  20 log10(1e-50): an epsilon added to an exact zero                -1000.0 dB
+  10 log10(1e-99): the same for a power                              -990.0 dB
+  20 log10(2^-1074): smallest binary64 number                       -6466.1 dB
+  20 log10(2^-1022): smallest normal binary64 number                -6153.1 dB
+  20 log10(2^-149): smallest binary32 number                         -897.1 dB
+  20 log10(2^-126): smallest normal binary32 number                  -758.6 dB
+  sum of squares in binary64 underflows for amplitudes under        -3233.1 dB
+  spectrum of ONE exact tone, 1024 points, 400-bit arithmetic: highest bin at least 64 bins from the tone
+    rectangular        bin-centred     -2371.0 dB
+    rectangular        between bins      -43.7 dB
+    Hann               bin-centred     -2368.3 dB
+    Hann               between bins     -118.1 dB
+    Blackman-Harris 4  bin-centred     -2366.6 dB
+    Blackman-Harris 4  between bins     -121.8 dB
+    Kaiser 38          bin-centred      -343.8 dB
+    Kaiser 38          between bins     -337.5 dB
+    Kaiser 113         bin-centred      -979.6 dB
+    Kaiser 113         between bins     -978.7 dB
+
+CASE f. A DESIGN FIGURE: stop band of a kernel, computed in 400-bit arithmetic
+  N=401, D=23.6, beta=37.07: law   -339.6 dB, computed   -339.6 dB; taps rounded to binary64   -328.5; to 168 fraction bits   -339.6
+  N=401, D=45.7, beta=71.79: law   -644.0 dB, computed   -643.5 dB; taps rounded to binary64   -326.9; to 168 fraction bits   -643.5
+  N=401, D=71.6, beta=112.47: law   -999.4 dB, computed   -997.3 dB; taps rounded to binary64   -334.1; to 168 fraction bits   -989.8
+  three such binary64-class stages in cascade, responses multiplied at three frequencies: -1039 dB, -1086 dB, -1080 dB

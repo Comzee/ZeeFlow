@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+# The stand-in's config (standin/), for the boot tests that look inside the VM: the stand-in reports its own threads and exits on
+# command, which the real host program does not. It reads the keys below and ignores everything else.
+
+[control]
+listen = "0.0.0.0:18800"
+idle_timeout_s = 30
+
+[threads]
+output_cpu = "last"
+worker_cpus = "middle"
+main_cpu = "first"
+
+[standin]
+# The test knobs: the self-report and the exit command.
+audit = false

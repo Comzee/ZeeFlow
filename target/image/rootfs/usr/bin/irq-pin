@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# irq-pin CPU NAME...: every interrupt whose name in /proc/interrupts is NAME (or NAME:something, as in xhci-hcd:usb1) goes to that core.
+# Runs after the network is up, because a driver asks for its interrupts only then. It reports and never stops the start.
+cpu=$1
+shift
+n=0
+while read -r irq rest; do
+    case $irq in [0-9]*:) ;; *) continue ;; esac
+    irq=${irq%:}
+    name=${rest##* }
+    for w in "$@"; do
+        case $name in
+            "$w" | "$w":*)
+                if echo "$cpu" > "/proc/irq/$irq/smp_affinity_list"; then
+                    echo "irq-pin: irq $irq ($name) -> cpu $cpu"
+                    n=$((n + 1))
+                else
+                    echo "irq-pin: irq $irq ($name): the kernel refused cpu $cpu"
+                fi
+                ;;
+        esac
+    done
+done < /proc/interrupts
+echo "irq-pin: $n interrupts on cpu $cpu"

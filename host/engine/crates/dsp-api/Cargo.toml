@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-api"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The types every DSP part of the host shares, and the registry that finds a part by its name"
+publish = false
+
+[dependencies]

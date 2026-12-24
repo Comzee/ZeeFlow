@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+# Pinned inputs of the VM image; read by build.sh as shell, which stops when one differs. The zstd that packs the image is
+# pinned in kernel/kernel.version. Rust crates are pinned by Cargo.lock (a sha256 per crate, enforced by `cargo --locked`).
+
+# The Rust compiler (rust-toolchain.toml names the same release).
+RUSTC_VERSION="rustc 1.93.1 (01f6ddf75 2026-02-11)"
+
+# Debug image only: the static busybox of Debian 13, from Debian's permanent archive. The sha256 of the package is the one in
+# Debian's own index of that day (dists/trixie/main/binary-amd64/Packages.xz beside it).
+BUSYBOX_URL="https://snapshot.debian.org/archive/debian/20250901T000000Z/pool/main/b/busybox/busybox-static_1.37.0-6+b3_amd64.deb"
+BUSYBOX_SHA256="2754c73984bb5cdf55e03deb33f3d28607f2459942a770f0ef683593ccee34e4"
+
+# The time stamp of every file in the image: any fixed date (this is 2026-11-30 00:00:00 UTC).
+SOURCE_DATE_EPOCH="1795996800"
+ZSTD_LEVEL="19"

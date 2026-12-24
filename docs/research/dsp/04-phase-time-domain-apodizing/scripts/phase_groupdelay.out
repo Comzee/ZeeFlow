@@ -1,0 +1,68 @@
+# phase_groupdelay.py output (computed here). Group delay in microseconds at 100 Hz ... 21 kHz.
+
+## 44.1k source, designs at the 2x rate 88.2k (Kaiser, 120 dB)
+
+sharp 20.0-22.05k: N = 337 taps at 88.2k, linear-phase delay 1905 us
+  min phase   : 0.1k 60.4; 1k 60.6; 5k 64.5; 10k 80.0; 15k 126.7; 18k 219.5; 19k 297.6; 20k 477.8; 21k 1083.4  (us)
+     excess delay 20k vs 100 Hz: 417 us; 15k vs 100 Hz: 66 us
+     phase deviation from a pure delay (deg): 5k -2, 10k -21, 15k -90, 19k -272, 20k -384
+     group delay of intermediate phase p (SoX -p 50p): GD_p(f) = p*tau_lin + (1-p)*GD_min(f) (identity)
+     p=0.0: energy before peak -4.7 dB; pre/post extent above -40 dB 57/1519 us, -60 dB 68/2234 us, -100 dB 79/3027 us
+     p=0.25: energy before peak -6.5 dB; pre/post extent above -40 dB 45/1270 us, -60 dB 136/1939 us, -100 dB 998/2687 us
+     p=0.5: energy before peak -4.2 dB; pre/post extent above -40 dB 45/1009 us, -60 dB 510/1576 us, -100 dB 1259/2358 us
+     p=1.0: energy before peak -5.9 dB; pre/post extent above -40 dB 488/488 us, -60 dB 1032/1032 us, -100 dB 1678/1678 us
+     min-phase peak at sample 7 (79 us); energy before peak -4.7 dB
+
+sharp 21.0-22.05k: N = 657 taps at 88.2k, linear-phase delay 3719 us
+  min phase   : 0.1k 61.7; 1k 61.8; 5k 65.8; 10k 81.3; 15k 127.5; 18k 216.0; 19k 286.7; 20k 432.2; 21k 933.2  (us)
+     excess delay 20k vs 100 Hz: 371 us; 15k vs 100 Hz: 66 us
+     phase deviation from a pure delay (deg): 5k -2, 10k -21, 15k -90, 19k -267, 20k -370
+     group delay of intermediate phase p (SoX -p 50p): GD_p(f) = p*tau_lin + (1-p)*GD_min(f) (identity)
+     p=0.0: energy before peak -5.2 dB; pre/post extent above -40 dB 57/2698 us, -60 dB 68/4138 us, -100 dB 79/5771 us
+     p=0.25: energy before peak -7.0 dB; pre/post extent above -40 dB 45/2120 us, -60 dB 57/3537 us, -100 dB 1746/5113 us
+     p=0.5: energy before peak -4.5 dB; pre/post extent above -40 dB 45/1531 us, -60 dB 646/2925 us, -100 dB 2211/4478 us
+     p=1.0: energy before peak -5.9 dB; pre/post extent above -40 dB 590/590 us, -60 dB 1633/1633 us, -100 dB 3073/3073 us
+     min-phase peak at sample 7 (79 us); energy before peak -5.2 dB
+
+half-band 20.0-24.1k (chip 'sharp'): N = 169 taps at 88.2k, linear-phase delay 952 us
+  min phase   : 0.1k 51.9; 1k 52.0; 5k 55.0; 10k 66.4; 15k 97.3; 18k 147.1; 19k 180.1; 20k 236.1; 21k 360.4  (us)
+     excess delay 20k vs 100 Hz: 184 us; 15k vs 100 Hz: 45 us
+     phase deviation from a pure delay (deg): 5k -2, 10k -16, 15k -65, 19k -177, 20k -232
+     group delay of intermediate phase p (SoX -p 50p): GD_p(f) = p*tau_lin + (1-p)*GD_min(f) (identity)
+     p=0.0: energy before peak -5.0 dB; pre/post extent above -40 dB 57/816 us, -60 dB 68/1156 us, -100 dB 68/1508 us
+     p=0.25: energy before peak -8.5 dB; pre/post extent above -40 dB 34/748 us, -60 dB 159/998 us, -100 dB 567/1349 us
+     p=0.5: energy before peak -6.9 dB; pre/post extent above -40 dB 34/578 us, -60 dB 306/828 us, -100 dB 692/1179 us
+     p=1.0: energy before peak -6.1 dB; pre/post extent above -40 dB 329/329 us, -60 dB 578/578 us, -100 dB 850/850 us
+     min-phase peak at sample 6 (68 us); energy before peak -5.0 dB
+
+apodizing 18.5-22.05k: N = 195 taps at 88.2k, linear-phase delay 1100 us
+  min phase   : 0.1k 63.1; 1k 63.3; 5k 67.4; 10k 83.7; 15k 133.6; 18k 240.4; 19k 351.3; 20k 581.4; 21k 760.8  (us)
+     excess delay 20k vs 100 Hz: 518 us; 15k vs 100 Hz: 70 us
+     phase deviation from a pure delay (deg): 5k -2, 10k -22, 15k -95, 19k -297, 20k -440
+     group delay of intermediate phase p (SoX -p 50p): GD_p(f) = p*tau_lin + (1-p)*GD_min(f) (identity)
+     p=0.0: energy before peak -5.4 dB; pre/post extent above -40 dB 57/998 us, -60 dB 68/1338 us, -100 dB 79/1769 us
+     p=0.25: energy before peak -4.2 dB; pre/post extent above -40 dB 57/828 us, -60 dB 181/1145 us, -100 dB 669/1553 us
+     p=0.5: energy before peak -7.1 dB; pre/post extent above -40 dB 45/624 us, -60 dB 363/975 us, -100 dB 794/1361 us
+     p=1.0: energy before peak -5.7 dB; pre/post extent above -40 dB 329/329 us, -60 dB 658/658 us, -100 dB 998/998 us
+     min-phase peak at sample 7 (79 us); energy before peak -5.4 dB
+
+slow 15.7-28.2k (ESS-like 0.357-0.639 fs): N = 43 taps at 88.2k, linear-phase delay 238 us
+  min phase   : 0.1k 32.0; 1k 32.1; 5k 33.7; 10k 39.8; 15k 55.9; 18k 82.4; 19k 95.7; 20k 109.3; 21k 122.2  (us)
+     excess delay 20k vs 100 Hz: 77 us; 15k vs 100 Hz: 24 us
+     phase deviation from a pure delay (deg): 5k -1, 10k -9, 15k -35, 19k -93, 20k -119
+     group delay of intermediate phase p (SoX -p 50p): GD_p(f) = p*tau_lin + (1-p)*GD_min(f) (identity)
+     p=0.0: energy before peak -4.4 dB; pre/post extent above -40 dB 45/227 us, -60 dB 45/306 us, -100 dB 45/385 us
+     p=0.25: energy before peak -6.6 dB; pre/post extent above -40 dB 34/204 us, -60 dB 102/261 us, -100 dB 238/340 us
+     p=0.5: energy before peak -10.1 dB; pre/post extent above -40 dB 68/181 us, -60 dB 125/249 us, -100 dB 238/317 us
+     p=1.0: energy before peak -6.2 dB; pre/post extent above -40 dB 125/125 us, -60 dB 193/193 us, -100 dB 238/238 us
+     min-phase peak at sample 4 (45 us); energy before peak -4.4 dB
+
+## 96k source, 2x stage at 192k: sharp 40-48k, 120 dB
+  min phase: 0.1k 27.7; 1k 27.7; 5k 28.0; 10k 29.2; 15k 31.5; 18k 33.4; 19k 34.2; 20k 35.1; 21k 36.1  (us)
+
+## Analogue references (group delay in us)
+  2nd-order Butterworth 30 kHz: 0.1k 7.50; 1k 7.51; 10k 8.23; 20k 9.05
+  eight of them in cascade (Stuart-Craven Fig. 3): 0.1k 60.0; 1k 60.1; 10k 65.9; 20k 72.4
+    -> excess delay 20k vs 100 Hz for the cascade: 12.4 us; magnitude at 20k: -6.26 dB
+  Bessel order 2 (-3 dB 30 kHz): 0.1k 7.22; 1k 7.22; 10k 7.19; 20k 6.82
+  Bessel order 4 (-3 dB 30 kHz): 0.1k 11.21; 1k 11.21; 10k 11.21; 20k 11.20

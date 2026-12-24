@@ -1,0 +1,27 @@
+Takegahara's own numbers: 420 dB/oct x log2(23.6/20) = 100 dB; 16-bit noise is -98 dB
+
+A. NHK-like analogue filters
+   reported limit                 type       order  slope dB/oct   peak group delay re LF   slope/fc(kHz)
+   1983: 560 dB/oct at 12 kHz     elliptic    13       664         1.48 ms                 47
+   1983: 560 dB/oct at 12 kHz     Chebyshev   28       570         2.64 ms                 47
+   1983: 560 dB/oct at 13 kHz     elliptic    13       664         1.37 ms                 43
+   1983: 560 dB/oct at 13 kHz     Chebyshev   28       570         2.44 ms                 43
+   1983: 840 dB/oct at 15 kHz     elliptic    14       928         1.69 ms                 56
+   1983: 840 dB/oct at 15 kHz     Chebyshev   35       878         3.37 ms                 56
+   1985: 900 dB/oct at 20 kHz     elliptic    14       928         1.27 ms                 45
+   1985: 900 dB/oct at 20 kHz     Chebyshev   36       927         2.69 ms                 45
+   (1983: 280 dB/oct at 10 kHz)   elliptic    11       340         0.86 ms                 28
+   (1983: 280 dB/oct at 10 kHz)   Chebyshev   20       301         1.54 ms                 28
+
+B. Our filters, minimum-phase versions, 44.1k input
+   filter                               -0.1..-100 dB   dB/oct   ms at 10k    15k    18k    20k   peak to -3 dB (kHz)   0.6 / 1.2 / 2 ms passed at kHz
+   DAC-chip class, 20.0-24.1k            20.78-24.04      475    0.01   0.05   0.10   0.18      0.44 at 21.73   never / never / never
+   SHORT, 601 taps                       20.85-23.75      532    0.01   0.04   0.08   0.16      0.41 at 21.74   never / never / never
+   apodizing gentle, 1,301 taps, 19.5k   18.91-20.37      936    0.02   0.09   0.28   1.27      0.92 at 19.35   18.9 / never / never
+   sharp 20.0-22.05k, 120 dB             20.39-22.02      900    0.02   0.07   0.16   0.42      0.93 at 20.86   20.4 / never / never
+   Jackson-like 21.59-22.05k, 192k       21.61-22.05     3417    0.02   0.05   0.12   0.26      2.62 at 21.72   21.1 / 21.5 / 21.6
+   C1, 12,207 taps, 21,017-22,050        21.32-21.92     2498    0.04   0.13   0.31   0.74      4.23 at 21.48   19.6 / 20.7 / 21.1
+   LONG, 32,767 taps, 21.025k            21.00-21.07    19880    0.03   0.10   0.26   0.85     24.05 at 21.02   19.6 / 20.3 / 20.6
+   every linear-phase version: 0 ms at all frequencies
+
+   slope limits if slope/fc stays as reported (45 to 56 dB/oct per kHz), at a 21 kHz edge: 945 to 1176 dB/oct; the 1985 figure at 20 kHz is 900

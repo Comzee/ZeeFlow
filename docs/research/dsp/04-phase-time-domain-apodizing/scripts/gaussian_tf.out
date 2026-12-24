@@ -1,0 +1,36 @@
+# gaussian_tf.py output (computed here)
+
+## Uncertainty: RMS duration x RMS bandwidth >= 1/(4 pi) = 0.07958, equality only for the Gaussian
+  Gaussian (-3 dB at 20 kHz)               dt      4.68 us  df    17.02 kHz  product 0.07957
+  sinc fc=21025, rectangular, N=101        dt     13.34 us  df    11.70 kHz  product 0.15607
+  sinc fc=21025, rectangular, N=1001       dt     41.51 us  df    12.10 kHz  product 0.50226
+  sinc fc=21025, rectangular, N=10001      dt    130.70 us  df    12.13 kHz  product 1.58591
+  Kaiser 120 dB 20-22.05k                  dt     34.28 us  df    12.05 kHz  product 0.41301
+  cubic B-spline at 44.1k (x16)            dt      9.64 us  df     8.28 kHz  product 0.07977
+  (a brickwall's RMS duration diverges: |sinc|^2 t^2 ~ const, so dt grows like sqrt(N); see the N column)
+
+## Why a Gaussian cannot be a brick wall: |H| = exp(-f^2/(2 s^2)); attenuation in dB grows as f^2
+  -3 dB at 20 kHz: -3.00 dB at 20k, -3.65 at 22.05k, -4.36 at 24.1k; -100 dB at 115.5 kHz
+  -3 dB at 10 kHz: -12.00 dB at 20k, -14.59 at 22.05k, -17.42 at 24.1k; -100 dB at 57.7 kHz
+  -3 dB at 4.2 kHz: -68.03 dB at 20k, -82.69 at 22.05k, -98.78 at 24.1k; -100 dB at 24.2 kHz
+  dCS Vivaldi One Filter 5 (192k input), measured -0.4 dB/10k, -1.6 dB/20k, -6.5 dB/40k: a Gaussian with
+   -1.6 dB at 20k predicts -0.40 dB at 10k and -6.40 dB at 40k
+
+## Prolate spheroidal (DPSS) concentration vs Kaiser and Gaussian windows, same length and main-lobe width
+  NW=4: out-of-band energy 1-lambda: DPSS 2.944e-10 (= -95.3 dB), Kaiser beta=pi*NW 4.550e-10 (-93.4 dB), best Gaussian 7.433e-07 (-61.3 dB)
+  NW=6: out-of-band energy 1-lambda: DPSS 2.220e-15 (= -146.5 dB), Kaiser beta=pi*NW 2.331e-15 (-146.3 dB), best Gaussian 1.232e-09 (-89.1 dB)
+  NW=8: out-of-band energy 1-lambda: DPSS 3.331e-16 (= -154.8 dB), Kaiser beta=pi*NW -2.220e-16 (-3000.0 dB), best Gaussian 1.920e-12 (-117.2 dB)
+  NW=10: out-of-band energy 1-lambda: DPSS -6.661e-16 (= -3000.0 dB), Kaiser beta=pi*NW -2.220e-16 (-3000.0 dB), best Gaussian 3.331e-15 (-144.8 dB)
+
+## Gaussian- vs Kaiser-windowed sinc at the same length: transition width needed for a given stopband
+  N=255, stopband 100 dB: Kaiser best transition (-0.01 dB to -100 dB) 2067 Hz; Gaussian window best 3006 Hz (ratio 1.455)
+  N=1023, stopband 140 dB: Kaiser best transition (-0.01 dB to -140 dB) 696 Hz; Gaussian window best 1124 Hz (ratio 1.614)
+  N=4095, stopband 180 dB: Kaiser best transition (-0.01 dB to -180 dB) 217 Hz; Gaussian window best 348 Hz (ratio 1.603)
+
+## Analogue: step overshoot of Bessel (Thomson) and Butterworth low-passes (-3 dB at 30 kHz)
+  Bessel order 2: overshoot 0.433 %
+  Bessel order 4: overshoot 0.835 %
+  Bessel order 8: overshoot 0.344 %
+  Butterworth order 2: overshoot 4.321 %
+  Butterworth order 4: overshoot 10.830 %
+  Butterworth order 8: overshoot 16.344 %

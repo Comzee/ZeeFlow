@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-fir-tools"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "What the FIR design crates share: sines that are exact and the same on every machine, and one way to measure a filter"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+realfft = "3.5"
+
+[dev-dependencies]
+dsp-convolver = { path = "../dsp-convolver" }
+dsp-classic-sinc = { path = "../dsp-classic-sinc" }
+dsp-edge-sinc = { path = "../dsp-edge-sinc" }
+dsp-long-sinc = { path = "../dsp-long-sinc" }
+dsp-plateau = { path = "../dsp-plateau" }

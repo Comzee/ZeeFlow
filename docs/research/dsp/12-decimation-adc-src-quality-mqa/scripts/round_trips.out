@@ -1,0 +1,17 @@
+A. Repeated 44.1 -> 96 -> 44.1 kHz round trips; residual power relative to the input, per band (dB):
+converter        N   0-10k  10-18k  18-20k  20-21k  21-22.05k
+sox -v           1   -137.4   -94.6   -70.7   -18.5    -0.7
+sox -v           4   -131.4   -84.4   -58.7   -11.2    -0.0
+sox -v          16   -125.2   -73.0   -46.7    -7.5    -0.0
+sox -v -s        1   -137.6   -97.1   -76.6   -67.5   -23.6
+sox -v -s        4   -131.6   -89.3   -64.7   -55.5   -18.3
+sox -v -s       16   -125.4   -79.5   -52.7   -43.5   -15.3
+ffmpeg swr       1   -101.3   -83.2   -23.6   -10.3    -4.6
+ffmpeg swr       4    -89.2   -71.2   -13.1    -2.6    -0.3
+ffmpeg swr      16    -77.2   -59.1    -5.7    -0.1    -0.0
+
+B. Exact inverse of a known decimator: gain needed (dB)
+   half-band ADC model at  20.0 kHz: |H| =  -0.00 dB -> inverse gain  0.00 dB; alias gain there -100.7 dB (alias/true unchanged by the inverse)
+   half-band ADC model at  21.0 kHz: |H| =  -0.43 dB -> inverse gain  0.43 dB; alias gain there  -26.3 dB (alias/true unchanged by the inverse)
+   half-band ADC model at  21.5 kHz: |H| =  -1.93 dB -> inverse gain  1.93 dB; alias gain there  -14.0 dB (alias/true unchanged by the inverse)
+   half-band ADC model at  21.9 kHz: |H| =  -4.58 dB -> inverse gain  4.58 dB; alias gain there   -7.8 dB (alias/true unchanged by the inverse)

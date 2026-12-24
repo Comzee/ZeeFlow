@@ -1,0 +1,29 @@
+1. two interleaved streams, offset u Nyquist intervals: rms gain, 1/sin(pi u/2), worst gain
+  u= 1.00: rms    1.000 (  0.0 dB)  1/sin    1.000   worst    1.000, 1/sqrt(1-cos(pi u/2))    1.000
+  u= 0.99: rms    1.000 (  0.0 dB)  1/sin    1.000   worst    1.008, 1/sqrt(1-cos(pi u/2))    1.008
+  u= 0.90: rms    1.012 (  0.1 dB)  1/sin    1.012   worst    1.089, 1/sqrt(1-cos(pi u/2))    1.089
+  u= 0.50: rms    1.414 (  3.0 dB)  1/sin    1.414   worst    1.848, 1/sqrt(1-cos(pi u/2))    1.848
+  u= 0.10: rms    6.392 ( 16.1 dB)  1/sin    6.392   worst    9.012, 1/sqrt(1-cos(pi u/2))    9.012
+  u= 0.01: rms   63.665 ( 36.1 dB)  1/sin   63.665   worst   90.033, 1/sqrt(1-cos(pi u/2))   90.033
+2. value + derivative at half rate; derivative row = kappa * T_N * f'
+  kappa=1.000 (noise sigma/T_N on f'): noise power gain   0.869, formula 2/3+2/(pi k)^2 =   0.869, -0.61 dB; worst 3.5 dB
+  kappa=0.551 (same SNR on f' as on f (white signal)): noise power gain   1.333, formula 2/3+2/(pi k)^2 =   1.333,  1.25 dB; worst 4.6 dB
+  kappa=0.100 (poor derivative): noise power gain  20.931, formula 2/3+2/(pi k)^2 =  20.931, 13.21 dB; worst 16.2 dB
+3. one sample moved a fraction e towards its neighbour: rms gain, worst gain (relative to the unmoved grid)
+  R=1.00 e=0.500: rms x    1.002  worst x    2.091
+  R=1.00 e=0.900: rms x    1.129  worst x   12.920
+  R=1.00 e=0.990: rms x    5.799  worst x  140.028
+  R=1.00 e=0.999: rms x   57.638  worst x 1412.795
+  R=1.10 e=0.500: rms x    1.001  worst x    1.704
+  R=1.10 e=0.900: rms x    1.006  worst x    3.000
+  R=1.10 e=0.990: rms x    1.007  worst x    3.224
+  R=1.10 e=0.999: rms x    1.007  worst x    3.240
+  R=1.10: sample deleted, theory worst x sqrt(R/(R-1)) = 3.319
+  R=1.25 e=0.500: rms x    1.001  worst x    1.448
+  R=1.25 e=0.900: rms x    1.002  worst x    2.010
+  R=1.25 e=0.990: rms x    1.003  worst x    2.113
+  R=1.25 e=0.999: rms x    1.003  worst x    2.122
+  R=1.25: sample deleted, theory worst x sqrt(R/(R-1)) = 2.238
+4. all samples jittered uniformly in +-a (units of the grid step), 5 draws: worst gain relative to uniform
+  R=1.00: a=0.1: x1.22  a=0.24: x1.80  a=0.4: x4.01  a=0.5: x16.27
+  R=1.25: a=0.1: x1.16  a=0.24: x1.53  a=0.4: x2.60  a=0.5: x4.65

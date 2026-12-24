@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT
+[workspace]
+resolver = "3"
+# Every folder in crates/ belongs: add a DSP crate by putting it there.
+members = ["crates/*"]
+
+# Profiles count only here: Cargo ignores a [profile] section in a member.
+# Unwinding stays (no `panic = "abort"`): the sender's binding catches a panic in the pull callback and ends the stream;
+# an abort would take the whole host down instead.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+debug = false
+
+# The tests decode whole tracks and run filters: without optimisation they take minutes.
+[profile.test]
+opt-level = 3

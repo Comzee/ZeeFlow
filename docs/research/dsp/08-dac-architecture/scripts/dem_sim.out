@@ -1,0 +1,4 @@
+mode      ideal   static-mismatch   ISI-only   static+ISI   transitions/sample
+thermo    -125.5        -83.0        -85.2       -81.3       1.94
+random    -125.5        -87.2        -81.1       -80.2       7.15
+dwa       -125.5       -122.2        -71.5       -71.5      10.88

@@ -1,0 +1,21 @@
+8-bit ladder, sigma 0.003; MSB error -0.794 LSB at mid-scale step
+
+NTF (1-z^-1)^3, TPDF dither: in-band (0-20 kHz) error of y - x, dB re full-scale sine
+  uniform    naive horizon 1:   -110.7 dB   (max |y| 71.5 LSB)
+  uniform    aware horizon 1:   -110.7 dB   (max |y| 71.5 LSB)
+  uniform    aware horizon 2:   -110.7 dB   (max |y| 71.5 LSB)
+  uniform    aware horizon 3:   -110.7 dB   (max |y| 71.5 LSB)
+  mismatched naive horizon 1:    -49.5 dB   (max |y| 71.4 LSB)
+  mismatched aware horizon 1:   -110.8 dB   (max |y| 71.4 LSB)
+  mismatched aware horizon 2:   -111.0 dB   (max |y| 71.4 LSB)
+  mismatched aware horizon 3:   -110.9 dB   (max |y| 71.4 LSB)
+
+NTF (1-z^-1)^3, no dither: in-band (0-20 kHz) error of y - x, dB re full-scale sine
+  uniform    naive horizon 1:   -115.5 dB   (max |y| 67.5 LSB)
+  uniform    aware horizon 1:   -115.5 dB   (max |y| 67.5 LSB)
+  uniform    aware horizon 2:   -115.5 dB   (max |y| 67.5 LSB)
+  uniform    aware horizon 3:   -115.5 dB   (max |y| 67.5 LSB)
+  mismatched naive horizon 1:    -49.4 dB   (max |y| 67.4 LSB)
+  mismatched aware horizon 1:   -115.4 dB   (max |y| 67.4 LSB)
+  mismatched aware horizon 2:   -115.6 dB   (max |y| 67.4 LSB)
+  mismatched aware horizon 3:   -115.5 dB   (max |y| 67.4 LSB)

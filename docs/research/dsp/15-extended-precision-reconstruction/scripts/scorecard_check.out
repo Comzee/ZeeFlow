@@ -1,0 +1,25 @@
+1. formats, signal rms -14.03 dBFS
+   samples: binary128 rounds a FULL-SCALE sine to -688.1 dBFS rms, one at -14.03 dBFS rms to about -701.4; shown -668.19 / -668.44
+   samples in fixed point: F=108 -661.0, F=109 -667.0, F=110 -673.1, F=111 -679.1, F=112 -685.1
+   taps in fixed point, 2097152 per phase: F=127 -726.2, F=128 -732.2, F=132 -756.3, F=133 -762.3, F=134 -768.4; shown -766.44
+2. design term
+   law -886.5 dB: D 63.37 beta 99.5; at 2^25+1 taps edge 99.99698 % of Nyquist, 0.73 Hz below 24 kHz; same depth at 98.09 %: 53081 taps, at 20/22.05: 10905
+   law -900.6 dB: D 64.39 beta 101.1; at 2^25+1 taps edge 99.99693 % of Nyquist, 0.74 Hz below 24 kHz; same depth at 98.09 %: 53940 taps, at 20/22.05: 11081
+   law -914.6 dB: D 65.42 beta 102.8; at 2^25+1 taps edge 99.99688 % of Nyquist, 0.75 Hz below 24 kHz; same depth at 98.09 %: 54798 taps, at 20/22.05: 11257
+       60033 taps at D = 64.4: edge 98.2836 %, delay 0.039 s
+     1048577 taps at D = 64.4: edge 99.9017 %, delay 0.683 s
+    33554433 taps at D = 64.4: edge 99.9969 %, delay 21.845 s
+3. feasibility, one channel, 768,000 outputs/s, 1302 ns each
+   direct: 1.61e+12 tap products/s; binary64 at 0.079 ns: 166 us per output = 127 x too slow; 5 x 6 digits of 22 bits: 5.0 ms
+   22-bit digits: products of 2^42 x 2097152 taps = 2^63, so each sum must be cut into 1024 or more pieces of 2048
+   distinct taps (symmetric) 16777217; bank at 128 bits: 537 MB full, 268 MB by symmetry
+   exact transform: largest sum |h| of a phase 8.6; result 242 bits: 9 primes of 30 bits or 5 of 50; if time scales with primes, 9/3 of dsp-10's 21-26 ns = 63-78 ns per output (estimate; length 2^22 to 2^23, not run)
+4. the structure at small scale: 6,145 taps, D = 64.4, taps in 128 fraction bits, sums in 122-bit floating point
+   design -924.7   taps -769.3   (scorecard -900.56, -766.44)
+   samples in two binary64 words     sums -733.8  input -667.3  output -668.3  TOTAL -664.8
+   samples in binary128 (113 bits)   sums -732.9  input -701.3  output -701.7  TOTAL -698.6
+   samples in fixed point, F = 109   sums -733.2  input -667.3  output -667.1  TOTAL -664.1
+   scorecard                         sums -733.92  input -668.19  output -668.44  TOTAL -665.30
+5. all-double Kaiser kernel, 4,097 taps, beta 36.03125, sine argument reduced: independent check of the -295 to -298 dB limit
+   double throughout        tap-error spectrum: max -294.7 dB, rms -303.0 dB
+   200 bits, rounded once   tap-error spectrum: max -334.1 dB, rms -340.6 dB

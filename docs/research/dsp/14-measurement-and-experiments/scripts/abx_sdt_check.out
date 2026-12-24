@@ -1,0 +1,30 @@
+1. their Table 2: chance of 'at least' and of 'at most' under guessing, and the smallest score with p<=0.05 one-sided
+   n 10: >= 8 0.0547 | <=1 0.0107 | both 0.0654 | correct >=9   <-- differs
+   n 11: >= 8 0.1133 | <=2 0.0327 | both 0.1460 | correct >=9   <-- differs
+   n 12: >= 9 0.0730 | <=2 0.0193 | both 0.0923 | correct >=10   <-- differs
+   n 13: >= 9 0.1334 | <=3 0.0461 | both 0.1796 | correct >=10   <-- differs
+   n 14: >=10 0.0898 | <=3 0.0287 | both 0.1185 | correct >=11   <-- differs
+   n 15: >=11 0.0592 | <=3 0.0176 | both 0.0768 | correct >=12   <-- differs
+   n 16: >=11 0.1051 | <=4 0.0384 | both 0.1435 | correct >=12   <-- differs
+   n 17: >=12 0.0717 | <=4 0.0245 | both 0.0963 | correct >=13   <-- differs
+   n 18: >=12 0.1189 | <=5 0.0481 | both 0.1671 | correct >=13   <-- differs
+   n 19: >=13 0.0835 | <=5 0.0318 | both 0.1153 | correct >=14   <-- differs
+   n 20: >=14 0.0577 | <=5 0.0207 | both 0.0784 | correct >=15   <-- differs
+   n 21: >=14 0.0946 | <=6 0.0392 | both 0.1338 | correct >=15   <-- differs
+   n 22: >=15 0.0669 | <=6 0.0262 | both 0.0931 | correct >=16   <-- differs
+   n 23: >=15 0.1050 | <=7 0.0466 | both 0.1516 | correct >=16   <-- differs
+   n 24: >=16 0.0758 | <=7 0.0320 | both 0.1078 | correct >=17   <-- differs
+   n 25: >=17 0.0539 | <=7 0.0216 | both 0.0755 | correct >=18   <-- differs
+   60 of 100: 0.0284
+2. worked example: z(H)-z(F) 1.0950, unbiased Pc 0.7080, d' from topic 05's formula 1.7628 (paper 1.765), c 0.2941 (paper 0.2941)
+   variance with z^2 as printed 0.0793 (paper 0.0793); with the normal density squared 0.0730, which is that of z(H)-z(F); slope d'(ABX) per unit of it 1.025
+   standard error of the ABX d': 0.277, 95% interval 1.22 to 2.31; endpoint method 1.19 to 2.30 (paper 1.1021 to 2.3169; its own subtraction gives 1.2131)
+   as printed, the variance at F=0.5 is infinite and at H=0.99 (n 50) it is 0.00004; correct: 0.279
+3. a guesser who says 'A' on 90 % of trials, 20 trials, 14 right needed: chance of passing, 400000 runs
+   X by a fair coin each trial: 0.0578 (binomial 0.0577)
+   X = A on 14 of the 20 trials, known only afterwards: 0.4271
+4. two intervals, d'=1: share right and trials for 80 % power when the listener leans to one interval by c
+   c 0.00: 0.760, n 23
+   c 0.25: 0.753, n 23
+   c 0.50: 0.734, n 28
+   c 1.00: 0.670, n 53

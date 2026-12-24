@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+# config.txt: what the firmware does before Linux starts (every image of this board).
+arm_64bit=1
+kernel=kernel8.img
+initramfs initramfs.zst followkernel
+disable_splash=1
+camera_auto_detect=0
+# The chip's own audio output off: the DAC is the only one.
+dtparam=audio=off

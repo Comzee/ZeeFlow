@@ -1,0 +1,55 @@
+0. exact coefficients, largest response difference between the structures and DF1 (dB):
+  bell     SVF 2.4e-12  SVF-inc 2.4e-12  SVF-2011 2.4e-12  coupled 2.0e-12  delta 2.4e-12
+  loshelf  SVF 4.6e-13  SVF-inc 4.6e-13  SVF-2011 4.6e-13  coupled 1.3e-13  delta 4.6e-13
+  hpf      SVF 1.9e-12  SVF-inc 1.9e-12  SVF-2011 1.9e-12  coupled 9.2e-11  delta 1.9e-12
+1. float32 rounding of the coefficients, bell +6 dB Q 2 at 705.6k: realised gain at f0 (dB), direct form
+  f0 25-35 Hz (201 values): min -5.35, median +4.78, max +11.73; not strictly stable: 30
+  f0 55-65 Hz (201 values): min +3.54, median +5.86, max +6.58; not strictly stable: 0
+  f0 110-130 Hz (201 values): min +5.78, median +5.99, max +6.04; not strictly stable: 0
+  f0 240-260 Hz (201 values): min +5.99, median +6.00, max +6.00; not strictly stable: 0
+  f0 490-510 Hz (201 values): min +6.00, median +6.00, max +6.00; not strictly stable: 0
+  30 Hz exactly: DF +2.1757 dB; only a1, a2 rounded -0.616 dB
+  lowest f0 (Hz) from which the worst response error over 5 Hz-20 kHz stays under 0.1 dB and 1 dB, and the law:
+   fs 44.1k: DF1 20/5 (max 1.33 dB)  SVF 0/0 (max 0.000694 dB)  SVF-inc 0/0 (max 9.13e-07 dB)  SVF-2011 0/0 (max 9.13e-07 dB)  coupled 0/0 (max 0.000904 dB)  delta 0/0 (max 1.13e-06 dB) | law 27/8
+   fs 192.0k: DF1 87/25 (max 8.98 dB)  SVF 0/0 (max 0.00311 dB)  SVF-inc 0/0 (max 1.11e-06 dB)  SVF-2011 0/0 (max 1.11e-06 dB)  coupled 0/0 (max 0.00358 dB)  delta 0/0 (max 1.2e-06 dB) | law 117/36
+   fs 705.6k: DF1 268/106 (max 33.2 dB)  SVF 0/0 (max 0.0113 dB)  SVF-inc 0/0 (max 9.67e-07 dB)  SVF-2011 0/0 (max 9.67e-07 dB)  coupled 0/0 (max 0.011 dB)  delta 0/0 (max 9.5e-07 dB) | law 428/132
+   fs 768.0k: DF1 342/98 (max 30.1 dB)  SVF 0/0 (max 0.0168 dB)  SVF-inc 0/0 (max 1.01e-06 dB)  SVF-2011 0/0 (max 1.01e-06 dB)  coupled 0/0 (max 0.0171 dB)  delta 0/0 (max 1.08e-06 dB) | law 466/144
+2. round-off noise, worst case of the sweep (dBFS rms, 1.0 = full scale): total / in 20 Hz-20 kHz [where]
+  fs 705.6k float32 DF1     :     nan [bell 10 Hz Q0.5 -12] /     nan [bell 10 Hz Q0.5 -12]; in-band median nan
+  fs 705.6k float32 DF2T    :     nan [bell 10 Hz Q0.5 -12] /     nan [bell 10 Hz Q0.5 -12]; in-band median nan
+  fs 705.6k float32 SVF     :   -67.1 [bell 40 Hz Q8 +12] /   -66.5 [bell 40 Hz Q8 +12]; in-band median -124.9
+  fs 705.6k float32 SVF-grp :   -86.1 [hpf 2 Hz Q0.7071 +0] /  -101.4 [hpf 2 Hz Q0.7071 +0]; in-band median -128.8
+  fs 705.6k float32 SVF-inc :  -107.0 [hpf 2 Hz Q0.7071 +0] /  -117.0 [hpf 2 Hz Q0.7071 +0]; in-band median -136.0
+  fs 705.6k float32 SVF-2011:  -106.7 [hpf 2 Hz Q0.7071 +0] /  -117.0 [hpf 2 Hz Q0.7071 +0]; in-band median -136.9
+  fs 705.6k float32 coupled :   -90.9 [bell 10 Hz Q8 +12] /  -104.7 [hpf 2 Hz Q0.7071 +0]; in-band median -130.5
+  fs 705.6k float32 delta   :  -117.2 [bell 20 Hz Q8 +12] /  -122.1 [bell 20 Hz Q8 +12]; in-band median -136.4
+  fs 705.6k float64 DF1     :  -188.3 [hpf 2 Hz Q0.7071 +0] /  -214.3 [bell 20 Hz Q8 -12]; in-band median -242.0
+  fs 705.6k float64 DF2T    :  -187.7 [hpf 2 Hz Q0.7071 +0] /  -212.1 [bell 20 Hz Q8 -12]; in-band median -241.7
+  fs 705.6k float64 SVF     :  -277.6 [bell 10 Hz Q8 +12] /  -284.1 [bell 40 Hz Q8 +12]; in-band median -301.4
+  fs 705.6k float64 SVF-grp :  -280.4 [bell 10 Hz Q8 +12] /  -284.8 [bell 20 Hz Q8 +12]; in-band median -302.9
+  fs 705.6k float64 SVF-inc :  -293.7 [bell 10 Hz Q8 -12] /  -293.8 [bell 40 Hz Q8 +12]; in-band median -310.8
+  fs 705.6k float64 SVF-2011:  -289.1 [bell 10 Hz Q8 +12] /  -292.2 [bell 40 Hz Q8 +12]; in-band median -310.4
+  fs 705.6k float64 coupled :  -284.8 [hpf 2 Hz Q0.7071 +0] /  -292.5 [bell 40 Hz Q8 +12]; in-band median -305.3
+  fs 705.6k float64 delta   :  -289.3 [bell 20 Hz Q8 +12] /  -295.7 [bell 100 Hz Q8 +12]; in-band median -311.4
+  fs 768.0k float32 DF1     :    24.0 [bell 20 Hz Q8 +12] /    -5.8 [bell 10 Hz Q2 +12]; in-band median nan
+  fs 768.0k float32 DF2T    :    30.6 [bell 20 Hz Q8 +12] /     0.9 [bell 20 Hz Q8 +12]; in-band median nan
+  fs 768.0k float32 SVF     :   -66.9 [bell 40 Hz Q8 +12] /   -66.3 [bell 40 Hz Q8 +12]; in-band median -125.0
+  fs 768.0k float32 SVF-grp :   -87.7 [hpf 2 Hz Q0.7071 +0] /   -99.9 [hpf 2 Hz Q0.7071 +0]; in-band median -127.8
+  fs 768.0k float32 SVF-inc :  -108.0 [hpf 2 Hz Q0.7071 +0] /  -117.0 [hpf 2 Hz Q0.7071 +0]; in-band median -135.7
+  fs 768.0k float32 SVF-2011:  -108.1 [hpf 2 Hz Q0.7071 +0] /  -117.0 [hpf 2 Hz Q0.7071 +0]; in-band median -135.9
+  fs 768.0k float32 coupled :   -88.5 [bell 10 Hz Q8 +12] /   -96.6 [bell 40 Hz Q8 +12]; in-band median -130.0
+  fs 768.0k float32 delta   :  -117.5 [bell 10 Hz Q8 +12] /  -118.5 [bell 40 Hz Q8 +12]; in-band median -136.6
+  fs 768.0k float64 DF1     :  -191.6 [hpf 2 Hz Q0.7071 +0] /  -211.5 [bell 40 Hz Q8 +12]; in-band median -240.7
+  fs 768.0k float64 DF2T    :  -190.1 [hpf 2 Hz Q0.7071 +0] /  -212.3 [bell 20 Hz Q8 +12]; in-band median -239.7
+  fs 768.0k float64 SVF     :  -283.0 [bell 10 Hz Q8 +12] /  -285.0 [bell 40 Hz Q8 +12]; in-band median -301.5
+  fs 768.0k float64 SVF-grp :  -284.1 [hpf 2 Hz Q0.7071 +0] /  -287.6 [bell 20 Hz Q8 +12]; in-band median -302.5
+  fs 768.0k float64 SVF-inc :  -290.4 [bell 20 Hz Q8 +12] /  -292.7 [bell 20 Hz Q8 +12]; in-band median -310.0
+  fs 768.0k float64 SVF-2011:  -292.1 [bell 10 Hz Q8 +12] /  -294.2 [bell 40 Hz Q8 +12]; in-band median -310.6
+  fs 768.0k float64 coupled :  -286.1 [hpf 2 Hz Q0.7071 +0] /  -287.1 [bell 40 Hz Q8 +12]; in-band median -304.5
+  fs 768.0k float64 delta   :  -290.5 [bell 10 Hz Q8 +12] /  -292.7 [bell 20 Hz Q8 +12]; in-band median -310.8
+3. direct-form noise against rate, bell 30 Hz Q2 +6 dB, float64 DF1, total (dBFS); theory: +9.0 dB per octave of rate
+  44.1k: -256.6; noise power gain 1/(4 zeta w0^3) = 72.6 dB
+  88.2k: -247.5 (+9.1); noise power gain 1/(4 zeta w0^3) = 81.6 dB
+  176.4k: -238.1 (+9.4); noise power gain 1/(4 zeta w0^3) = 90.6 dB
+  352.8k: -229.8 (+8.3); noise power gain 1/(4 zeta w0^3) = 99.7 dB
+  705.6k: -220.1 (+9.7); noise power gain 1/(4 zeta w0^3) = 108.7 dB

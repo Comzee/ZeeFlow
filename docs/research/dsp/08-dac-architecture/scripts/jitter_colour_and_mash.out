@@ -1,0 +1,18 @@
+A. 10 kHz 0 dBFS, in-band error dB
+   same rms 100 ps, white to fs/2                     44.1k  -105.2 (rms 100 ps)   176.4k  -110.6 (rms 100 ps)   705.6k  -116.5 (rms 100 ps)
+   same density 100 ps in 22.05 kHz (0.673 ps/rtHz)   44.1k  -105.3 (rms 100 ps)   176.4k  -104.6 (rms 200 ps)   705.6k  -104.4 (rms 400 ps)
+B. MASH-1 bit clock from 750 MHz: word-clock error and in-band error of an NRZ ladder latched by it
+   44.1k                      D=265+2995/4096 fs    44100.02  rms  384.9 ps  pattern  64 frames, lines every   0.689 kHz   in band: 1k  -112.4 10k   -93.1 19k   -89.6   worst line (10k tone) 1.04 kHz -98.2 dB
+   176.4k                     D=66+1772/4096 fs   176400.55  rms  384.1 ps  pattern  16 frames, lines every  11.025 kHz   in band: 1k  -123.6 10k  -105.2 19k   -98.9   worst line (10k tone) 1.02 kHz -106.6 dB
+   352.8k                     D=33+886/4096 fs   352801.09  rms  384.7 ps  pattern  32 frames, lines every  11.025 kHz   in band: 1k  -134.3 10k  -111.3 19k  -103.8   worst line (10k tone) 12.05 kHz -112.6 dB
+   384k                       D=30+2120/4096 fs   384000.00  rms  381.9 ps  pattern   8 frames, lines every  48.000 kHz   in band: 1k  -276.0 10k  -252.7 19k  -247.2   worst line (10k tone) 19.95 kHz -255.6 dB
+   705.6k stock               D=16+2491/4096 fs   705602.19  rms  384.9 ps  pattern  64 frames, lines every  11.025 kHz   in band: 1k  -136.2 10k  -117.8 19k  -111.1   worst line (10k tone) 1.03 kHz -119.2 dB
+   768k stock                 D=15+1060/4096 fs   768000.00  rms  384.1 ps  pattern  16 frames, lines every  48.000 kHz   in band: 1k  -284.6 10k  -264.6 19k  -259.4   worst line (10k tone) 2.29 kHz -271.1 dB
+   705.6k, DIVF 2496 (x64)    D=16+2496/4096 fs   705550.33  rms    0.0 ps  pattern   1 frames, lines every 705.550 kHz   in band: 1k  -282.3 10k  -264.9 19k  -257.7   worst line (10k tone) 8.40 kHz -269.2 dB
+   352.8k, DIVF 896 (x64)     D=33+896/4096 fs   352775.16  rms    0.0 ps  pattern   1 frames, lines every 352.775 kHz   in band: 1k  -274.2 10k  -254.1 19k  -248.8   worst line (10k tone) 19.21 kHz -263.1 dB
+   705.6k, DIVF 2496-32       D=16+2464/4096 fs   705882.35  rms  333.3 ps  pattern   2 frames, lines every 352.941 kHz   in band: 1k  -284.5 10k  -265.0 19k  -259.1   worst line (10k tone) 10.94 kHz -269.9 dB
+C. white jitter that gives a 20 kHz 0 dBFS tone at 48k an in-band error of X dB:
+   -100 dB: 118 ps rms
+   -97 dB: 167 ps rms
+   -94 dB: 236 ps rms
+   -90 dB: 374 ps rms

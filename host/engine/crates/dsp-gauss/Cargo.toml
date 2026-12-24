@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-gauss"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Gaussian-windowed sinc filters for any rate pair, and two that adapt to what the recording's converter left behind"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+realfft = "3.5"
+rustfft = "6.4"
+
+[dev-dependencies]
+dsp-basic = { path = "../dsp-basic" }
+dsp-convolver = { path = "../dsp-convolver" }

@@ -1,0 +1,18 @@
+1. standard error of a lock-in reading of a square-wave step (fundamental 2/pi of the step), full scale p-p = 14.14 V
+   T=  1 s: 0.105 uV = -162.6 dB re full-scale peak-to-peak
+   T= 10 s: 0.033 uV = -172.6 dB re full-scale peak-to-peak
+   T= 60 s: 0.014 uV = -180.3 dB re full-scale peak-to-peak
+2. simulated reading of the top ten carries, 10 s each (step expected from the code change removed)
+   bit  true error (ppm of FS)  found
+    1          0.513        0.928
+    2         14.422       14.628
+    3          9.185        9.289
+    4         -2.706       -2.655
+    5         -1.117       -1.092
+    6         -1.398       -1.385
+    7          1.068        1.075
+    8         -0.074       -0.072
+    9          0.700        0.701
+   10         -1.225       -1.223
+   largest error of the estimate 0.415 ppm of FS (-127.6 dB)
+3. static SINAD of the model ladder 94.6 dB; with the found errors known to the player (ideal correction) 146.2 dB

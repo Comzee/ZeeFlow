@@ -1,0 +1,4 @@
+N= 11861 D= 17.365 K=1e+00 As= 259.434 Ap= 259.434 gap=0.0e+00 dB it=6
+# the right-sized interpolator's job as true minimax designs: 0-21,017 Hz / 22,050 Hz up, fs = 705,600
+N= 11885 D= 17.400 K=1e+00 As= 260.049 Ap= 260.049 gap=1.2e-13 dB it=7
+N=  8681 D= 12.709 K=1e+06 As= 258.153 Ap= 138.153 gap=0.0e+00 dB it=24

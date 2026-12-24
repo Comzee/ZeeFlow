@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dsd-follow"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "DSD modulators whose loop follows the loudness of the music: light, with room for peaks of +3 dBFS"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+
+[dev-dependencies]
+dsp-dsd-meter = { path = "../dsp-dsd-meter" }

@@ -1,0 +1,34 @@
+tone 7001 Hz, true peak +1.25 dB: true peak of reference +1.25 dBFS
+   1 clip @44.1k          in-band error   -29.9 dB, inharmonic   -29.9 dB, level -0.52 dB, output peak +0.97 dBFS
+   2 ADAA clip @44.1k     in-band error   -45.0 dB, inharmonic   -45.0 dB, level -1.29 dB, output peak +0.03 dBFS
+   3 clip @705.6k         in-band error   -81.6 dB, inharmonic   -81.6 dB, level -0.52 dB, output peak +0.00 dBFS
+   4 soft clip @705.6k    in-band error  -120.7 dB, inharmonic  -120.7 dB, level -0.56 dB, output peak -0.01 dBFS
+   5 limiter 1 ms (duty 100.00%) in-band error  -114.9 dB, inharmonic  -114.9 dB, level -1.26 dB, output peak -0.01 dBFS
+   5b limiter 5 ms (duty 100.00%) in-band error  -135.9 dB, inharmonic  -146.6 dB, level -1.26 dB, output peak -0.01 dBFS
+   6 -3.5 dB then clip    in-band error  -293.6 dB, inharmonic  -322.1 dB, level -3.50 dB, output peak -2.25 dBFS
+tone 7001 Hz, true peak +3.0 dB: true peak of reference +3.00 dBFS
+   1 clip @44.1k          in-band error   -29.2 dB, inharmonic   -29.2 dB, level -1.73 dB, output peak +0.86 dBFS
+   2 ADAA clip @44.1k     in-band error   -39.9 dB, inharmonic   -39.9 dB, level -2.32 dB, output peak +0.54 dBFS
+   3 clip @705.6k         in-band error   -77.6 dB, inharmonic   -77.6 dB, level -1.73 dB, output peak +0.00 dBFS
+   4 soft clip @705.6k    in-band error  -108.8 dB, inharmonic  -108.8 dB, level -1.75 dB, output peak -0.00 dBFS
+   5 limiter 1 ms (duty 100.00%) in-band error  -114.9 dB, inharmonic  -114.9 dB, level -3.01 dB, output peak -0.01 dBFS
+   5b limiter 5 ms (duty 100.00%) in-band error  -135.9 dB, inharmonic  -146.6 dB, level -3.01 dB, output peak -0.01 dBFS
+   6 -3.5 dB then clip    in-band error  -298.8 dB, inharmonic  -321.7 dB, level -3.50 dB, output peak -0.50 dBFS
+tone 997 Hz, true peak +3.0 dB: true peak of reference +3.00 dBFS
+   1 clip @44.1k          in-band error   -17.5 dB, inharmonic   -51.4 dB, level -1.73 dB, output peak +0.11 dBFS
+   2 ADAA clip @44.1k     in-band error   -17.6 dB, inharmonic   -59.5 dB, level -1.74 dB, output peak +0.05 dBFS
+   3 clip @705.6k         in-band error   -17.5 dB, inharmonic  -101.0 dB, level -1.73 dB, output peak +0.00 dBFS
+   4 soft clip @705.6k    in-band error   -17.6 dB, inharmonic  -105.8 dB, level -1.75 dB, output peak -0.00 dBFS
+   5 limiter 1 ms (duty 100.00%) in-band error  -114.3 dB, inharmonic  -114.3 dB, level -3.01 dB, output peak -0.01 dBFS
+   5b limiter 5 ms (duty 100.00%) in-band error  -147.2 dB, inharmonic  -147.3 dB, level -3.01 dB, output peak -0.01 dBFS
+   6 -3.5 dB then clip    in-band error  -292.0 dB, inharmonic  -321.6 dB, level -3.50 dB, output peak -0.50 dBFS
+limiting_clipping.py:82: RuntimeWarning: divide by zero encountered in log10
+  tot = 10 * np.log10(np.sum(np.abs(E[band]) ** 2) / np.sum(np.abs(g * B[band]) ** 2))
+hot master (noise RMS -10 dBFS, clipped at 0 dBFS): true peak of reference +2.18 dBFS
+   1 clip @44.1k          in-band error  -400.0 dB, level +0.00 dB, output peak +2.18 dBFS
+   2 ADAA clip @44.1k     in-band error    -8.6 dB, level -3.15 dB, output peak -0.28 dBFS
+   3 clip @705.6k         in-band error   -43.3 dB, level -0.01 dB, output peak +0.00 dBFS
+   4 soft clip @705.6k    in-band error   -42.6 dB, level -0.01 dB, output peak -0.00 dBFS
+   5 limiter 1 ms (duty 24.29%) in-band error   -31.1 dB, level -0.08 dB, output peak -0.01 dBFS
+   5b limiter 5 ms (duty 75.39%) in-band error   -26.3 dB, level -0.28 dB, output peak -0.01 dBFS
+   6 -3.5 dB then clip    in-band error  -287.0 dB, level -3.50 dB, output peak -1.32 dBFS

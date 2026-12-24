@@ -1,0 +1,37 @@
+A. Kaiser-window length at 88.2 kHz, passband to 20 kHz
+   depth | stop 22.05 (no alias) | stop 24.1 (alias only above 20 kHz) | half-band, nonzero taps
+     80  |    217                |    109                              |     56
+    100  |    277                |    139                              |     71
+    120  |    337                |    169                              |     86
+    150  |    427                |    215                              |    109
+
+B. 64 fs -> fs (2.8224 MHz -> 44.1 kHz), five wide 2:1 stages and the last one, 120 dB, kept band 0-20 kHz; symmetric taps not shared
+   no fold in any stage                      :    2603 multiplications per output sample   (1411.2k:35, 705.6k:35, 352.8k:37, 176.4k:43, 88.2k:59, 44.1k:337)
+   folding allowed above 20 kHz, half-bands  :     788 multiplications per output sample   (1411.2k:11, 705.6k:11, 352.8k:11, 176.4k:13, 88.2k:17, 44.1k:86)
+   single stage, no fold: 10747 taps, as many multiplications per output sample
+
+C. CIC sinc^N, /8 from 2.8224 MHz to 352.8 kHz: worst rejection of the bands that fold onto 0-20 kHz; droop at 20 kHz;
+   shaped noise of an order-L modulator folded onto 0-20 kHz, relative to the noise that was there before, dB
+   N=2:   48.4 dB, droop  -0.09 dB, folded/base noise L=2     8.5, L=3    40.5, L=5   106.5
+   N=3:   72.7 dB, droop  -0.14 dB, folded/base noise L=2   -21.3, L=3     8.5, L=5    72.8
+   N=4:   96.9 dB, droop  -0.18 dB, folded/base noise L=2   -48.3, L=3   -20.9, L=5    39.9
+   N=5:  121.1 dB, droop  -0.23 dB, folded/base noise L=2   -74.1, L=3   -47.7, L=5     8.5
+   N=6:  145.3 dB, droop  -0.27 dB, folded/base noise L=2   -99.5, L=3   -73.4, L=5   -20.5
+   N=7:  169.6 dB, droop  -0.32 dB, folded/base noise L=2  -124.6, L=3   -98.6, L=5   -47.1
+
+D. Bandpass sampling (Vaughan, Scott and White): rate windows 2fH/n <= fs <= 2fL/(n-1), n up to floor(fH/B)
+   audio 20 Hz-20 kHz        : lowest window any rate from 40.00 kHz
+   top octave 10-20 kHz      : lowest window n=2: 20.000 to 20.000 kHz
+   22.05-44.1 kHz subband    : lowest window n=2: 44.100 to 44.100 kHz
+   FM IF 10.7 MHz +-100 kHz  : lowest window n=54: 400.000 to 400.000 kHz
+   white noise ahead of the sampler not filtered, n zones folded: SNR loss 10 log10(n): 2 -> 3.0 dB, 10 -> 10.0, 54 -> 17.3
+   jitter 1 ps / 10 ps / 100 ps rms on a full-scale tone at 20 kHz: SNR 138 / 118 / 98 dB
+   jitter 1 ps / 10 ps / 100 ps rms on a full-scale tone at 10700 kHz: SNR 83 / 63 / 43 dB
+
+E. Two-band split by a power-complementary pair (Smith-Barnwell), 88.2 -> 2 x 44.1 kHz
+   32 taps: gain of the low band 10k -0.0, 15k -0.0, 18k -0.0, 20k -0.2, 22.05k -3.0, 24.1k -13.0, 26.1k -44.7, 29.1k -38.7, 34.1k -39.6 dB
+      tone 24.1 kHz: in the low band alone it sits at 20.0 kHz, -13.0 dB; after recombination (tone / its alias): exact -0.00 / -293; high band -6 dB -5.60 / -19.3; high band lost -26.0 / -13.2; high band in 8 bits 0.00 / -91 dB
+      tone 29.1 kHz: in the low band alone it sits at 15.0 kHz, -38.7 dB; after recombination (tone / its alias): exact 0.00 / -292; high band -6 dB -6.02 / -44.7; high band lost -77.4 / -38.7; high band in 8 bits 0.00 / -121 dB
+   64 taps: gain of the low band 10k -0.0, 15k -0.0, 18k -0.0, 20k -0.0, 22.05k -3.0, 24.1k -41.3, 26.1k -41.9, 29.1k -39.8, 34.1k -40.5 dB
+      tone 24.1 kHz: in the low band alone it sits at 20.0 kHz, -41.2 dB; after recombination (tone / its alias): exact -0.00 / -293; high band -6 dB -6.02 / -47.3; high band lost -82.5 / -41.2; high band in 8 bits 0.00 / -123 dB
+      tone 29.1 kHz: in the low band alone it sits at 15.0 kHz, -39.8 dB; after recombination (tone / its alias): exact 0.00 / -292; high band -6 dB -6.02 / -45.8; high band lost -79.5 / -39.8; high band in 8 bits 0.00 / -122 dB

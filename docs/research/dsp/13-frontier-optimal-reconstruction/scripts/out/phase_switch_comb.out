@@ -1,0 +1,22 @@
+
+Kaiser 20.00-22.05 kHz, 120 dB, 337 taps at 88.2 kHz
+    5000 Hz: excess group delay      3.9 us, phase difference   0.012 pi, mid-fade gain    -0.0 dB
+   10000 Hz: excess group delay     19.4 us, phase difference   0.115 pi, mid-fade gain    -0.1 dB
+   15000 Hz: excess group delay     66.1 us, phase difference   0.496 pi, mid-fade gain    -3.0 dB
+   18000 Hz: excess group delay    159.0 us, phase difference   1.116 pi, mid-fade gain   -14.9 dB
+   19000 Hz: excess group delay    237.0 us, phase difference   1.503 pi, mid-fade gain    -3.0 dB
+   19500 Hz: excess group delay    304.1 us, phase difference   1.771 pi, mid-fade gain    -0.6 dB
+   20000 Hz: excess group delay    453.7 us, phase difference   2.126 pi, mid-fade gain    -0.2 dB
+  full notches (|dphi| crosses an odd multiple of pi) below 20.00 kHz: 1
+  deepest mid-fade dip below 15 kHz: -3.0 dB at 15000 Hz
+
+Kaiser 21.00-22.05 kHz, 140 dB, 775 taps at 88.2 kHz
+    5000 Hz: excess group delay      4.5 us, phase difference   0.014 pi, mid-fade gain    -0.0 dB
+   10000 Hz: excess group delay     22.4 us, phase difference   0.133 pi, mid-fade gain    -0.2 dB
+   15000 Hz: excess group delay     75.4 us, phase difference   0.570 pi, mid-fade gain    -4.1 dB
+   18000 Hz: excess group delay    176.8 us, phase difference   1.268 pi, mid-fade gain    -7.8 dB
+   19000 Hz: excess group delay    257.7 us, phase difference   1.695 pi, mid-fade gain    -1.0 dB
+   19500 Hz: excess group delay    323.4 us, phase difference   1.983 pi, mid-fade gain    -0.0 dB
+   20000 Hz: excess group delay    424.0 us, phase difference   2.353 pi, mid-fade gain    -1.4 dB
+  full notches (|dphi| crosses an odd multiple of pi) below 21.00 kHz: 2
+  deepest mid-fade dip below 15 kHz: -4.1 dB at 15000 Hz

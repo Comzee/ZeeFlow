@@ -1,0 +1,16 @@
+harmonics 401, 1/(2W) = 25 us; one click alone: position bound, 16 bit: 2.00 ns
+1. bound on the spacing (std) and on one amplitude (relative), two equal clicks of -20 dBFS
+  spacing 100.00 us:  16-bit std       2.924 ns (   0.0029 %), amplitude    0.0147 %;  24-bit std       0.011 ns (   0.0000 %), amplitude    0.0001 %;
+  spacing  50.00 us:  16-bit std       3.231 ns (   0.0065 %), amplitude    0.0151 %;  24-bit std       0.013 ns (   0.0000 %), amplitude    0.0001 %;
+  spacing  25.00 us:  16-bit std       2.473 ns (   0.0099 %), amplitude    0.0243 %;  24-bit std       0.010 ns (   0.0000 %), amplitude    0.0001 %;
+  spacing  12.50 us:  16-bit std       4.860 ns (   0.0389 %), amplitude    0.2614 %;  24-bit std       0.019 ns (   0.0002 %), amplitude    0.0010 %;
+  spacing   6.00 us:  16-bit std      10.217 ns (   0.1703 %), amplitude    2.6022 %;  24-bit std       0.040 ns (   0.0007 %), amplitude    0.0102 %;
+  spacing   3.00 us:  16-bit std      20.484 ns (   0.6828 %), amplitude   21.2508 %;  24-bit std       0.080 ns (   0.0027 %), amplitude    0.0830 %;
+  spacing   1.50 us:  16-bit std      40.993 ns (   2.7329 %), amplitude  170.8727 %;  24-bit std       0.160 ns (   0.0107 %), amplitude    0.6675 %;
+  spacing   0.75 us:  16-bit std      82.000 ns (  10.9333 %), amplitude 1368.7206 %;  24-bit std       0.320 ns (   0.0427 %), amplitude    5.3466 %;
+  smallest spacing known to 10 %, 16-bit: 0.78 us
+  smallest spacing known to 10 %, 24-bit: 0.05 us
+2. annihilating filter + 8 Cadzow iterations, 60 trials: rms error of the spacing / bound (share of trials within 50 % of the true spacing)
+  noise of 16 bits:  50.0 us: x 1.15 (100 %)    25.0 us: x 1.12 (100 %)    12.5 us: x 1.41 (100 %)     6.0 us: x 1.33 (100 %)
+  noise of 12 bits:  50.0 us: x 1.12 (100 %)    25.0 us: x 1.32 (100 %)    12.5 us: x 1.50 (100 %)     6.0 us: x 5.88 ( 90 %)
+  noise of  8 bits:  50.0 us: x 0.95 (100 %)    25.0 us: x 1.44 (100 %)    12.5 us: x 2.61 ( 20 %)     6.0 us: x  nan (  0 %)

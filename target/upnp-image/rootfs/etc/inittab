@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+# inittab of the UPnP renderer image, read by /init (../image/init/init.c). The sysinit lines run in this order, each waited for; the
+# respawn lines start after all of them. build.sh puts the base image's own sysinit lines in the middle: where the interrupts go, how
+# the network card collects packets, and the output module with its arguments.
+::sysinit:/etc/upnp/rcS
+@BASE_SYSINIT@
+::respawn:/usr/bin/zf-upnp-run dropbear
+::respawn:/usr/bin/zf-upnp-run ntpd
+::respawn:/usr/bin/zf-upnp-run mpd
+::respawn:/usr/bin/zf-upnp-run upmpdcli
+::respawn:/usr/bin/zf-upnp-run trim
+::shutdown:/bin/sync
+::shutdown:/bin/umount -a -r
+::ctrlaltdel:/sbin/reboot

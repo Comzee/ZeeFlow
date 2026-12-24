@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-tone"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Equaliser, room and headphone correction, channel matrix, cross-feed and loudness, described by a short text"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
+num-complex = "0.4"
+rustfft = "6"

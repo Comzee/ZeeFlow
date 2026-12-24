@@ -1,0 +1,16 @@
+dither                                     m1max     m1rms   P min   P max  mod dB    m3max meanP/(1/12) m1rms@24b dBFS
+none (rounding)                         5.00e-01  2.89e-01  0.0000  0.0000     inf  8.3e-17        0.000         -146.3
+RPDF 1 LSB p-p                          0.00e+00  0.00e+00  0.0001  0.2500   33.01  9.6e-02        2.000         -735.5
+RPDF 2 LSB p-p                          1.11e-16  3.74e-17  0.2501  0.5000    3.01  9.6e-02        5.000         -464.0
+TPDF 1 LSB p-p (2 x RPDF 0.5)           1.25e-01  9.13e-02  0.0000  0.2500   69.03  9.6e-02        1.400         -156.3
+TPDF 2 LSB p-p (2RPDF)                  2.22e-16  8.03e-17  0.2500  0.2500    0.00  4.8e-02        3.000         -457.4
+3RPDF 3 LSB p-p                         8.47e-16  2.07e-16  0.3333  0.3333    0.00  4.6e-15        4.000         -449.1
+Gauss sigma 0.25                        9.27e-02  6.56e-02  0.0455  0.2501    7.40  9.5e-02        1.698         -159.1
+Gauss sigma 1/3                         3.55e-02  2.51e-02  0.1336  0.2554    2.81  8.1e-02        2.326         -167.5
+Gauss sigma 0.5                         2.29e-03  1.62e-03  0.3254  0.3413    0.21  2.1e-02        4.000         -191.3
+Gauss sigma 0.6                         2.61e-04  1.85e-04  0.4421  0.4446    0.02  4.6e-03        5.320         -210.1
+TPDF 2 LSB, discrete grid 2^-4 LSB      3.11e-02  1.80e-02  0.2490  0.2490    0.00  4.9e-02        2.988         -170.3
+TPDF 2 LSB, discrete grid 2^-8 LSB      1.95e-03  1.13e-03  0.2500  0.2500    0.00  4.8e-02        3.000         -194.4
+Gaussian sigma=0.250: first-harmonic amplitude (1/pi) exp(-2 pi^2 sigma^2) = 9.270e-02 LSB
+Gaussian sigma=0.333: first-harmonic amplitude (1/pi) exp(-2 pi^2 sigma^2) = 3.551e-02 LSB
+Gaussian sigma=0.500: first-harmonic amplitude (1/pi) exp(-2 pi^2 sigma^2) = 2.289e-03 LSB

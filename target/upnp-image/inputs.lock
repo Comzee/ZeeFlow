@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+# Pinned inputs of the UPnP renderer image; build.sh and userland/build.sh source this file and refuse an input that differs. The Debian
+# base image and the snapshot date are pinned in userland/Dockerfile; the kernel, the firmware and the tools in ../kernel and ../image.
+
+# upmpdcli and its two libraries, upstream's release tarballs: "file sha256", downloaded from UPSTREAM_URL.
+UPSTREAM_URL="https://www.lesbonscomptes.com/upmpdcli/downloads"
+UPSTREAM_TARBALLS=(
+"libnpupnp-6.3.3.tar.gz 4cbe4fcb1c4e44c3d1124ed75ec0c201adb4c332fd79a969f2eef94c109bfa8e"
+"libupnpp-1.0.5.tar.gz f83da1bfde4823bb079ce228a2c9abd695274ae572758dbb02159184db150dd0"
+"upmpdcli-1.10.2.tar.gz 2366a0b9bedcac3dfa650afdf4b42c368824721da144388e020014cbffd12915"
+)
+
+# The card: one FAT32 partition at sector 8192 (4 MiB, the usual alignment of a Pi card), this many MiB.
+CARD_PART_START=8192
+CARD_PART_MIB=256

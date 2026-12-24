@@ -1,0 +1,11 @@
+# ntt_conv_avx2.c: exact x16 interpolator, Kaiser(20) sinc taps with 48 fraction bits, 24-bit input, one thread
+N = 2048: max |y| = 2^23 max_phase sum|h| = 2^72.57; p0 p1 p2 / 2 = 2^85.02; spare 12.45 bits
+K = 2^13, sign-matched full-scale input: 0 of 6145 checked outputs differ from direct int128; largest |y| met 2^72.57
+K = 2^13, white input: 0 of 6145 checked outputs differ from direct int128; largest |y| met 2^71.61
+N = 1048576: max |y| = 2^23 max_phase sum|h| = 2^73.79; p0 p1 p2 / 2 = 2^85.02; spare 11.23 bits
+K = 2^21, sign-matched full-scale input: 0 of 401 checked outputs differ from direct int128; largest |y| met 2^73.79
+K = 2^21, white input: 0 of 401 checked outputs differ from direct int128; largest |y| met 2^71.47
+K = 2^21, N = 2^20: block 27.5 ms (one inverse NTT, one prime 6.9 ms), 26.2 ns per output, 54x real time at 705.6 kHz
+K = 2^22, sign-matched full-scale input: 0 of 401 checked outputs differ from direct int128; largest |y| met 2^73.79
+K = 2^22, white input: 0 of 401 checked outputs differ from direct int128; largest |y| met 2^71.57
+K = 2^22, N = 2^20: block 65.1 ms (one inverse NTT, one prime 16.3 ms), 20.7 ns per output, 68x real time at 705.6 kHz

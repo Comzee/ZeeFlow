@@ -1,0 +1,66 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# rcS of the UPnP renderer image, run once at sysinit before anything else: the hostname, the card's state directory
+# (the SSH host key, a set password, your overrides), then eth0 by DHCP. It never stops the boot: every step that fails is
+# written to /run/log/boot.log and the system comes up with what it has.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mkdir -p /run/log /run/upmpdcli /usr/share/upmpdcli/cdplugins
+# upmpdcli does not run as root: it starts as root and becomes the user upmpdcli, which owns its cache directory
+chown 100:100 /run/upmpdcli
+log() { echo "rcS: $*" >> /run/log/boot.log; }
+STATE=/boot/zf-upnp
+
+# the card's FAT partition (the one this system booted from), read-only; `zf-upnp` and this script remount it to write
+i=0
+while [ ! -b /dev/mmcblk0p1 ] && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
+if mount -t vfat -o ro,noatime,fmask=0077,dmask=0077 /dev/mmcblk0p1 /boot 2>> /run/log/boot.log; then
+    # only this image's own card (build.sh puts zf-upnp.txt on it) is used: any other card is left alone, unmounted and unwritten
+    if [ -f /boot/zf-upnp.txt ]; then log "card mounted after $i s"; else umount /boot; log "the card's first partition is not this image's (no zf-upnp.txt): left alone, nothing is kept across a boot"; fi
+else
+    log "no card partition: nothing is kept across a boot"
+fi
+
+# the name: the card's zf-upnp/name.txt (one line), else ZeeFlow. The hostname is fixed: the UPnP device's UUID is made from it and the MAC.
+NAME=$(sed -n 1p "$STATE/name.txt" 2> /dev/null | tr -d '\r|&\\')   # without the three characters sed would read as its own
+[ -n "$NAME" ] || NAME=ZeeFlow
+hostname zf-upnp
+
+# a set password (zf-upnp passwd), else the image's: root with no password
+[ -s "$STATE/shadow" ] && cp "$STATE/shadow" /etc/shadow && log "the card's password file is in use"
+chmod 600 /etc/shadow
+
+# the SSH host key: the card's, made at the first boot and kept, so the box is the same host after every boot
+KEY=/etc/dropbear/dropbear_ed25519_host_key
+if [ -s "$STATE/dropbear_ed25519_host_key" ]; then
+    cp "$STATE/dropbear_ed25519_host_key" $KEY
+else
+    dropbearkey -t ed25519 -f $KEY > /dev/null 2>> /run/log/boot.log && log "a new SSH host key"
+    if [ -f /boot/zf-upnp.txt ] && mount -o remount,rw /boot 2> /dev/null; then
+        mkdir -p "$STATE" && cp $KEY "$STATE/dropbear_ed25519_host_key"
+        sync; mount -o remount,ro /boot
+    fi
+fi
+chmod 600 $KEY 2> /dev/null
+
+# the renderer's two configuration files: the card's own when it has them, else the image's with the name put in
+if [ -s "$STATE/mpd.conf" ]; then cp "$STATE/mpd.conf" /run/mpd.conf; log "the card's mpd.conf is in use"; else cp /etc/upnp/mpd.conf /run/mpd.conf; fi
+# the rate ceiling (zf-upnp maxrate): the card's zf-upnp/maxrate.txt, a number, goes into the output's max_rate line
+MAXRATE=$(sed -n 1p "$STATE/maxrate.txt" 2> /dev/null | tr -cd '0-9')
+if [ -n "$MAXRATE" ]; then
+    if grep -q '^ *max_rate ' /run/mpd.conf; then sed -i "s|^\( *max_rate\) .*|\1 \"$MAXRATE\"|" /run/mpd.conf; log "the card's rate ceiling is in use: $MAXRATE"
+    else log "the card's mpd.conf has no max_rate line: maxrate.txt is ignored"; fi
+fi
+if [ -s "$STATE/upmpdcli.conf" ]; then cp "$STATE/upmpdcli.conf" /run/upmpdcli.conf; log "the card's upmpdcli.conf is in use"
+else
+    sed "s|^\(av\)\{0,1\}friendlyname = .*|\1friendlyname = $NAME|" /etc/upnp/upmpdcli.conf > /run/upmpdcli.conf
+    # never an empty or half-made file: upmpdcli would run on its built-in defaults (another name, OpenHome on)
+    grep -q '^openhome = 0$' /run/upmpdcli.conf || cp /etc/upnp/upmpdcli.conf /run/upmpdcli.conf
+fi
+
+# the network: eth0 by DHCP. A lease within about 15 s, else udhcpc goes on asking in the background; it stays for the renewals.
+ip link set lo up
+i=0
+while ! ip link show eth0 > /dev/null 2>&1 && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+if ip link set eth0 up; then log "eth0 up after $i s"; else log "no eth0 after $i s"; fi
+udhcpc -i eth0 -s /etc/upnp/udhcpc.script -x hostname:zf-upnp -O ntpsrv -b -t 5 -T 3 >> /run/log/boot.log 2>&1 || log "udhcpc did not start"
+exit 0

@@ -1,0 +1,6 @@
+I(0) = 4.000, I(1/2) = 6.000, mean over the cell = 4.5621 per LSB^2; averaging has 1/var = 4
+most that any estimator can gain on plain averaging: 1.76 dB at x = 1/2, 0.57 dB on average
+  R=  16: MSE*R averaging 0.2486 (0.25), maximum likelihood 0.2355 (mean of 1/I 0.2222)
+  R=  64: MSE*R averaging 0.2602 (0.25), maximum likelihood 0.2354 (mean of 1/I 0.2222)
+  R= 256: MSE*R averaging 0.2545 (0.25), maximum likelihood 0.2296 (mean of 1/I 0.2222)
+RPDF dither: I(x) = 1/(x(1-x)), infinite at the codes and 4 half-way: there the noise is modulated by the signal

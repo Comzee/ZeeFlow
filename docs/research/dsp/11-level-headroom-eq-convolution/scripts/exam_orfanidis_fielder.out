@@ -1,0 +1,26 @@
+1. +6 dB bells at 44.1k, max error over 20 Hz-20 kHz (error at 20 kHz), dB
+  f0= 1000 Q=0.7: GB=sqrt(G) 0.015 (-0.004), same coefficients as our script to 7e-16; GB=sqrt(G*G1) 0.015 (-0.004), G1 1.0031 = analogue 1.0031, poles |z| 0.930
+  f0= 5000 Q=0.7: GB=sqrt(G) 0.177 (-0.097), same coefficients as our script to 6e-17; GB=sqrt(G*G1) 0.183 (-0.098), G1 1.0792 = analogue 1.0792, poles |z| 0.685
+  f0=10000 Q=0.7: GB=sqrt(G) 0.757 (-0.223), same coefficients as our script to 7e-16; GB=sqrt(G*G1) 0.404 (-0.260), G1 1.3211 = analogue 1.3211, poles |z| 0.418
+  f0=15000 Q=0.7: GB=sqrt(G) violates G1 < GB (his eq. 37); GB=sqrt(G*G1) 0.721 (-0.199), G1 1.6888 = analogue 1.6888, poles |z| 0.248
+  f0= 1000 Q=2.0: GB=sqrt(G) 0.002 (-0.001), same coefficients as our script to 0e+00; GB=sqrt(G*G1) 0.002 (-0.001), G1 1.0004 = analogue 1.0004, poles |z| 0.975
+  f0= 5000 Q=2.0: GB=sqrt(G) 0.050 (-0.016), same coefficients as our script to 1e-16; GB=sqrt(G*G1) 0.050 (-0.016), G1 1.0105 = analogue 1.0105, poles |z| 0.881
+  f0=10000 Q=2.0: GB=sqrt(G) 0.184 (-0.099), same coefficients as our script to 7e-16; GB=sqrt(G*G1) 0.187 (-0.100), G1 1.0569 = analogue 1.0569, poles |z| 0.772
+  f0=15000 Q=2.0: GB=sqrt(G) 0.476 (-0.340), same coefficients as our script to 2e-16; GB=sqrt(G*G1) 0.426 (-0.350), G1 1.2242 = analogue 1.2242, poles |z| 0.674
+2. plain RBJ designs at 705.6k against the analogue prototype: error at 20 kHz, max over 20 Hz-20 kHz, dB
+  bell +6 dB Q 0.5: 1k -0.0003, 0.0003; 5k -0.0058, 0.0058; 10k -0.0089, 0.0089; 15k -0.0038, 0.0051; 20k -0.0000, 0.0091
+  bell +6 dB Q 0.7: 1k -0.0002, 0.0002; 5k -0.0038, 0.0038; 10k -0.0095, 0.0095; 15k -0.0062, 0.0062; 20k +0.0000, 0.0098
+  bell +6 dB Q 2.0: 1k -0.0000, 0.0001; 5k -0.0006, 0.0013; 10k -0.0037, 0.0052; 15k -0.0117, 0.0117; 20k +0.0000, 0.0124
+  high shelf +6 dB S 1: 3k +0.0000, 0.0003; 8k +0.0014, 0.0019; 12k +0.0042, 0.0042
+  bell +12 dB Q 0.5: 1k -0.0008, 0.0008; 5k -0.0113, 0.0113; 10k -0.0163, 0.0163; 15k -0.0084, 0.0092; 20k +0.0000, 0.0164
+  bell +12 dB Q 0.7: 1k -0.0004, 0.0004; 5k -0.0081, 0.0081; 10k -0.0172, 0.0172; 15k -0.0129, 0.0129; 20k +0.0000, 0.0178
+  bell +12 dB Q 2.0: 1k -0.0001, 0.0001; 5k -0.0015, 0.0024; 10k -0.0080, 0.0095; 15k -0.0212, 0.0212; 20k +0.0000, 0.0224
+  high shelf +12 dB S 1: 3k +0.0001, 0.0006; 8k +0.0033, 0.0041; 12k +0.0091, 0.0091
+3. Fielder eq. 15, dB (c = 343 m/s)
+  x cm          50     100     200     300     500    1000    2000   -20 dB up to, -10 dB up to (Hz)
+    1.3      -38.5   -32.5   -26.4   -22.9   -18.5   -12.5    -6.5   420, 1334
+    5.0      -26.8   -20.8   -14.8   -11.2    -6.9    -1.1   (>=0)   109, 347
+   10.0      -20.8   -14.8    -8.8    -5.3    -1.1   (>=0)   (>=0)   55, 173
+   26.0      -12.5    -6.5    -0.8   (>=0)   (>=0)   (>=0)   (>=0)   21, 67
+   50.0       -6.9    -1.1   (>=0)   (>=0)   (>=0)   (>=0)   (>=0)   11, 35
+  Q of a notch with group delay 6.2 s at 3.53 kHz (T = Q/(pi f)): 68757

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: MIT
+# Rules for every finished .config, whatever a fragment says or an option pulls in. genconfig.sh stops on a broken one.
+#   require CONFIG_X=value    the option has exactly this value
+#   forbid CONFIG_X           the option is off
+# Your target may need something forbidden here, for example I2C for a DAC board whose chip is set up over I2C: then delete the line,
+# add the option to your board's fragment, and leave the reason beside it.
+
+# Never on a target: radios, graphics and camera, other sound drivers, swap, virtual machines, disks and file systems the image does
+# not use, firewall, BPF, PCI, I2C, SPI, containers, security modules, 32-bit programs.
+forbid CONFIG_BT
+forbid CONFIG_WLAN
+forbid CONFIG_CFG80211
+forbid CONFIG_MAC80211
+forbid CONFIG_DRM
+forbid CONFIG_FB
+forbid CONFIG_VT
+forbid CONFIG_MEDIA_SUPPORT
+forbid CONFIG_SND_SOC
+forbid CONFIG_SND_BCM2835
+forbid CONFIG_SND_ARM
+forbid CONFIG_SND_PCI
+forbid CONFIG_SND_SEQUENCER
+forbid CONFIG_SND_OSSEMUL
+forbid CONFIG_SWAP
+forbid CONFIG_KVM
+forbid CONFIG_NFS_FS
+forbid CONFIG_EXT4_FS
+forbid CONFIG_BTRFS_FS
+forbid CONFIG_NETFILTER
+forbid CONFIG_BPF_SYSCALL
+forbid CONFIG_PCI
+forbid CONFIG_I2C
+forbid CONFIG_SPI
+forbid CONFIG_NVME_CORE
+forbid CONFIG_SCSI
+forbid CONFIG_ATA
+forbid CONFIG_USB_STORAGE
+forbid CONFIG_CGROUPS
+forbid CONFIG_NAMESPACES
+forbid CONFIG_AUDIT
+forbid CONFIG_SECURITY
+forbid CONFIG_COMPAT
+
+# The image signs no modules. Nothing may depend on Rust or pahole being installed on the PC that builds.
+forbid CONFIG_MODULE_SIG_FORCE
+forbid CONFIG_FAULT_INJECTION_USERCOPY
+forbid CONFIG_RUST
+forbid CONFIG_DEBUG_INFO_BTF
+
+# Needed: USB audio and the ALSA timers, raw sockets (DHCP), IPv6, modules with symbol checks, a 1000 Hz tick with exact timers, the
+# "watchdog" driver (it is what performs the reboot on a Pi 3 and 4; nothing here arms its timer), and printk, so that dmesg can tell what failed.
+require CONFIG_ARM64=y
+require CONFIG_SND_USB_AUDIO=y
+require CONFIG_SND_HRTIMER=y
+require CONFIG_SND_TIMER=y
+require CONFIG_SND_PCM=y
+require CONFIG_SND=y
+require CONFIG_SOUND=y
+require CONFIG_PACKET=y
+require CONFIG_IPV6=y
+require CONFIG_MODULES=y
+require CONFIG_MODVERSIONS=y
+require CONFIG_HZ_1000=y
+require CONFIG_HZ=1000
+require CONFIG_HIGH_RES_TIMERS=y
+require CONFIG_BCM2835_WDT=y
+require CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y
+require CONFIG_PRINTK=y
+require CONFIG_RUSTC_VERSION=0
+require CONFIG_PAHOLE_VERSION=0

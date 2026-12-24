@@ -1,0 +1,70 @@
+16 filters parsed; lengths x2/x4/x8:
+  filter  0: 11 / 25 / 53
+  filter  1: 8 / 19 / 41
+  filter  2: 8 / 19 / 41
+  filter  3: 7 / 17 / 37
+  filter  4: 6 / 15 / 33
+  filter  5: 7 / 17 / 37
+  filter  6: 10 / 23 / 49
+  filter  7: 8 / 19 / 41
+  filter  8: 11 / 25 / 53
+  filter  9: 11 / 25 / 53
+  filter 10: 19 / 41 / 85
+  filter 11: 12 / 27 / 57
+  filter 12: 13 / 29 / 61
+  filter 13: 12 / 27 / 57
+  filter 14: 20 / 43 / 89
+  filter 15: 10 / 23 / 49
+
+Input rate 96 kHz (multiply frequencies by 0.91875 for 88.2 kHz). Gains in dB.
+f0  x2 n= 11 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.09  -0.99  -3.83  -5.25  -6.12 | img(76/66/56k, 96k) =  -11.1   -5.7   -5.5 -136.5 | zeros_in=0.80 gd1k=   3.6us gd20k=   5.0us | pk@  5.2us span-60=  57.3us span-100=  57.3us pre_energy=  -6.4dB
+f1  x2 n=  8 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.06  -0.41  -1.49  -2.22  -3.17 | img(76/66/56k, 96k) =  -17.8  -10.6   -5.8 -325.1 | zeros_in=0.71 gd1k=   3.6us gd20k=   4.5us | pk@  5.2us span-60=  36.5us span-100=  41.7us pre_energy=  -7.3dB
+f2  x2 n=  8 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00   0.05   0.85   2.83   3.51   3.91 | img(76/66/56k, 96k) =   -7.3    0.3    3.6 -141.0 | zeros_in=0.86 gd1k=   1.4us gd20k=   0.8us | pk@  5.2us span-60=  41.7us span-100=  41.7us pre_energy=  -6.3dB
+f3  x2 n=  7 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =   0.00  -0.02  -0.25  -0.89  -1.24  -1.63 | img(76/66/56k, 96k) =   -9.6   -4.8   -2.6 -325.1 | zeros_in=0.83 gd1k=   2.3us gd20k=   2.9us | pk@  5.2us span-60=  36.5us span-100=  36.5us pre_energy=  -4.5dB
+f4  x2 n=  6 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.04  -0.55  -2.11  -4.69  -5.74  -6.60 | img(76/66/56k, 96k) =  -13.7   -9.3   -7.7 -325.1 | zeros_in=0.80 gd1k=   4.0us gd20k=   5.2us | pk@  5.2us span-60=  31.2us span-100=  31.2us pre_energy=  -5.8dB
+f5  x2 n=  7 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.13  -0.86  -2.51  -3.19  -3.68 | img(76/66/56k, 96k) =   -8.6   -4.8   -4.0 -144.5 | zeros_in=0.67 gd1k=   2.6us gd20k=   3.5us | pk@  5.2us span-60=  36.5us span-100=  36.5us pre_energy=  -4.1dB
+f6  x2 n= 10 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.01  -0.26  -1.67  -4.87  -6.33  -7.44 | img(76/66/56k, 96k) =  -16.7  -10.2   -8.3 -141.0 | zeros_in=0.89 gd1k=   4.7us gd20k=   6.5us | pk@  5.2us span-60=  52.1us span-100=  52.1us pre_energy=  -8.4dB
+f7  x2 n=  8 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.06  -0.76  -2.89  -6.63  -8.17  -9.24 | img(76/66/56k, 96k) =  -13.6   -9.9   -9.5 -141.0 | zeros_in=0.71 gd1k=   4.6us gd20k=   6.0us | pk@  5.2us span-60=  41.7us span-100=  41.7us pre_energy=  -5.9dB
+f8  x2 n= 11 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.06  -0.77  -3.00  -4.08  -4.80 | img(76/66/56k, 96k) =  -11.9   -5.9   -4.8 -240.0 | zeros_in=0.90 gd1k=   3.5us gd20k=   4.7us | pk@  5.2us span-60=  52.1us span-100=  57.3us pre_energy=  -6.6dB
+f9  x2 n= 11 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.11  -1.13  -3.77  -4.86  -5.52 | img(76/66/56k, 96k) =  -10.3   -5.5   -5.3 -150.5 | zeros_in=0.90 gd1k=   3.5us gd20k=   4.9us | pk@  5.2us span-60=  57.3us span-100=  57.3us pre_energy=  -6.1dB
+f10 x2 n= 19 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.07  -1.65  -6.67  -8.06  -8.62 | img(76/66/56k, 96k) =  -13.6   -6.6   -8.3 -150.5 | zeros_in=0.89 gd1k=   5.3us gd20k=   7.7us | pk@  5.2us span-60=  88.5us span-100=  99.0us pre_energy= -10.4dB
+f11 x2 n= 12 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.12  -1.29  -4.83  -6.66  -8.02 | img(76/66/56k, 96k) =  -19.7  -11.1   -8.6 -150.5 | zeros_in=0.73 gd1k=   5.4us gd20k=   7.4us | pk@  5.2us span-60=  62.5us span-100=  62.5us pre_energy= -10.9dB
+f12 x2 n= 13 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.18  -1.82  -6.56  -9.13 -11.41 | img(76/66/56k, 96k) =  -26.9  -22.5  -14.7 -440.1 | zeros_in=0.83 gd1k=   6.4us gd20k=   9.0us | pk@  5.2us span-60=  67.7us span-100=  67.7us pre_energy= -12.1dB
+f13 x2 n= 12 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.02  -0.42  -2.56  -4.31  -6.75 | img(76/66/56k, 96k) =  -51.7  -31.3  -14.2 -138.5 | zeros_in=0.82 gd1k=   7.9us gd20k=   9.8us | pk@ 10.4us span-60=  62.5us span-100=  62.5us pre_energy=  -6.5dB
+f14 x2 n= 20 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.00  -0.10  -1.78  -3.75  -6.89 | img(76/66/56k, 96k) =  -99.8  -46.5  -17.8 -133.6 | zeros_in=0.58 gd1k=  12.0us gd20k=  14.3us | pk@ 15.6us span-60=  88.5us span-100= 104.2us pre_energy=  -6.0dB
+f15 x2 n= 10 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.01  -0.26  -1.69  -4.91  -6.38  -7.49 | img(76/66/56k, 96k) =  -16.6  -10.2   -8.3 -240.0 | zeros_in=0.89 gd1k=   4.7us gd20k=   6.5us | pk@  5.2us span-60=  52.1us span-100=  52.1us pre_energy=  -8.3dB
+
+f0  x4 n= 25 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.10  -1.07  -4.08  -5.60  -6.60 | img(76/66/56k, 96k) =  -13.5   -7.2   -6.3 -142.6 | zeros_in=0.75 gd1k=   6.2us gd20k=   7.8us | pk@  7.8us span-60=  59.9us span-100=  65.1us pre_energy=  -4.3dB
+f1  x4 n= 19 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.07  -0.49  -1.73  -2.57  -3.65 | img(76/66/56k, 96k) =  -20.2  -12.1   -6.6 -240.0 | zeros_in=0.78 gd1k=   6.2us gd20k=   7.3us | pk@  7.8us span-60=  39.1us span-100=  49.5us pre_energy=  -5.0dB
+f2  x4 n= 19 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00   0.04   0.77   2.58   3.16   3.43 | img(76/66/56k, 96k) =   -9.6   -1.1    2.7 -146.5 | zeros_in=0.83 gd1k=   4.0us gd20k=   3.6us | pk@  7.8us span-60=  49.5us span-100=  49.5us pre_energy=  -4.3dB
+f3  x4 n= 17 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =   0.00  -0.04  -0.34  -1.14  -1.59  -2.11 | img(76/66/56k, 96k) =  -11.9   -6.3   -3.4 -327.3 | zeros_in=0.75 gd1k=   4.9us gd20k=   5.7us | pk@  7.8us span-60=  44.3us span-100=  44.3us pre_energy=  -3.0dB
+f4  x4 n= 15 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.04  -0.57  -2.20  -4.94  -6.10  -7.08 | img(76/66/56k, 96k) =  -16.1  -10.8   -8.5 -329.8 | zeros_in=0.64 gd1k=   6.6us gd20k=   8.0us | pk@  7.8us span-60=  39.1us span-100=  39.1us pre_energy=  -4.0dB
+f5  x4 n= 17 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.14  -0.95  -2.76  -3.55  -4.16 | img(76/66/56k, 96k) =  -11.0   -6.3   -4.8 -149.5 | zeros_in=0.75 gd1k=   5.2us gd20k=   6.3us | pk@  7.8us span-60=  44.3us span-100=  44.3us pre_energy=  -2.7dB
+f6  x4 n= 23 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.01  -0.28  -1.75  -5.12  -6.68  -7.92 | img(76/66/56k, 96k) =  -19.0  -11.7   -9.1 -146.5 | zeros_in=0.86 gd1k=   7.3us gd20k=   9.3us | pk@  7.8us span-60=  54.7us span-100=  59.9us pre_energy=  -5.8dB
+f7  x4 n= 19 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.06  -0.78  -2.97  -6.88  -8.53  -9.72 | img(76/66/56k, 96k) =  -15.9  -11.4  -10.3 -147.0 | zeros_in=0.83 gd1k=   7.2us gd20k=   8.8us | pk@  7.8us span-60=  44.3us span-100=  49.5us pre_energy=  -4.2dB
+f8  x4 n= 25 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.08  -0.85  -3.24  -4.43  -5.28 | img(76/66/56k, 96k) =  -14.2   -7.4   -5.7 -156.5 | zeros_in=0.75 gd1k=   6.1us gd20k=   7.5us | pk@  7.8us span-60=  59.9us span-100=  65.1us pre_energy=  -4.4dB
+f9  x4 n= 25 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.13  -1.22  -4.02  -5.22  -6.00 | img(76/66/56k, 96k) =  -12.7   -6.9   -6.1 -156.5 | zeros_in=0.88 gd1k=   6.1us gd20k=   7.7us | pk@  7.8us span-60=  59.9us span-100=  65.1us pre_energy=  -4.1dB
+f10 x4 n= 41 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.09  -1.74  -6.92  -8.41  -9.10 | img(76/66/56k, 96k) =  -16.0   -8.1   -9.1 -146.5 | zeros_in=0.82 gd1k=   7.9us gd20k=  10.5us | pk@  7.8us span-60=  91.1us span-100= 106.8us pre_energy=  -7.1dB
+f11 x4 n= 27 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.14  -1.38  -5.08  -7.01  -8.50 | img(76/66/56k, 96k) =  -22.1  -12.5   -9.5 -153.5 | zeros_in=0.77 gd1k=   8.0us gd20k=  10.2us | pk@  7.8us span-60=  65.1us span-100=  70.3us pre_energy=  -7.6dB
+f12 x4 n= 29 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.20  -1.91  -6.81  -9.48 -11.89 | img(76/66/56k, 96k) =  -29.3  -24.0  -15.5 -156.5 | zeros_in=0.82 gd1k=   9.0us gd20k=  11.8us | pk@ 10.4us span-60=  70.3us span-100=  75.5us pre_energy=  -4.4dB
+f13 x4 n= 27 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.04  -0.50  -2.81  -4.67  -7.23 | img(76/66/56k, 96k) =  -54.0  -32.8  -15.0 -143.5 | zeros_in=0.81 gd1k=  10.5us gd20k=  12.6us | pk@ 13.0us span-60=  65.1us span-100=  70.3us pre_energy=  -4.8dB
+f14 x4 n= 43 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.00  -0.02  -0.18  -2.03  -4.10  -7.37 | img(76/66/56k, 96k) = -102.1  -48.0  -18.7 -138.9 | zeros_in=0.67 gd1k=  14.6us gd20k=  17.1us | pk@ 18.2us span-60=  91.1us span-100= 112.0us pre_energy=  -4.6dB
+f15 x4 n= 23 sum=1.000000 nyquist=N PB10/20/30/40/44/48k =  -0.01  -0.28  -1.78  -5.16  -6.73  -7.97 | img(76/66/56k, 96k) =  -19.0  -11.7   -9.2 -156.5 | zeros_in=0.77 gd1k=   7.3us gd20k=   9.3us | pk@  7.8us span-60=  54.7us span-100=  59.9us pre_energy=  -5.8dB
+
+Relation x4 -> x2: max|x4[k0::2]*2 - x2| for the best offset k0
+  filter  0: offset 1, maxdiff 1.00e-12
+  filter  1: offset 1, maxdiff 1.00e-12
+  filter  2: offset 1, maxdiff 1.00e-12
+  filter  3: offset 1, maxdiff 1.00e-12
+  filter  4: offset 1, maxdiff 0.00e+00
+  filter  5: offset 1, maxdiff 1.00e-12
+  filter  6: offset 1, maxdiff 1.00e-12
+  filter  7: offset 1, maxdiff 1.00e-12
+  filter  8: offset 1, maxdiff 1.00e-12
+  filter  9: offset 1, maxdiff 1.00e-12
+  filter 10: offset 1, maxdiff 1.00e-12
+  filter 11: offset 1, maxdiff 1.00e-12
+  filter 12: offset 1, maxdiff 1.00e-12
+  filter 13: offset 1, maxdiff 1.00e-12
+  filter 14: offset 1, maxdiff 1.00e-12
+  filter 15: offset 1, maxdiff 1.00e-12

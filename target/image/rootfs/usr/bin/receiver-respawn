@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# receiver-respawn ARGS: run the receiver; when it ends, wait 15 s before ending too. init reboots the board after 5 exits in a minute:
+# with this pause a receiver that cannot start leaves the board up, and SSH working, so that you can look.
+/usr/bin/zeeflow-receiver "$@"
+s=$?
+{ printf '<4>receiver-respawn: the receiver ended (status %s), again in 15 s\n' "$s" > /dev/kmsg; } 2> /dev/null
+sleep 15
+exit "$s"

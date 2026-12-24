@@ -1,0 +1,13 @@
+# (1) pre-ringing extent at 705.6k (ms before the peak with |h| above the threshold)
+#   filter                       -60 dB   -100 dB  -120 dB  -144 dB  -200 dB  -240 dB  half-length
+  Kaiser b=28, fc 21025                 7.5    220.2    342.7    449.4    610.0    679.6    743.0
+  Kaiser b=21.3, fc 21025               7.5    242.4    383.7    503.2    669.5    727.6    743.0
+# (2) kappa = 2*int T^2 db (bins) and the rms error of white full-band input at L=16 for N taps
+#   window              kappa     N=65536   N=1,048,560  N=16,777,216   (dB re signal)
+  rectangular          0.1033       -43.0       -55.0       -67.1
+  kaiser b=21.3        0.3458       -37.7       -49.8       -61.8
+  kaiser b=28          0.3961       -37.1       -49.2       -61.2
+  HFT248D              0.6117       -35.2       -47.3       -59.3
+  lanczos              0.1555       -41.2       -53.2       -65.3
+  tukey 0.5            0.1283       -42.0       -54.1       -66.1
+  hann                 0.1839       -40.5       -52.5       -64.5

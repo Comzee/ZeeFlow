@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-from-dsd"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "DSD64 to DSD1024 into PCM: reads packed bits, DSF, DSDIFF and DoP, and removes the modulator's noise"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+rustfft = "6"

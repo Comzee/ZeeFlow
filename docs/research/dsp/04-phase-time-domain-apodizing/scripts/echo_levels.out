@@ -1,0 +1,11 @@
+# echo_levels.py output (computed here); probe exactly zero above 17 or 20 kHz; numeric floor about -300 dB
+
+## check against closed form: ripple 1 + d cos(2 pi f tau), d = 1e-6, tau = 1 ms: pair at 20log10(d/2) = -126.0 dB, single at -120.0 dB
+test ripple, linear        | to 17k: ripple +5.8e-15/-1.7e-05 dB pre -126.0 @   -1.00 post -126.0 @   1.00 ms | to 20k: ripple +5.8e-15/-1.7e-05 dB pre -126.1 @   -1.00 post -126.1 @   1.00 ms
+test ripple, minimum       | to 17k: ripple +5.8e-15/-1.7e-05 dB pre -146.1 @   -0.34 post -120.0 @   1.00 ms | to 20k: ripple +5.8e-15/-1.7e-05 dB pre -145.9 @   -0.33 post -120.0 @   1.00 ms
+
+## topic 05's two windowed sincs (its script passband_ripple_echoes.py) at 352.8 kHz, and two chip-like equiripple designs
+LONG Kaiser b=14, 32767    | to 17k: ripple +5.6e-09/-1.5e-08 dB pre -188.3 @  -46.45 post -188.3 @  46.45 ms | to 20k: ripple +2.4e-08/-3.3e-08 dB pre -185.1 @  -46.45 post -185.1 @  46.45 ms
+SHORT Kaiser b=9, 601      | to 17k: ripple +3.4e-05/-5.1e-05 dB pre -117.7 @   -0.85 post -117.7 @   0.85 ms | to 20k: ripple +9.7e-05/-1.3e-04 dB pre -113.8 @   -0.87 post -113.8 @   0.87 ms
+PM 225, .01 dB/120 dB      | to 17k: ripple +2.2e-05/-1.7e-02 dB pre  -66.1 @   -1.24 post  -66.1 @   1.24 ms | to 20k: ripple +2.2e-05/-1.7e-02 dB pre  -66.1 @   -1.24 post  -66.1 @   1.24 ms
+  minimum phase            | to 17k: ripple +2.2e-05/-1.7e-02 dB pre  -86.3 @   -0.34 post  -60.1 @   1.24 ms | to 20k: ripple +2.2e-05/-1.7e-02 dB pre  -85.8 @   -0.33 post  -60.0 @   1.24 ms

@@ -1,0 +1,50 @@
+plateau -60.0 dBrA, floor 105.3 dB below it
+  measured   -6 dB at 22047.2 Hz
+  measured  -20 dB at 22048.2 Hz
+  measured  -40 dB at 22050.8 Hz
+  measured  -60 dB at 22053.6 Hz
+  measured  -80 dB at 22057.3 Hz
+  measured  -95 dB at 22060.1 Hz
+  measured level at 22050 Hz: -36.8 dB
+window                                          HzBH4  HzBH7   -6dB Hz  to-100  @22050 | =1:16b  1e-3    1%
+rectangle                                      21.216 21.160  22024.02    60.0   -62.0 | 100.0 100.0 100.0
+Hann (topic 02's match)                         2.258  2.306  22046.35    11.9   -70.9 |   0.3   2.0   6.4
+Tukey r=0.75                                    1.334  1.316  22045.23    22.6   -91.7 |  25.2  26.5  29.8
+Tukey r=0.50                                    1.253  1.215  22044.91    25.2   -85.2 |  50.1  51.0  53.2
+Tukey r=0.25                                    3.136  2.572  22043.00    39.0   -60.4 |  75.1  75.5  76.6
+Tukey r=0.11                                    7.840  7.881  22038.67    54.5   -60.6 |  89.0  89.2  89.7
+Kaiser beta=10                                  2.545  2.611  22046.41     2.3  -103.3 |   0.2   1.5   4.6
+Kaiser beta=14                                  2.399  2.466  22046.22     2.9  -137.6 |   0.2   1.2   3.9
+Kaiser beta=20                                  2.232  2.293  22045.97     3.7  -122.6 |   0.1   1.0   3.2
+forum reconstruction (image-39) stretched to T 11.437 11.429  22033.92    60.0   -51.4 |   3.1  89.9  91.1
+--- best member of each family
+Tukey r=0.512                                   1.217  1.227  22044.93    24.5   -67.5 |  49.0  49.9  52.1
+Planck r=0.545                                  0.869  0.861  22044.75    18.3   -65.9 |  50.0  52.3  54.9
+Kaiser beta=135.0                               1.337  1.372  22043.29    10.8   -47.3 |   0.0   0.4   1.2
+cos^p p=40.00                                   1.401  1.443  22043.97     9.1   -51.2 |   0.1   0.5   1.4
+half-Kaiser taper r=0.584 beta=8.1              1.281  1.301  22044.69    30.1   -58.3 |  41.7  42.5  44.6
+integrated cos^n taper r=0.450 n=5.63           0.739  0.720  22044.33    11.3   -49.1 |  58.6  61.9  65.1
+integrated Kaiser taper r=0.430 beta=13.1       0.736  0.709  22044.37    11.9   -50.4 |  58.5  62.1  65.6
+--- how flat can it be and still match? integrated Kaiser taper, best beta at each flat share
+flat  90 % beta=4.9                             5.205  5.252  22039.32    43.9   -58.7 |  90.0  90.1  90.7
+flat  85 % beta=5.2                             2.489  2.541  22042.01    36.1   -54.8 |  85.0  85.2  86.1
+flat  80 % beta=5.2                             1.231  1.205  22043.39    27.9   -64.2 |  80.0  80.3  81.5
+flat  75 % beta=5.5                             0.782  0.751  22044.13    22.4   -52.0 |  75.0  75.4  77.0
+flat  70 % beta=5.5                             0.763  0.741  22044.56    23.0   -56.4 |  70.0  70.5  72.5
+flat  65 % beta=5.2                             0.938  0.947  22044.90    22.9   -48.2 |  65.0  65.5  67.7
+flat  60 % beta=11.5                            0.741  0.715  22044.35    11.7   -64.6 |  60.8  64.0  67.3
+flat  50 % beta=18.0                            0.739  0.700  22044.28    12.4   -46.3 |  53.8  58.2  61.9
+flat  40 % beta=23.1                            0.735  0.709  22044.41    12.2   -58.5 |  46.7  51.9  56.0
+flat  25 % beta=35.0                            0.746  0.717  22044.34    12.4   -45.5 |  37.9  43.7  48.1
+flat   0 % beta=60.9                            0.767  0.736  22044.21    11.8   -45.0 |  24.3  30.6  35.3
+--- narrowest -100 dB width (Hz, bins of 1/T) with a given flat share, integrated Kaiser taper (no fit to the plot)
+  flat  90 %:  30.9 Hz =  44.5 bins at beta 6.50
+  flat  85 %:  22.0 Hz =  31.6 bins at beta 7.00
+  flat  80 %:  16.6 Hz =  23.9 bins at beta 7.25
+  flat  75 %:  13.9 Hz =  20.0 bins at beta 7.50
+  flat  70 %:  11.9 Hz =  17.1 bins at beta 8.00
+  flat  65 %:  10.6 Hz =  15.2 bins at beta 8.00
+  flat  60 %:   9.2 Hz =  13.3 bins at beta 8.25
+  flat  50 %:   8.0 Hz =  11.5 bins at beta 9.50
+  flat  25 %:   5.4 Hz =   7.7 bins at beta 9.75
+  flat   0 %:   3.9 Hz =   5.6 bins at beta 9.00

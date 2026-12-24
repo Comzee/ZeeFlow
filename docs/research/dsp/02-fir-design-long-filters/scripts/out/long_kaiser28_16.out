@@ -1,0 +1,29 @@
+# kaiser p=28.0316 fc=21025 N=1048559: N=1048559 taps, nonzero 1048559, fs=705600, grid 0.0421 Hz
+  |H| at   1000 Hz:      0.000 dB
+  |H| at  10000 Hz:     -0.000 dB
+  |H| at  20000 Hz:      0.000 dB
+  |H| at  21000 Hz:     -0.000 dB
+  |H| at  21025 Hz:     -5.935 dB
+  |H| at  22000 Hz:   -301.371 dB
+  |H| at  22050 Hz:   -297.665 dB
+  |H| at  22100 Hz:   -298.519 dB
+  |H| at  24100 Hz:   -282.101 dB
+  |H| at  30000 Hz:   -317.685 dB
+  first f with |H| < -0.001 dB: 21021.075 Hz
+  first f with |H| < -3 dB: 21024.397 Hz
+  first f with |H| < -6 dB: 21025.028 Hz
+  first f with |H| < -60 dB: 21028.393 Hz
+  first f with |H| < -100 dB: 21029.486 Hz
+  passband deviation to 20 kHz: max |H-1| = 5.551e-14
+  A= 60 dB: passband edge  21021.621 Hz, stopband edge  21028.393 Hz, transition     6.771 Hz, D=  10.06
+  A=100 dB: passband edge  21020.528 Hz, stopband edge  21029.486 Hz, transition     8.958 Hz, D=  13.31
+  A=140 dB: passband edge  21019.813 Hz, stopband edge  21030.159 Hz, transition    10.346 Hz, D=  15.37
+  A=180 dB: passband edge  21019.350 Hz, stopband edge  21030.664 Hz, transition    11.313 Hz, D=  16.81
+  A=200 dB: passband edge  21019.182 Hz, stopband edge  21030.790 Hz, transition    11.608 Hz, D=  17.25
+  A=220 dB: passband edge  21019.098 Hz, stopband edge  21030.916 Hz, transition    11.818 Hz, D=  17.56
+  A=240 dB: passband edge  21019.014 Hz, stopband edge  21031.000 Hz, transition    11.986 Hz, D=  17.81
+  A=260 dB: passband edge  21018.972 Hz, stopband edge  21031.084 Hz, transition    12.112 Hz, D=  18.00
+  max |H| for f >= 22050:  -264.72 dB at 104226.2 Hz; median  -310.12 dB
+  max |H| for f >= 24100:  -264.72 dB at 104226.2 Hz; median  -310.13 dB
+  max |H| for f >= 30000:  -264.72 dB at 104226.2 Hz; median  -310.16 dB
+  max |H| for f >= 50000:  -264.72 dB at 104226.2 Hz; median  -310.09 dB

@@ -1,0 +1,18 @@
+# secrets; host.toml holds the token of your host
+.env
+host.toml
+host.state.*
+*.key
+*.pem
+
+# build output: this repo holds no binaries
+build/
+/out/
+/target/*/out/
+target/debug/
+target/release/
+*.o
+*.a
+*.ko
+*.img
+__pycache__/

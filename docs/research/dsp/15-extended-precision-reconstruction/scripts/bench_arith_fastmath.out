@@ -1,0 +1,10 @@
+--- the same source built with -ffast-math (first rows)
+binary64, AVX2 FMA, 16 lanes (24-bit input)                       0.079 ns     1.0x     -340.0
+binary64, scalar, index order                                     0.100 ns     1.3x     -298.2
+Dot2 (Ogita-Rump-Oishi), AVX2, 16 lanes, binary64 taps            0.087 ns     1.1x     -319.9
+exact superaccumulator (scalar), binary64 taps                    2.356 ns    29.7x     -369.5
+x87 80-bit taps and accumulator, scalar                           0.618 ns     7.8x     -378.2
+double-double, AVX2, 8 lanes                                      0.171 ns     2.2x     -310.4
+triple-double, branch-free, AVX2, 8 lanes                         0.283 ns     3.6x     -308.2
+quad-double, branch-free, AVX2, 8 lanes                           0.518 ns     6.5x     -310.4
+

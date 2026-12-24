@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PID 1 of the RAM-only x86 target. Everything it needs is in this archive.
+# Settings come from the kernel command line and reach us as variables:
+#   target_ip=192.168.1.50/24   (without it: DHCP)
+#   target_card=0               ALSA card number of the DAC
+#   target_cpu=3                the core that plays (leave out: no pinning)
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /ram && mount -t tmpfs -o size=90%,mode=700 ram /ram
+
+while read -r m; do insmod "$m" || echo "module failed: $m"; done < /modules.list
+sleep 3                                   # USB and the network card appear
+
+nic=$(ls /sys/class/net | grep -v '^lo$' | head -n 1)
+ip link set lo up
+ip link set "$nic" up
+if [ -n "$target_ip" ]; then ip addr add "$target_ip" dev "$nic"
+else udhcpc -i "$nic" -s /bin/dhcp-script -q; fi
+
+cat /proc/asound/cards
+echo "target: ready on $nic, $(ip -4 -o addr show dev "$nic" | awk '{print $4}')"
+
+# One track per connection: a line "RATE FORMAT", then raw stereo samples.
+while :; do nc -l -p 18901 -e /bin/take-and-play; done

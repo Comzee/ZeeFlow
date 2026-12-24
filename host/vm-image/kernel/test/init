@@ -1,0 +1,88 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# /init of check.sh's stand-in initramfs: run the in-guest probes, write one `CHECK k=v`
+# line each to the test channel, then power off. Nothing here is part of the product.
+# The test channel is the virtio console (hvc0), never the serial port: the production
+# kernel's console is the null tty and its serial port must stay silent.
+# `zfcheck.plant=<what>` on the command line plants a failure check.sh must catch
+# (check.sh --selftest): pace, hang, serial.
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+up=$(cut -d' ' -f1 /proc/uptime)
+# What init was given as its console, before anything is redirected.
+echo "init-stdout-probe"
+n=0; while [ ! -c /dev/hvc0 ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n + 1)); done
+exec > /dev/hvc0 2>&1
+plant=$(sed -n 's/.*zfcheck\.plant=\([a-z]*\).*/\1/p' /proc/cmdline)
+c() { echo "CHECK $*"; }
+echo "INIT-START uptime=$up"
+c "console=$(cat /sys/class/tty/console/active)"
+c "uname=$(uname -r) $(uname -v)"
+c "cmdline=$(cat /proc/cmdline)"
+cs=/sys/devices/system/clocksource/clocksource0
+c "clocksource=$(cat $cs/current_clocksource)"
+c "clocksource_available=$(cat $cs/available_clocksource)"
+c "cpus_online=$(cat /sys/devices/system/cpu/online)"
+c "isolated=$(cat /sys/devices/system/cpu/isolated)"
+c "nohz_full=$(cat /sys/devices/system/cpu/nohz_full)"
+c "init_cpus_allowed=$(sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' /proc/self/status)"
+c "irq_default_affinity=$(cat /proc/irq/default_smp_affinity)"
+# rcu_nocbs: an offloaded CPU has its own rcuo* kthread.
+c "rcu_nocb_kthreads=$(ps | sed -n 's/.*\[\(rcuo[a-z]*\/[0-9]*\)\].*/\1/p' | tr '\n' ' ')"
+# The link comes up a moment after the kernel's ip= setup (the link watch runs from a work
+# queue). Wait for the state, not for a time.
+n=0; while [ "$(cat /sys/class/net/eth0/operstate)" != up ] && [ $n -lt 100 ]; do sleep 0.05; n=$((n + 1)); done
+c "nic_link_wait_ms=$((n * 50))"
+c "nic_driver=$(basename "$(readlink /sys/class/net/eth0/device/driver)")"
+c "nic_operstate=$(cat /sys/class/net/eth0/operstate)"
+c "nic_ipv4=$(ip -4 -o addr show dev eth0 | awk '{print $4}')"
+c "ipv6=$([ -e /proc/net/if_inet6 ] && echo yes || echo no)"
+c "$(guestcheck kvmfeat)"
+c "$(guestcheck clockres)"
+c "$(guestcheck clockcost)"
+c "rng=$(cat /sys/class/misc/hw_random/rng_current 2>/dev/null)"
+c "hvc0=$([ -c /dev/hvc0 ] && echo present || echo absent)"
+c "hugepagesize_kb=$(awk '/^Hugepagesize:/{print $2}' /proc/meminfo)"
+c "hugepages_total=$(awk '/^HugePages_Total:/{print $2}' /proc/meminfo)"
+c "block_devices=$(ls /sys/block 2>/dev/null | wc -l)"
+c "modules=$([ -e /proc/modules ] && echo yes || echo no)"
+c "sound=$([ -e /proc/asound ] && echo yes || echo no)"
+c "kmsg=$([ -e /proc/kmsg ] && echo yes || echo no)"
+c "vulnerable=$(grep -l '^Vulnerable' /sys/devices/system/cpu/vulnerabilities/* 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')"
+c "mitigated=$(grep -l '^Mitigation' /sys/devices/system/cpu/vulnerabilities/* 2>/dev/null | sed 's|.*/||' | tr '\n' ' ')"
+c "kallsyms=$([ -e /proc/kallsyms ] && echo yes || echo no)"
+c "debugfs=$([ -d /sys/kernel/debug ] && echo yes || echo no)"
+c "tracefs=$([ -d /sys/kernel/tracing ] && echo yes || echo no)"
+c "config_gz=$([ -e /proc/config.gz ] && echo yes || echo no)"
+c "memtotal_kb=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)"
+c "memavailable_kb=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)"
+if [ -e /proc/kmsg ]; then
+    dmesg > /tmp/dmesg 2>/dev/null
+    c "dmesg_nohz=$(grep -m1 -o 'NO_HZ: Full dynticks CPUs: [0-9,-]*' /tmp/dmesg)"
+    c "dmesg_rcu_offload=$(grep -m1 -o 'Offload RCU callbacks from CPUs: [0-9,-]*' /tmp/dmesg)"
+    c "dmesg_kvmclock=$(grep -m1 -o 'kvm-clock: Using msrs [0-9a-f]* and [0-9a-f]*' /tmp/dmesg)"
+    c "dmesg_pv=$(grep -m1 -o 'Booting paravirtualized kernel on [A-Za-z]*' /tmp/dmesg)"
+    c "dmesg_pvspin=$(grep -m1 -o 'PV spinlocks [a-z]*' /tmp/dmesg)"
+    c "dmesg_tscwd=$(grep -c 'clocksource: timekeeping watchdog' /tmp/dmesg)"
+    c "dmesg_warnings=$(grep -c -E 'WARNING:|BUG:|Call Trace' /tmp/dmesg)"
+fi
+c "cpuidle_driver=$(cat /sys/devices/system/cpu/cpuidle/current_driver)"
+# The tick: timer interrupts in one second on the housekeeping CPU and on an isolated one,
+# each while one task spins there.
+last=$(awk -F- '{print $NF}' /sys/devices/system/cpu/online)
+c "$(guestcheck tick 0)"
+[ "$last" != 0 ] && c "$(guestcheck tick "$last")"
+# Pacing: a real-time thread that wakes 4,000 times a second (information, not a pass/fail).
+pc=$last; [ "$plant" = pace ] && pc=99
+c "$(guestcheck pace "$pc")"
+[ "$plant" = serial ] && echo "planted: userspace wrote to the serial port" > /dev/ttyS0
+# Steal time: ticks the host took from this guest's vCPUs so far (field 8 of each cpu line).
+c "steal_ticks=$(awk '/^cpu /{print $9}' /proc/stat)"
+# TCP on the control port: answer one connection from the host side of check.sh.
+echo "TCP-READY"
+c "tcp_from_host=$(echo guest-tcp-ok | timeout 20 nc -l -p 4321 2>/dev/null)"
+echo "CHECKS-DONE"
+[ "$plant" = hang ] && while :; do sleep 1000; done
+poweroff -f

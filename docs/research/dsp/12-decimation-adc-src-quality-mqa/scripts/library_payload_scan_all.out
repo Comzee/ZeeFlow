@@ -1,0 +1,19 @@
+1267 FLAC files in the library; 1225 read from 78 folders (seed 2, parts mqa)
+rate/word length: 44.1k/16: 839, 44.1k/24: 21, 48k/16: 1, 48k/24: 129, 88.2k/24: 21, 96k/24: 166, 176.4k/24: 5, 192k/24: 43
+
+1. MQA marker, 1225 files; in the 1223 without a repeated marker 2.39e+11 bit positions were examined (all bit planes that are not constant)
+   first 24 bits: 10103 matches, 14244 expected of coin tosses; first 32 bits: 56 matches, 55.6 expected
+   per-file ratio found/expected for 24 bits, percentiles 5/50/95/max: 0.24 0.69 1.19 2.42
+   files with the 40-bit word at least once: 2; twice or more: 2; with a plausible header: 2; lone hits with/without plausible header: 0/0
+
+3. Tags naming {'MQA': 2, 'HDCD': 0, 'EMPHASIS': 0}
+
+4. 235 files at 88.2 kHz and above. Step across 22.05 kHz (20.4-21.4 minus 22.6-23.6 kHz) and across 24 kHz (22.4-23.2 minus 24.8-25.6), dB: percentiles 5/25/50/75/95
+   22.05:   -0.6    1.8    2.8    5.7   59.2   24:   -0.2    1.7    2.8    5.6   35.2
+   level at 25-30 kHz re 1 kHz density: -120.2  -58.9  -52.2  -47.1  -41.7
+   step over 15 dB: across 22.05 kHz 29, across 24 kHz 16
+   step over 20 dB: across 22.05 kHz 23, across 24 kHz 13
+   step over 30 dB: across 22.05 kHz 21, across 24 kHz 12
+   step over 40 dB: across 22.05 kHz 15, across 24 kHz 12
+   sorted larger of the two steps: -0 -0 -0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 5 5 5 5 5 5 5 5 5 5 6 6 6 6 6 6 6 6 6 6 6 7 7 7 7 7 7 7 7 7 7 7 7 7 8 8 8 8 8 8 8 8 8 8 8 8 9 9 9 9 10 10 10 10 11 12 12 12 13 14 14 15 15 15 16 16 16 16 17 18 20 23 24 34 36 36 37 37 38 44 57 59 60 60 63 73 74 76 76 77 77 78 79 80 90
+   density at 26-30 kHz, dBFS/Hz, percentiles 5/50/95: -185 -114 -102

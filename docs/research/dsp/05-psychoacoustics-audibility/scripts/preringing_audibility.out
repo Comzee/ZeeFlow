@@ -1,0 +1,25 @@
+LONG  taps=32767: |H| at 20k +0.000 dB, 21k -0.21, 21.5k -155.1, 22.05k -162.2, 24.1k -176.7 dB
+SHORT taps=601: |H| at 20k -0.000 dB, 21k -0.23, 21.5k -1.6, 22.05k -6.0, 24.1k -91.3 dB
+MIN   taps=32767: |H| at 20k -0.000 dB, 21k -0.21, 21.5k -155.1, 22.05k -162.2, 24.1k -176.7 dB
+input IMP: max |y| (dB re output peak) within +-0.11 ms of times before the event
+  IMP/LONG  | -0.1ms:    0.0 | -0.5ms:  -34.4 | -1.0ms:  -41.5 | -5.0ms:  -57.0 | -20.0ms:  -79.7 | pre(>0.1ms) energy  -66.3 dB re total, at 21.02 kHz, part <18 kHz  -85.7 dB
+  IMP/SHORT | -0.1ms:    0.0 | -0.5ms:  -43.3 | -1.0ms: -327.9 | -5.0ms: -336.8 | -20.0ms: -330.1 | pre(>0.1ms) energy -115.4 dB re total, at 22.05 kHz, part <18 kHz  -35.3 dB
+  IMP/MIN   | -0.1ms: -107.5 | -0.5ms: -332.0 | -1.0ms: -332.4 | -5.0ms: -333.6 | -20.0ms: -336.9 | no energy before the event
+  below 16 kHz: LONG-SHORT difference  -112.2 dB (re in-band signal)
+  below 18 kHz: LONG-SHORT difference  -109.6 dB (re in-band signal)
+  below 20 kHz: LONG-SHORT difference  -105.3 dB (re in-band signal)
+input CLICK: max |y| (dB re output peak) within +-0.11 ms of times before the event
+  CLICK/LONG  | -0.1ms:    0.0 | -0.5ms:  -35.0 | -1.0ms:  -42.3 | -5.0ms:  -59.1 | -20.0ms: -116.5 | pre(>0.1ms) energy  -75.8 dB re total, at 20.90 kHz, part <18 kHz  -77.1 dB
+  CLICK/SHORT | -0.1ms:    0.0 | -0.5ms:  -35.0 | -1.0ms:  -42.4 | -5.0ms:  -59.2 | -20.0ms: -116.5 | pre(>0.1ms) energy  -69.5 dB re total, at 20.90 kHz, part <18 kHz  -76.8 dB
+  CLICK/MIN   | -0.1ms:  -57.6 | -0.5ms:  -58.5 | -1.0ms:  -59.7 | -5.0ms:  -70.5 | -20.0ms: -147.6 | pre(>0.1ms) energy  -86.0 dB re total, at 20.89 kHz, part <18 kHz  -81.9 dB
+  below 16 kHz: LONG-SHORT difference  -112.4 dB (re in-band signal)
+  below 18 kHz: LONG-SHORT difference  -109.9 dB (re in-band signal)
+  below 20 kHz: LONG-SHORT difference  -105.7 dB (re in-band signal)
+  MIN group delay (ms) relative to its 1 kHz value: 1k:+0.000, 5k:+0.006, 10k:+0.029, 15k:+0.101, 18k:+0.261, 19k:+0.415, 20k:+0.852, 20.5k:+1.634, 20.8k:+3.504
+apodizing study, CLICK input (mastering filter cutoff 20.9 kHz baked in):
+  APOD-sharp  fc 20.4k, ~0.4k wide: |H| 16k +0.000, 18k +0.000, 19k -0.00, 20k +0.00, 20.9k -159.7 dB
+     CLICK/APOD-sharp  | -0.1ms:    0.0 | -0.5ms:  -35.0 | -1.0ms:  -41.9 | -5.0ms:  -57.2 | -20.0ms:  -80.0 | pre(>0.1ms) energy  -67.7 dB re total, at 20.40 kHz, part <18 kHz  -81.8 dB
+  APOD-medium fc 20.0k, ~1.6k wide: |H| 16k -0.000, 18k +0.000, 19k +0.00, 20k -5.95, 20.9k -129.7 dB
+     CLICK/APOD-medium | -0.1ms:    0.0 | -0.5ms:  -34.6 | -1.0ms:  -42.7 | -5.0ms: -102.0 | -20.0ms: -212.1 | pre(>0.1ms) energy  -88.7 dB re total, at 20.00 kHz, part <18 kHz  -51.8 dB
+  APOD-gentle fc 19.5k, ~4k wide  : |H| 16k +0.000, 18k -0.000, 19k -0.26, 20k -30.64, 20.9k -102.9 dB
+     CLICK/APOD-gentle | -0.1ms:    0.0 | -0.5ms:  -36.3 | -1.0ms:  -51.9 | -5.0ms: -157.7 | -20.0ms: -209.0 | pre(>0.1ms) energy -103.9 dB re total, at 19.51 kHz, part <18 kHz  -30.7 dB

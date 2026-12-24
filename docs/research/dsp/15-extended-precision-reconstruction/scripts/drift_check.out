@@ -1,0 +1,4 @@
+997 Hz, 200000 steps: error by exact rationals -2.7287e-12 cycles, by summed TwoSum errors -2.7287e-12; per step -1.364e-17
+steady rate: -1.364e-17 cycles per step x 2.54016e9 steps = -3.47e-08 cycles -> -133.2 dB after an hour (drift.c: -133.2)
+one hour at 705.6 kHz, from the rate over 60,000 steps: 50 Hz -135 dB, 100 Hz -134 dB, 440 Hz -134 dB, 1000 Hz -137 dB, 3000 Hz -135 dB, 5000 Hz -128 dB, 7000 Hz -134 dB, 10000 Hz -154 dB, 12345 Hz -132 dB, 15000 Hz -128 dB, 19000 Hz -137 dB, 20000 Hz -160 dB
+bound: half an ulp per step, 2^-54 cycles, for an hour: -121 dB; a random walk of the same size would give about -224 dB

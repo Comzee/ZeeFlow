@@ -1,0 +1,35 @@
+record 0.37 s at 705600 Hz. Each entry: structure fitted, residual on file 1 / judged on file 2, tone after correction (built in: -95 dB unless said)
+
+1. realistic size, each structure fitted to each
+built as signmag                                           | linear fit -100.6 | signmag -115.0 / -115.0, tone -134 | offset_binary -106.9 / -107.2, tone -99 | seg4 -111.7 / -111.4, tone -90 | seg6 -113.9 / -113.9, tone -95
+built as offset_binary                                     | linear fit  -99.2 | signmag -114.6 / -112.5, tone -120 | offset_binary -115.0 / -115.0, tone -135 | seg4 -115.0 / -115.0, tone -112 | seg6 -115.1 / -115.0, tone -103
+built as seg4                                              | linear fit  -99.6 | signmag -109.3 / -108.1, tone -98 | offset_binary -102.2 / -102.2, tone -95 | seg4 -115.0 / -115.0, tone -108 | seg6 -115.1 / -115.0, tone -104
+built as seg6                                              | linear fit -107.8 | signmag -111.6 / -111.1, tone -95 | offset_binary -109.7 / -109.6, tone -95 | seg4 -112.7 / -112.5, tone -105 | seg6 -115.1 / -115.0, tone -108
+
+1b. the same with noise riding on a loud 37 Hz tone (peak 0.98)
+built as signmag                                           | linear fit  -94.4 | signmag -114.9 / -114.9, tone -137 | offset_binary -99.0 / -98.9, tone -99 | seg4 -110.4 / -110.2, tone -114 | seg6 -113.8 / -113.5, tone -102
+built as offset_binary                                     | linear fit  -93.3 | signmag -114.5 / -110.8, tone -121 | offset_binary -114.9 / -114.9, tone -140 | seg4 -114.9 / -114.9, tone -122 | seg6 -114.9 / -114.8, tone -108
+built as seg4                                              | linear fit  -97.3 | signmag -103.5 / -100.4, tone -97 | offset_binary -99.2 / -99.4, tone -95 | seg4 -114.9 / -114.9, tone -122 | seg6 -115.0 / -114.8, tone -102
+built as seg6                                              | linear fit -104.2 | signmag -106.5 / -100.0, tone -95 | offset_binary -105.4 / -105.8, tone -96 | seg4 -110.6 / -110.3, tone -106 | seg6 -114.9 / -114.8, tone -116
+
+2. one change at a time, built as sign-magnitude
+base case                                                  | linear fit -100.6 | signmag -115.0 / -115.0, tone -134
+one clock, no wander, start on a sample                    | linear fit -100.6 | signmag -115.1 / -115.1, tone -133
+offset 200 ppm                                             | linear fit -100.6 | signmag -115.0 / -115.0, tone -134
+wander 10 ns rms                                           | linear fit -100.6 | signmag -115.0 / -113.9, tone -134
+wander 100 ns rms                                          | linear fit -100.2 | signmag -109.8 / -100.6, tone -132
+noise -125 dBFS (ten plays averaged)                       | linear fit -100.7 | signmag -124.7 / -124.6, tone -143
+noise -105 dBFS                                            | linear fit  -99.4 | signmag -105.1 / -105.0, tone -123
+noise -95 dBFS (treble-heavy signal, clock jitter)         | linear fit  -94.0 | signmag -95.1 / -94.6, tone -112
+32-tone multitone instead of noise                         | linear fit  -98.7 | signmag -115.0 / -114.8, tone -141
+codes one sample off                                       | linear fit -100.6 | signmag -114.0 / -114.0, tone -133
+signal peak -20 dBFS                                       | linear fit -106.1 | signmag -115.1 / -115.1, tone -94
+codes rebuilt with another dither seed                     | linear fit -100.6 | signmag -115.0 / -115.0, tone -134
+
+3. what kind of error is it? each kind alone at -95 dB, then ladder and curve together; signal of 1b
+ladder only (sign-magnitude)                               | linear fit  -94.4 | signmag -114.9 / -114.9, tone -137 | seg6 -113.8 / -113.5, tone -102 | curve -97.9 / -97.6, tone -81 | signmag+curve -114.9 / -114.9, tone -112
+ladder only (6-bit segments)                               | linear fit -104.2 | signmag -106.5 / -100.0, tone -95 | seg6 -114.9 / -114.8, tone -116 | curve -107.4 / -107.2, tone -94 | signmag+curve -110.6 / -110.4, tone -102
+smooth output-stage curve only                             | linear fit -102.9 | signmag -109.5 / -108.2, tone -98 | seg6 -114.9 / -114.8, tone -116 | curve -114.9 / -114.9, tone -129 | signmag+curve -114.9 / -114.9, tone -112
+curve and ladder, -95 dB each                              | linear fit  -94.1 | signmag -109.4 / -108.3, tone -98 | seg6 -113.7 / -113.4, tone -106 | curve -97.9 / -97.6, tone -81 | signmag+curve -114.9 / -114.9, tone -112
+dynamic: charge at each switched bit                       | linear fit  -93.5 | signmag -93.6 / -93.6, tone -97 | seg6 -94.0 / -93.9, tone -94 | curve -93.6 / -93.8, tone -88 | signmag+curve -93.8 / -93.8, tone -83
+bits that interact (no superposition)                      | linear fit  -96.9 | signmag -99.3 / -98.2, tone -92 | seg6 -114.9 / -114.8, tone -113 | curve -99.2 / -99.2, tone -86 | signmag+curve -102.8 / -97.6, tone -80

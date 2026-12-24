@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: MIT
+# The host program on an ordinary Linux PC. Copy it to host.toml and change the addresses.
+# Every key is here. Where a key has a default, the line shows it as a comment. A key the program does not know stops it.
+
+[host]
+# name = "ZeeFlow host"
+# The output that is active at the start. Default: the first one below.
+start_output = "speakers"
+# Finished audio kept ready, 100 to 500 ms. A pause or a new volume is heard this much later.
+# buffer_ms = 400
+# Filters and dithers chosen from the player are kept here over a restart. Default: beside this file, host.state.json.
+# state_file = "/var/lib/zeeflow/state.json"
+# Once, while nothing plays, measure what each filter, dither and modulator costs on this computer: some three minutes, little load.
+# The player shows it. With dsp_cpus set (below) a choice that is too slow here is refused. Kept beside the state file, host.state.speeds.
+# measure = true
+
+[control]
+# Where the player reaches the host. "127.0.0.1:18800" (the default) is this machine only.
+listen = ["127.0.0.1:18800"]
+# Needed as soon as other machines can reach it, at least 22 characters: openssl rand -hex 16
+# token = ""
+# Names the player may use for this host beside its address.
+# host_names = ["host.local"]
+
+[source]
+# The only places tracks are fetched from: your player's file address. Numbers, not names. Our player uses port 8878.
+allow = ["http://192.168.1.10:8878"]
+# Memory for tracks. Two long 192 kHz tracks need 2 GB.
+# ram_mib = 2560
+
+[threads]
+# For a machine kept for the host, see vm.example.toml.
+# realtime = false
+# lock_memory = false
+# main_cpu = "any"
+# dsp_cpus = "any"
+# output_cpu = "any"
+
+# Your own equaliser or room correction: a name and its setup file, counted from this file's folder. Then put the name into an
+# output's `processes`, before the limiter. How to write one: docs/dsp/tone-setups.md. It is read at the start of the program.
+# [tone]
+# my-room = "room.tone"
+
+[output.speakers]
+# name = "speakers"
+address = "zeeflow:192.168.1.50:18900"
+# The highest rate and the word length your DAC takes. Nothing above this rate is ever sent.
+max_rate_hz = 768000
+bits = 24
+# The DSP until you choose another in the player. With a filter the music goes out at the highest rate up to max_rate_hz.
+# Which ones to take for your music and your DAC: docs/sound-settings.md. Default of filter and dither: "none".
+filter = "deep-linear"
+# Another filter for music above 48 kHz. Without this line: the same.
+filter_hires = "bell-gentle-linear"
+# For a DAC with 16 to 20 good bits: those bits above, and here "slope-15" (at 705.6 and 768 kHz).
+dither = "triangular"
+# A limiter keeps peaks between the samples from being cut off after upsampling: "limiter-patient"
+# (one gain for left and right), "limiter-patient-separate", "limiter-quick", "limiter-steady" or the plain "limiter".
+# One that needs both channels runs behind the others, wherever it stands here.
+processes = ["limiter-patient"]
+# DSD, if your DAC takes it: "native", "dop" (inside PCM; needs a max_rate_hz of 192000 for DSD64, 384000 for DSD128, 768000 for DSD256) or "none".
+# dsd = "none"
+# These two only together with "native" or "dop":
+# max_dsd = 256
+# modulator = "seven-pair"
+# What goes out at first: "pcm768", "pcm384", ... "source" (as the file), "dsd64", ... "dsd1024". Default: the highest PCM.
+# format = "pcm768"
+# volume_min_db = -60
+# volume_max_db = 0
+volume_start_db = -30
+# The largest single step up without the player's confirmation.
+# max_step_up_db = 6
+# true: the target takes the whole stream into its memory and plays it from there. Then nothing reaches it before the end, not even a stop.
+# preload = false
+# A control address of its own, through which only this output can be commanded.
+# listen = "192.168.1.5:18801"
+
+# A second output, bit for bit: no filter, no dither. At 0 dB every sample arrives as it is in the file.
+[output.headphones]
+address = "zeeflow:192.168.1.51:18900?pace=25000000"
+max_rate_hz = 192000
+bits = 32
+volume_start_db = -40

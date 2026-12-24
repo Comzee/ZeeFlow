@@ -1,0 +1,66 @@
+1 band edge 0.75 pi, worst image of the band (dB); Franck: Nint, OIB fixed kernel with his longest prefilter / upper bound of the joint design
+   L=4 pieces 4 degree 3: passband held to 100x the image error (farrow_design.py)   -85.1, passband free, net   -98.9 (droop -0.59 dB)   Franck 95.7 / 97.7
+   L=4 pieces 5 degree 4: passband held to 100x the image error (farrow_design.py)  -108.4, passband free, net  -133.5 (droop -0.76 dB)   Franck 124.0 / 129.3
+   L=4 pieces 6 degree 5: passband held to 100x the image error (farrow_design.py)  -120.0, passband free, net  -164.4 (droop -0.90 dB)   Franck 146.3 / 157.2
+   L=2 pieces 6 degree 5: passband held to 100x the image error (farrow_design.py)   -86.7, passband free, net  -115.8 (droop -2.42 dB)   Franck 115.1 / 126.6
+   L=3 pieces 6 degree 5: passband held to 100x the image error (farrow_design.py)  -106.0, passband free, net  -149.5 (droop -1.62 dB)   Franck 134.4 / 145.4
+2 passband free, made good in the fixed stage (net rejection); band 0-20 kHz at K x 44.1 kHz: worst image / passband deviation at the edge (dB)
+    4 pieces, degree 3, 11 multiplies: K=2   -57.7 / -2.01 | K=4   -92.4 / -0.88 | K=8  -116.3 / -0.21 | K=16  -140.3 / -0.05
+    5 pieces, degree 4, 17 multiplies: K=2   -79.4 / -1.70 | K=4  -125.1 / -1.11 | K=8  -155.6 / -0.27 | K=16  -186.1 / -0.07
+    6 pieces, degree 5, 23 multiplies: K=2   -98.6 / -1.85 | K=4  -154.5 / -1.33 | K=8  -190.7 / -0.32 | K=16  -226.7 / -0.07
+    7 pieces, degree 6, 31 multiplies: K=2  -119.6 / -1.65 | K=4  -188.2 / -1.55 | K=8  -230.9 / -0.39 | K=16  -269.3 / -0.06
+    8 pieces, degree 7, 39 multiplies: K=2  -140.0 / -1.47 | K=4  -220.6 / -1.77 | K=8  -255.8 / -0.27 | K=16  -282.1 / -0.00
+    6 pieces, degree 4, 19 multiplies: K=2   -93.9 / -2.65 | K=4  -125.1 / -0.06 | K=8  -155.7 / -0.03 | K=16  -186.1 / -0.78
+    7 pieces, degree 4, 22 multiplies: K=2   -94.1 / -0.01 | K=4  -125.1 / -0.00 | K=8  -155.7 / -0.00 | K=16  -186.1 / -0.00
+    7 pieces, degree 5, 26 multiplies: K=2  -118.2 / -1.91 | K=4  -154.5 / -2.73 | K=8  -190.7 / -0.00 | K=16  -226.7 / -0.08
+    8 pieces, degree 5, 29 multiplies: K=2  -118.7 / -0.93 | K=4  -154.5 / -0.00 | K=8  -190.7 / -0.00 | K=16  -226.7 / -0.00
+    9 pieces, degree 6, 38 multiplies: K=2  -145.3 / -0.00 | K=4  -188.4 / -0.63 | K=8  -230.5 / -0.00 | K=16  -272.8 / -0.00
+   10 pieces, degree 5, 35 multiplies: K=2  -118.5 / -0.18 | K=4  -154.5 / -0.03 | K=8  -190.7 / -0.22 | K=16  -226.7 / -0.00
+   K=4, net rejection by degree 2..8:
+       4 pieces:   -67.3   -92.4  -108.5       -       -       -       -
+       5 pieces:   -67.3   -92.4  -125.1  -139.7       -       -       -
+       6 pieces:   -67.3   -92.4  -125.1  -154.5  -167.7       -       -
+       7 pieces:   -67.3   -92.4  -125.1  -154.5  -188.2  -200.9       -
+       8 pieces:       -   -92.4  -125.1  -154.5  -188.1  -220.6  -231.5
+       9 pieces:       -   -92.4  -125.1  -154.5  -188.4  -220.5  -239.9
+      10 pieces:       -       -  -125.0  -154.5  -188.2  -220.6  -256.3
+   K=8, net rejection by degree 2..8:
+       4 pieces:   -86.1  -116.3  -133.8       -       -       -       -
+       5 pieces:   -86.1  -116.3  -155.6  -175.8       -       -       -
+       6 pieces:   -86.1  -116.3  -155.7  -190.7  -208.8       -       -
+       7 pieces:   -86.1  -116.3  -155.7  -190.7  -230.9  -246.6       -
+       8 pieces:       -  -116.3  -155.7  -190.7  -230.9  -255.8  -255.7
+       9 pieces:       -  -116.2  -155.7  -190.7  -230.5  -268.3  -280.4
+      10 pieces:       -       -  -155.7  -190.7  -230.6  -267.9  -282.3
+   largest pass-band deviation anywhere in the band, not only at 20 kHz (dB), K = 4, 8, 16:
+      4 pieces, degree 3: 0.80 0.21 0.05
+      5 pieces, degree 4: 0.98 0.27 0.07
+      6 pieces, degree 5: 1.15 0.31 0.07
+      7 pieces, degree 6: 1.31 0.38 0.06
+3 the same kernels, worst image of content at 20-22.05 kHz (dB)
+    4 pieces, degree 3: K=2   -48.1 | K=4   -89.6 | K=8  -113.0 | K=16  -136.9
+    5 pieces, degree 4: K=2   -63.0 | K=4  -121.1 | K=8  -151.1 | K=16  -181.1
+    6 pieces, degree 5: K=2   -77.1 | K=4  -149.8 | K=8  -185.4 | K=16  -209.0
+    7 pieces, degree 6: K=2   -92.2 | K=4  -174.4 | K=8  -222.1 | K=16  -244.2
+4 multiplies per output, 44.1k, 0-20 kHz, one output per input; fixed stage by the equiripple length rule (his eq. 6.4), passband ripple 1e-4
+   120 dB: 65 taps per phase; half-band x2 has one trivial phase and one symmetric phase of 79 taps = 40 multiplies
+      half-band x2 left untouched (kernel must be flat): kernel 11 pieces degree 6 = 45, total 85
+      L= 2: kernel 8 pieces degree 6 =  34; fixed stage, needed phases only  130; total  164
+      L= 4: kernel 5 pieces degree 4 =  17; fixed stage, needed phases only  260; total  277
+      L= 8: kernel 4 pieces degree 4 =  14; fixed stage, needed phases only  260; total  274
+      L=16: kernel 4 pieces degree 3 =  11; fixed stage, needed phases only  260; total  271
+      no fixed stage, table with cubic coefficient interpolation: 65 taps, 195 per instant + 65 per channel = 260 (1 channel), 162 per channel (2)
+   144 dB: 73 taps per phase; half-band x2 has one trivial phase and one symmetric phase of 97 taps = 49 multiplies
+      half-band x2 left untouched (kernel must be flat): kernel 12 pieces degree 6 = 48, total 97
+      L= 2: kernel 9 pieces degree 6 =  38; fixed stage, needed phases only  146; total  184
+      L= 4: kernel 6 pieces degree 5 =  23; fixed stage, needed phases only  292; total  315
+      L= 8: kernel 5 pieces degree 4 =  17; fixed stage, needed phases only  365; total  382
+      L=16: kernel 4 pieces degree 4 =  14; fixed stage, needed phases only  292; total  306
+      no fixed stage, table with cubic coefficient interpolation: 73 taps, 219 per instant + 73 per channel = 292 (1 channel), 182 per channel (2)
+   170 dB: 83 taps per phase; half-band x2 has one trivial phase and one symmetric phase of 116 taps = 58 multiplies
+      half-band x2 left untouched (kernel must be flat): kernel 15 pieces degree 7 = 67, total 125
+      L= 2: kernel 10 pieces degree 7 =  47; fixed stage, needed phases only  166; total  213
+      L= 4: kernel 7 pieces degree 6 =  31; fixed stage, needed phases only  332; total  363
+      L= 8: kernel 5 pieces degree 5 =  20; fixed stage, needed phases only  415; total  435
+      L=16: kernel 5 pieces degree 4 =  17; fixed stage, needed phases only  415; total  432
+      no fixed stage, table with cubic coefficient interpolation: 83 taps, 249 per instant + 83 per channel = 332 (1 channel), 207 per channel (2)

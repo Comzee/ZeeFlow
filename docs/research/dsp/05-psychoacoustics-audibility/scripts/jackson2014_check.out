@@ -1,0 +1,36 @@
+1-2. Fig. 4 and Table 2
+   cond.                      score  =k/160   SE    binomial p  Holm p   t(paper)  t vs 50   t vs 56.25 (p)   null that gives t(paper)
+   1 44.1k filter, 24 bit      62.50  100   4.21   0.0010     0.0059   2.49      2.97      1.49 (0.079)     52.02 %
+   2 44.1k, 16 bit no dither   60.64   97   4.53   0.0044     0.0133   1.92      2.35      0.97 (0.174)     51.94 %
+   3 44.1k, 16 bit RPDF        60.64   97   4.33   0.0044     0.0133   2.00      2.46      1.01 (0.163)     51.98 %
+   4 48k filter, 24 bit        60.00   96   5.08   0.0070     0.0133   1.58      1.97      0.74 (0.236)     51.97 %
+   5 48k, 16 bit no dither     61.88   99   4.67   0.0017     0.0083   2.12      2.54      1.20 (0.123)     51.97 %
+   6 48k, 16 bit RPDF          61.88   99   3.89   0.0017     0.0083   2.55      3.05      1.45 (0.084)     51.95 %
+   p from t(paper) with 15 df: [0.012, 0.037, 0.032, 0.067, 0.026, 0.011]
+   total 588/960 = 61.25 % (Reiss 2016: 585/960 = 60.94 %)
+   binomial P(>= 90/160) = 0.0664, P(>= 91/160) = 0.0483  (paper: 56.25 % is the 5 % point)
+
+3. Main effects, all sections
+   24 bit             196/320 = 61.25 %
+   16 bit no dither   196/320 = 61.25 %
+   16 bit RPDF        196/320 = 61.25 %
+   44.1k filter       294/480 = 61.25 %
+   48k filter         294/480 = 61.25 %
+   95 % interval of a difference: +-7.5 points (320 v 320), +-6.2 (480 v 480)
+   post hoc, sections 2, 6, 17 only (log10 percent correct):
+     48k - 44.1k: +0.071 against LSD 0.0621: exceeds it (geometric means 78.9 and 67.0 %)
+     24 bit - RPDF: +0.129 against LSD 0.1394: does NOT exceed it (geometric means 79.8 and 59.3 %)
+     undithered - RPDF: +0.136 against LSD 0.1394: does NOT exceed it (geometric means 81.1 and 59.3 %)
+     undithered - 24 bit: +0.007 against LSD 0.1394: does NOT exceed it (geometric means 81.1 and 79.8 %)
+   61.25 % when X alone is judged against a known reference: d' = 0.57, i.e. 66 % in 2AFC
+
+4. Sections: 960 trials spread at random over 17 equal sections, each 61.25 % correct (20,000 runs)
+   P(best >= 0.769) = 0.122, P(worst <= 0.455) = 0.147, P(spread >= 0.314) = 0.062
+
+5. Filters
+   Jackson 44.1k, 1629 taps: equiripple gives +-0.0248 dB and -90.1 dB (paper: +-0.025, -90)
+   Jackson 44.1k, 1629 taps           half length  4.24 ms; tail re peak at 0.5/1/2/3.5/5 ms: -37/-43/-53/-70/ended dB; in-band echo -58 dB at 4.18 ms
+   Jackson 48k, 1496 taps (1497 here): equiripple gives +-0.0245 dB and -90.1 dB (paper: +-0.025, -90)
+   Jackson 48k, 1496 taps (1497 here) half length  3.90 ms; tail re peak at 0.5/1/2/3.5/5 ms: -37/-45/-55/-74/ended dB; in-band echo -60 dB at 3.84 ms
+   C1, 12,207 taps at 705.6k          half length  8.65 ms; tail re peak at 0.5/1/2/3.5/5 ms: -36/-44/-55/-74/-100 dB; in-band echo -295 dB at 8.65 ms
+   ideal sinc at 21.025 kHz, tail re peak at 0.5/1/2/3.5/5 ms: -36/-42/-48/-53/-56 dB

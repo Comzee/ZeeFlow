@@ -1,0 +1,17 @@
+# bench_partition.c: 2^20 taps x16, binary64, 705.6 kHz; ns per output sample (x real time)
+## Part A: spectral MAC streaming rate, GB/s read (sum over threads)
+1 thread(s):  1 MB/thread 78.3  4 MB/thread 61.1  16 MB/thread 41.4  64 MB/thread 23.3
+2 thread(s):  1 MB/thread 157.6  4 MB/thread 124.4  16 MB/thread 42.3  64 MB/thread 32.8
+4 thread(s):  1 MB/thread 334.0  4 MB/thread 214.5  16 MB/thread 62.3  64 MB/thread 40.7
+## Part B: UPOLS, one channel, one thread
+     P         B    latency              plain         replicated
+     1   1048576 1486.08 ms     40.4 ( 35.1x)      22.2 ( 63.8x)
+     4    262144  371.52 ms     28.8 ( 49.3x)      15.8 ( 89.9x)
+    16     65536   92.88 ms     34.7 ( 40.9x)      22.7 ( 62.5x)
+    64     16384   23.22 ms    103.2 ( 13.7x)      88.1 ( 16.1x)
+   256      4096    5.80 ms    412.6 (  3.4x)     287.6 (  4.9x)
+  1024      1024    1.45 ms   1566.7 (  0.9x)     986.7 (  1.4x)
+## Part C: channels at once, one thread each, replicated: ns per output of the slowest channel
+P =   1:  1 ch 22.1  2 ch 31.4  4 ch 47.1
+P =   4:  1 ch 17.4  2 ch 18.8  4 ch 29.5
+P = 256:  1 ch 272.0  2 ch 329.3  4 ch 477.2

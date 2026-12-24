@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# zfrelease.ko, built outside the kernel tree: use build.sh, or  make -C <kernel tree> M=$PWD modules
+obj-m := zfrelease.o
+# The back-end: USB by default; with ZFRELEASE_BACKEND=i2s in the environment the I2S one (Pi 4 and CM4: the PCM block fed by DMA)
+ifeq ($(ZFRELEASE_BACKEND),i2s)
+zfrelease-y := zfrelease_i2s.o trcore.o i2score.o i2sclk.o
+else ifeq ($(ZFRELEASE_BACKEND),)
+zfrelease-y := zfrelease_drv.o trcore.o
+else
+$(error ZFRELEASE_BACKEND is "$(ZFRELEASE_BACKEND)": empty (USB) or i2s)
+endif
+# include/zfrelease.h is the feed contract's one copy; the warnings are those of W=1 (scripts/Makefile.extrawarn), and any is an error
+ccflags-y := -I$(src)/include -Werror -DKBUILD_EXTRA_WARN1 -Wmissing-format-attribute -Wunused-const-variable \
+	-Wunused-but-set-variable -Wpacked-not-aligned -Wformat-overflow -Wformat-truncation -Wstringop-truncation -Woverride-init
+# The diagnosis build (DESIGN.md "The diagnosis build"): DIAG=1 in the environment adds the frame-slip sampling, the transfer log and
+# the submit timestamps of the USB back-end. The default build has none of them.
+ifeq ($(DIAG),1)
+ccflags-y += -DZFRELEASE_DIAG
+endif

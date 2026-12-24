@@ -1,0 +1,5 @@
+draft    depth    32 taps/phase,     512 taps, att 20 dB, transition  1189.0 Hz: ripple0-20k 1.10e+00 dB, g20k    0.722, g21k   -1.872, -3dB    21189 Hz, g22.05k   -19.2, worst image of 0-20k   -25.9 dB, worst above 22.05k   -20.8
+low      depth   128 taps/phase,    2048 taps, att 60 dB, transition  1257.7 Hz: ripple0-20k 7.62e-03 dB, g20k   -0.003, g21k   -0.477, -3dB    21318 Hz, g22.05k   -62.9, worst image of 0-20k   -72.0 dB, worst above 22.05k   -60.0
+normal   depth   512 taps/phase,    8192 taps, att 100 dB, transition   553.0 Hz: ripple0-20k 2.60e-05 dB, g20k   -0.000, g21k   -0.000, -3dB    21727 Hz, g22.05k  -101.5, worst image of 0-20k  -118.8 dB, worst above 22.05k  -101.4
+high     depth  2048 taps/phase,   32768 taps, att 140 dB, transition   198.1 Hz: ripple0-20k 9.16e-08 dB, g20k    0.000, g21k   -0.000, -3dB    21937 Hz, g22.05k  -136.9, worst image of 0-20k  -165.9 dB, worst above 22.05k  -143.7
+perfect  depth  8192 taps/phase,  131072 taps, att 180 dB, transition    64.5 Hz: ripple0-20k 3.34e-10 dB, g20k    0.000, g21k    0.000, -3dB    22014 Hz, g22.05k  -171.6, worst image of 0-20k  -215.7 dB, worst above 22.05k  -187.4

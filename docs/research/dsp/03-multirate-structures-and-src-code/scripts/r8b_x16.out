@@ -1,0 +1,69 @@
+# r8brain: worst image or alias of a 21 kHz tone, dB. 7.3 = 901cfd82, 7.7 = 5792291; 'plain flag' = 7.7 with IsThirdFirst alone.
+== 7.3 up
+ 8x  ReqAtten 206.91  worst image  -217.0 dB at 155.4 kHz
+ 8x  ReqAtten 180.15  worst image  -182.4 dB at 155.4 kHz
+ 8x  ReqAtten 136.45  worst image  -142.1 dB at 67.2 kHz
+16x  ReqAtten 206.91  worst image  -213.5 dB at 331.8 kHz
+16x  ReqAtten 180.15  worst image  -184.6 dB at 67.2 kHz
+16x  ReqAtten 136.45  worst image  -142.2 dB at 67.2 kHz
+32x  ReqAtten 206.91  worst image  -217.9 dB at 331.8 kHz
+32x  ReqAtten 180.15  worst image  -184.6 dB at 67.2 kHz
+32x  ReqAtten 136.45  worst image  -142.2 dB at 67.2 kHz
+== 7.7 up
+ 2x  ReqAtten 206.91  worst image  -239.9 dB at 23.1 kHz
+ 2x  ReqAtten 180.15  worst image  -203.4 dB at 23.1 kHz
+ 2x  ReqAtten 136.45  worst image  -161.8 dB at 23.1 kHz
+ 4x  ReqAtten 206.91  worst image  -220.6 dB at 67.2 kHz
+ 4x  ReqAtten 180.15  worst image  -183.8 dB at 67.2 kHz
+ 4x  ReqAtten 136.45  worst image  -141.1 dB at 67.2 kHz
+ 8x  ReqAtten 206.91  worst image  -217.0 dB at 155.4 kHz
+ 8x  ReqAtten 180.15  worst image  -182.4 dB at 155.4 kHz
+ 8x  ReqAtten 136.45  worst image  -142.1 dB at 67.2 kHz
+16x  ReqAtten 206.91  worst image  -177.4 dB at 331.8 kHz
+16x  ReqAtten 180.15  worst image  -144.6 dB at 331.8 kHz
+16x  ReqAtten 136.45  worst image  -111.6 dB at 331.8 kHz
+32x  ReqAtten 206.91  worst image  -181.8 dB at 331.8 kHz
+32x  ReqAtten 180.15  worst image  -147.7 dB at 684.6 kHz
+32x  ReqAtten 136.45  worst image  -116.2 dB at 331.8 kHz
+== 7.7 up, plain flag
+ 2x  ReqAtten 206.91  worst image  -239.9 dB at 23.1 kHz
+ 2x  ReqAtten 180.15  worst image  -203.4 dB at 23.1 kHz
+ 2x  ReqAtten 136.45  worst image  -161.8 dB at 23.1 kHz
+ 4x  ReqAtten 206.91  worst image  -220.6 dB at 67.2 kHz
+ 4x  ReqAtten 180.15  worst image  -183.8 dB at 67.2 kHz
+ 4x  ReqAtten 136.45  worst image  -141.1 dB at 67.2 kHz
+ 8x  ReqAtten 206.91  worst image  -217.0 dB at 155.4 kHz
+ 8x  ReqAtten 180.15  worst image  -182.4 dB at 155.4 kHz
+ 8x  ReqAtten 136.45  worst image  -142.1 dB at 67.2 kHz
+16x  ReqAtten 206.91  worst image  -213.5 dB at 331.8 kHz
+16x  ReqAtten 180.15  worst image  -184.6 dB at 67.2 kHz
+16x  ReqAtten 136.45  worst image  -142.2 dB at 67.2 kHz
+32x  ReqAtten 206.91  worst image  -217.9 dB at 331.8 kHz
+32x  ReqAtten 180.15  worst image  -184.6 dB at 67.2 kHz
+32x  ReqAtten 136.45  worst image  -142.2 dB at 67.2 kHz
+== 7.7 down
+/ 4  ReqAtten 206.91  worst alias at 21 kHz  -220.6 dB, from 67.2 kHz
+/ 4  ReqAtten 180.15  worst alias at 21 kHz  -183.8 dB, from 67.2 kHz
+/ 4  ReqAtten 136.45  worst alias at 21 kHz  -141.1 dB, from 67.2 kHz
+/ 8  ReqAtten 206.91  worst alias at 21 kHz  -217.0 dB, from 155.4 kHz
+/ 8  ReqAtten 180.15  worst alias at 21 kHz  -182.4 dB, from 155.4 kHz
+/ 8  ReqAtten 136.45  worst alias at 21 kHz  -142.1 dB, from 67.2 kHz
+/16  ReqAtten 206.91  worst alias at 21 kHz  -177.4 dB, from 331.8 kHz
+/16  ReqAtten 180.15  worst alias at 21 kHz  -144.6 dB, from 331.8 kHz
+/16  ReqAtten 136.45  worst alias at 21 kHz  -111.6 dB, from 331.8 kHz
+/32  ReqAtten 206.91  worst alias at 21 kHz  -181.8 dB, from 331.8 kHz
+/32  ReqAtten 180.15  worst alias at 21 kHz  -147.7 dB, from 684.6 kHz
+/32  ReqAtten 136.45  worst alias at 21 kHz  -116.2 dB, from 331.8 kHz
+== 7.7 down, plain flag
+/ 4  ReqAtten 206.91  worst alias at 21 kHz  -220.6 dB, from 67.2 kHz
+/ 4  ReqAtten 180.15  worst alias at 21 kHz  -183.8 dB, from 67.2 kHz
+/ 4  ReqAtten 136.45  worst alias at 21 kHz  -141.1 dB, from 67.2 kHz
+/ 8  ReqAtten 206.91  worst alias at 21 kHz  -217.0 dB, from 155.4 kHz
+/ 8  ReqAtten 180.15  worst alias at 21 kHz  -182.4 dB, from 155.4 kHz
+/ 8  ReqAtten 136.45  worst alias at 21 kHz  -142.1 dB, from 67.2 kHz
+/16  ReqAtten 206.91  worst alias at 21 kHz  -213.5 dB, from 331.8 kHz
+/16  ReqAtten 180.15  worst alias at 21 kHz  -184.6 dB, from 67.2 kHz
+/16  ReqAtten 136.45  worst alias at 21 kHz  -142.2 dB, from 67.2 kHz
+/32  ReqAtten 206.91  worst alias at 21 kHz  -217.9 dB, from 331.8 kHz
+/32  ReqAtten 180.15  worst alias at 21 kHz  -184.6 dB, from 67.2 kHz
+/32  ReqAtten 136.45  worst alias at 21 kHz  -142.2 dB, from 67.2 kHz

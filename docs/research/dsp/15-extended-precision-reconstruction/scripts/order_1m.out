@@ -1,0 +1,3 @@
+   65537 taps, 112 sums of full-scale tones 20 Hz to 23 kHz, arithmetic error only: index peak 3.76e-15 (-288.5 dBFS), rms -297.6;  outer peak 1.50e-16 (-316.5 dBFS), rms -325.5;  fsum peak 1.30e-16 (-317.7 dBFS), rms -327.4
+ 1048577 taps, 112 sums of full-scale tones 20 Hz to 23 kHz, arithmetic error only: index peak 1.26e-14 (-278.0 dBFS), rms -287.0;  outer peak 1.33e-16 (-317.6 dBFS), rms -327.0;  fsum peak 1.05e-16 (-319.6 dBFS), rms -328.8
+reported (P30): index order peak 5.09e-14, outer first 2.81e-16

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT
+# The CM4's own USB controller, off by default. The DAC is on it.
+[cm4]
+otg_mode=1
+[all]

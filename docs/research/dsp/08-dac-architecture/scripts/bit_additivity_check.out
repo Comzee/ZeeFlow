@@ -1,0 +1,19 @@
+levels (65536, 2)
+
+channel 1: INL rms 0.512, max 1.24 LSB
+ A. bit: mean step error / spread over settings of the other bits (rms, LSB)
+   15: -0.35/0.62  14: +0.54/0.65  13: +0.13/0.71  12: +0.12/0.40  11: +0.13/0.19  10: +0.06/0.11  9: +0.01/0.08  8: +0.02/0.07
+ B. feedback model              model error rms    N+D dBFS at -60 / -20 / -1 dBFS
+    plain shaper (codes)          0.512 LSB         -115.1 /  -110.5 /   -94.3
+    one weight per bit            0.376 LSB         -100.2 /   -99.6 /   -97.2
+    15 segments + 12 weights      0.111 LSB         -115.6 /  -112.2 /  -114.6
+    full table                    0.000 LSB         -159.1 /  -159.1 /  -157.6
+
+channel 2: INL rms 0.559, max 1.21 LSB
+ A. bit: mean step error / spread over settings of the other bits (rms, LSB)
+   15: -0.27/0.82  14: +0.57/0.73  13: +0.09/0.75  12: +0.05/0.43  11: +0.21/0.20  10: +0.05/0.15  9: +0.01/0.09  8: +0.02/0.08
+ B. feedback model              model error rms    N+D dBFS at -60 / -20 / -1 dBFS
+    plain shaper (codes)          0.559 LSB         -120.8 /  -110.2 /   -93.5
+    one weight per bit            0.448 LSB          -99.9 /   -99.3 /   -95.6
+    15 segments + 12 weights      0.132 LSB         -114.3 /  -109.9 /  -113.0
+    full table                    0.000 LSB         -159.5 /  -159.2 /  -156.9

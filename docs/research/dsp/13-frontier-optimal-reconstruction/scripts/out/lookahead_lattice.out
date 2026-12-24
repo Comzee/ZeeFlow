@@ -1,0 +1,57 @@
+mean r^2 re 1/12 LSB^2 (dB; 0 = rounding, floor -1.53), and in-band 0-20 kHz error change re M=1 (dB)
+(1-z^-1)^3 (integer coefficients)    NTF peak  18.1 dB, power gain  13.0 dB
+      paths   1, delay  1 samples: seed power  -0.01 dB   in-band   0.00 dB   max|e|   3.7 LSB
+      paths   4, delay  2 samples: seed power  -0.01 dB   in-band   0.00 dB   max|e|   3.7 LSB
+      paths  16, delay  3 samples: seed power  -0.01 dB   in-band   0.00 dB   max|e|   3.7 LSB
+      paths   8, delay 16 samples: seed power  -0.01 dB   in-band   0.00 dB   max|e|   3.7 LSB
+      paths  64, delay 32 samples: seed power  -0.01 dB   in-band   0.00 dB   max|e|   3.7 LSB
+order 3, optimised zeros, FIR        NTF peak  18.0 dB, power gain  13.0 dB
+      paths   1, delay  1 samples: seed power  -0.08 dB   in-band   0.00 dB   max|e|   3.6 LSB
+      paths   4, delay  2 samples: seed power   0.02 dB   in-band  -0.45 dB   max|e|   3.6 LSB
+      paths  16, delay  3 samples: seed power  -0.02 dB   in-band   0.98 dB   max|e|   3.7 LSB
+      paths   8, delay 16 samples: seed power  -0.47 dB   in-band   0.93 dB   max|e|   3.6 LSB
+      paths  64, delay 32 samples: seed power  -0.65 dB   in-band  -0.55 dB   max|e|   3.7 LSB
+order 3, poles 0.5                   NTF peak   7.5 dB, power gain   5.2 dB
+      paths   1, delay  1 samples: seed power   0.00 dB   in-band   0.00 dB   max|e|   1.4 LSB
+      paths   4, delay  2 samples: seed power  -0.20 dB   in-band  -1.83 dB   max|e|   1.3 LSB
+      paths  16, delay  3 samples: seed power  -0.33 dB   in-band  -0.75 dB   max|e|   1.3 LSB
+      paths   8, delay 16 samples: seed power  -0.51 dB   in-band  -1.62 dB   max|e|   1.2 LSB
+      paths  64, delay 32 samples: seed power  -0.72 dB   in-band  -3.45 dB   max|e|   1.4 LSB
+order 5, poles 0.6                   NTF peak   9.6 dB, power gain   7.3 dB
+      paths   1, delay  1 samples: seed power  -0.04 dB   in-band   0.00 dB   max|e|   1.8 LSB
+      paths   4, delay  2 samples: seed power  -0.03 dB   in-band   1.16 dB   max|e|   1.9 LSB
+      paths  16, delay  3 samples: seed power  -0.19 dB   in-band  -0.32 dB   max|e|   2.0 LSB
+      paths   8, delay 16 samples: seed power  -0.79 dB   in-band  -1.51 dB   max|e|   1.9 LSB
+      paths  64, delay 32 samples: seed power  -0.93 dB   in-band  -1.72 dB   max|e|   2.1 LSB
+order 5, poles 0.4                   NTF peak  15.4 dB, power gain  12.0 dB
+      paths   1, delay  1 samples: seed power   0.06 dB   in-band   0.00 dB   max|e|   3.3 LSB
+      paths   4, delay  2 samples: seed power  -0.00 dB   in-band  -0.29 dB   max|e|   3.1 LSB
+      paths  16, delay  3 samples: seed power  -0.22 dB   in-band  -0.23 dB   max|e|   3.4 LSB
+      paths   8, delay 16 samples: seed power  -0.73 dB   in-band  -1.25 dB   max|e|   3.4 LSB
+      paths  64, delay 32 samples: seed power  -0.89 dB   in-band  -1.22 dB   max|e|   3.3 LSB
+
+Goodwin/Adhikari filter: NTF = (1 - 1.335 z^-1 + 0.664 z^-2)/(1 + 0.91 z^-1)
+   4-bit levels 0..15, sine 7.5 +- 8.0 (clips), 3 Hz
+      paths   1, delay  1: mean r^2  12.29 dB re 1/12
+      paths   4, delay  2: mean r^2  12.16 dB re 1/12
+      paths  16, delay  3: mean r^2  12.16 dB re 1/12
+      paths  64, delay  4: mean r^2  12.15 dB re 1/12
+      paths  64, delay 32: mean r^2  12.14 dB re 1/12
+   4-bit levels 0..15, sine 7.5 +- 5.0 (no clipping), 3 Hz
+      paths   1, delay  1: mean r^2  -0.17 dB re 1/12
+      paths   4, delay  2: mean r^2  -0.57 dB re 1/12
+      paths  16, delay  3: mean r^2  -0.70 dB re 1/12
+      paths  64, delay  4: mean r^2  -0.71 dB re 1/12
+      paths  64, delay 32: mean r^2  -1.01 dB re 1/12
+   no level limit, same slow sine, +- 7.5
+      paths   1, delay  1: mean r^2  -0.33 dB re 1/12
+      paths   4, delay  2: mean r^2  -0.45 dB re 1/12
+      paths  16, delay  3: mean r^2  -0.56 dB re 1/12
+      paths  64, delay  4: mean r^2  -0.62 dB re 1/12
+      paths  64, delay 32: mean r^2  -0.94 dB re 1/12
+   no level limit, 997 Hz, +- 40.3
+      paths   1, delay  1: mean r^2   0.00 dB re 1/12
+      paths   4, delay  2: mean r^2  -0.13 dB re 1/12
+      paths  16, delay  3: mean r^2  -0.24 dB re 1/12
+      paths  64, delay  4: mean r^2  -0.39 dB re 1/12
+      paths  64, delay 32: mean r^2  -0.90 dB re 1/12

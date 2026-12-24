@@ -1,0 +1,45 @@
+A. energy 1-20 kHz relative to the 100 Hz tone, dB (ramp 0 to +6 dB in 20 ms, starting at a crest or at a zero of the tone)
+  fs  44100 linear ramp        update every   1 ( 0.023 ms):  svf   -77.6  tdf2   -99.8  df1  -136.4
+  fs  44100 linear ramp        update every  32 ( 0.726 ms):  svf   -51.0  tdf2   -75.4  df1   -98.2
+  fs  44100 linear ramp        update every 512 (11.610 ms):  svf   -38.4  tdf2   -63.0  df1   -91.0
+  fs  44100 raised-cosine ramp update every   1 ( 0.023 ms):  svf  -107.6  tdf2  -129.1  df1  -161.5
+  fs  44100 raised-cosine ramp update every  32 ( 0.726 ms):  svf   -50.1  tdf2   -74.5  df1   -97.3
+  fs  44100 raised-cosine ramp update every 512 (11.610 ms):  svf   -38.3  tdf2   -62.8  df1   -91.2
+  fs  44100 one jump           update every   1 ( 0.023 ms):  svf   -35.9  tdf2   -60.3  df1  -103.6
+  fs 705600 linear ramp        update every   1 ( 0.001 ms):  svf   -77.7  tdf2   -99.9  df1  -136.4
+  fs 705600 linear ramp        update every  16 ( 0.023 ms):  svf   -77.6  tdf2   -99.8  df1  -136.4
+  fs 705600 linear ramp        update every 512 ( 0.726 ms):  svf   -51.1  tdf2   -75.3  df1   -98.2
+  fs 705600 raised-cosine ramp update every   1 ( 0.001 ms):  svf  -107.6  tdf2  -129.1  df1  -161.5
+  fs 705600 raised-cosine ramp update every  16 ( 0.023 ms):  svf  -107.7  tdf2  -129.1  df1  -161.5
+  fs 705600 raised-cosine ramp update every 512 ( 0.726 ms):  svf   -50.3  tdf2   -74.5  df1   -97.4
+  fs 705600 one jump           update every   1 ( 0.001 ms):  svf   -36.0  tdf2   -60.3  df1  -103.9
+  fs  44100 linear ramp        update every   1 ( 0.023 ms):  svf   -93.9  tdf2  -115.4  df1  -121.3 (from a zero)
+  fs  44100 linear ramp        update every  32 ( 0.726 ms):  svf   -50.9  tdf2   -75.3  df1   -98.1 (from a zero)
+  fs  44100 linear ramp        update every 512 (11.610 ms):  svf   -44.2  tdf2   -68.7  df1   -85.1 (from a zero)
+  fs  44100 raised-cosine ramp update every   1 ( 0.023 ms):  svf  -119.7  tdf2  -140.7  df1  -150.1 (from a zero)
+  fs  44100 raised-cosine ramp update every  32 ( 0.726 ms):  svf   -50.1  tdf2   -74.5  df1   -97.3 (from a zero)
+  fs  44100 raised-cosine ramp update every 512 (11.610 ms):  svf   -44.3  tdf2   -68.9  df1   -84.9 (from a zero)
+  fs  44100 one jump           update every   1 ( 0.023 ms):  svf   -60.5  tdf2   -82.5  df1   -82.4 (from a zero)
+
+B. steady 50 Hz tone, dynamic bell at 50 Hz Q 1, cut of 0.5 dB per dB over threshold, tone 8 dB over: 150 Hz product, dB re the tone
+  tau     2 ms:  |x|  -18.6  x^2  -20.0   first-order estimate for |x|:  -19.7
+  tau    10 ms:  |x|  -30.6  x^2  -32.2   first-order estimate for |x|:  -31.6
+  tau    50 ms:  |x|  -44.5  x^2  -46.1   first-order estimate for |x|:  -45.5
+  tau   100 ms:  |x|  -50.5  x^2  -52.1   first-order estimate for |x|:  -51.5
+  tau   300 ms:  |x|  -60.1  x^2  -61.7   first-order estimate for |x|:  -61.1
+
+C. steady 13 kHz tone, dynamic high shelf at 6 kHz, same law: everything 20 Hz-20 kHz except 12.8-13.2 kHz, dB re the tone
+  tau   0.05 ms:   44.1k   -27.9  176.4k   -52.8  705.6k   -74.6
+  tau   0.20 ms:   44.1k   -38.7  176.4k   -63.9  705.6k   -84.9
+  tau   1.00 ms:   44.1k   -52.3  176.4k   -77.8  705.6k   -98.8
+  tau  10.00 ms:   44.1k   -72.3  176.4k   -97.8  705.6k  -118.8
+
+D. 'attack 10 ms' read four ways: time constant, and time to settle within 10 % of a step
+  tau = t                          tau 10.00 ms, 90 % reached after 23.03 ms
+  10-90 % in t (tau = t/2.2)       tau  4.55 ms, 90 % reached after 10.48 ms
+  tau = t/(2 pi)                   tau  1.59 ms, 90 % reached after  3.67 ms
+  within 1 % in t (tau = t/4.6)    tau  2.17 ms, 90 % reached after  5.00 ms
+  32-bit one-pole, fs 44100, tau 0.1 s: rises to 0.999869 of a unit step (-0.0011 dB)
+  32-bit one-pole, fs 44100, tau 1.0 s: rises to 0.997323 of a unit step (-0.0233 dB)
+  32-bit one-pole, fs 705600, tau 0.1 s: rises to 0.997897 of a unit step (-0.0183 dB)
+  32-bit one-pole, fs 705600, tau 1.0 s: rises to 0.978971 of a unit step (-0.1846 dB)

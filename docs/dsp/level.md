@@ -1,0 +1,154 @@
+# Level: volume, limiter, headroom
+
+`Status: built and measured by us` (digital measurements on synthetic music). Code: [`host/engine/crates/dsp-level`](../../host/engine/crates/dsp-level/src/lib.rs). Studies, tables and dead ends: [level-notes.md](level-notes.md).
+
+A CD can hold samples that all fit and a waveform between them that does not. Upsampling makes those hidden peaks real. About half of modern CD tracks then go over full scale, some by more than 4 dB. This part does three things about level:
+
+- **Volume** without clicks, at any speed of the knob.
+- **A limiter** at the end of the chain, so that no sample ever leaves above full scale.
+- **Advice**: how much room to leave, so that the limiter stays idle.
+
+**Start:** volume at **−3 dB** and `limiter-patient`. At −3 dB 99 of 100 tracks of our library stay under full scale, and the limiter leaves them unchanged.
+
+## The choices
+
+### The limiter
+
+| Name | What you gain | What you pay | ns per sample, 705.6 kHz |
+| --- | --- | --- | --- |
+| **`limiter-patient`** | one gain for left and right, so the image stands still; back 0.2 s after one stray peak; steady level when peaks keep coming | dense, clipped music plays 1 to 4 dB softer; a peak on one side turns both down | 3.5 idle, 3.6 busy |
+| `limiter-patient-separate` | the same, each channel by itself: 0.2 to 0.4 dB louder on dense music | the image leans by up to 2 to 3 dB while one side is turned down | 5.4 idle, 5.8 busy |
+| `limiter-quick` | keeps the most level | the level moves on every loud beat; in the densest track 2.7 % of moments are over the masking threshold | 1.4 idle, 2.0 busy |
+| `limiter-steady` | never moves with the beat | one single peak turns the music down for 4 s | 1.4 idle, 2.0 busy |
+| `limiter` ([basic parts](../../host/engine/crates/dsp-basic/src/limiter.rs)) | the simplest code, 1.5 ms delay instead of 5 | moves on every beat too | 4.1 idle, 5.0 busy |
+| none | no delay, no change of level | peaks are cut off, which is distortion | 0 |
+
+All five let nothing past full scale, change no bit while nothing goes over, and allocate nothing while they run. The first four delay by 5 ms, which the player takes off again.
+
+**Measured on music-like signals.** Three synthetic masters at 352.8 kHz. "Distortion" is the error that masking by the music does not cover, 99th percentile over time; above 0 dB the model counts it as audible. "Level" is the mean loss, "Moves" how much the level goes up and down.
+
+| | Dance, clipped, peaks +4.4 dB | | | Pop, peaks +1.4 dB | | | Hardly touched, +0.7 dB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | Distortion | Level | Moves | Distortion | Level | Moves | Distortion |
+| **`limiter-patient`** | **−9.3 dB** | −3.6 dB | 0.6 dB | −15.2 dB | −1.1 dB | 0.4 dB | −19 dB |
+| `limiter-patient-separate` | −8.8 | −3.2 | 0.7 | −15.5 | −0.9 | 0.5 | −20 |
+| `limiter-steady` | −6.6 | −3.4 | 0.8 | −15.0 | −0.9 | 0.4 | −19 |
+| `limiter-quick` | +3.5 | −1.0 | 1.1 | −4.2 | −0.2 | 0.3 | −19 |
+| `limiter` | +2.8 | −0.5 | 0.6 | −6.6 | −0.1 | 0.2 | −20 |
+| cutting off | +3.9 | 0.0 | 0.0 | −16.1 | 0.0 | 0.0 | −40 |
+
+- **Few and small overs** (pop, hardly touched): cutting off at the high rate leaves −16 and −40 dB, the limiters −4 to −20.
+- **Dense overs** (dance): `limiter-patient` leaves about 13 dB less distortion than cutting off, for 3.6 dB of level.
+- **Turning down by 3 dB** leaves no distortion at all in the last two tracks, and overs of 1.4 instead of 4.4 dB in the first.
+
+**Left and right.** A limiter that works on each channel by itself turns down only the side that is over; for that time the music leans to the other side. `limiter-patient` gives both the smaller gain. Each cell: `limiter-patient` / `limiter-patient-separate`. "Apart" is the largest difference between the gains of the two channels:
+
+| | Apart, dB | Apart by over 1 dB | Level, dB | Distortion, dB |
+| --- | --- | --- | --- | --- |
+| Dance, peaks +4.4 dB | 0.1 / 2.1 | never / 26 % of the time | −3.6 / −3.2 | −9.3 / −8.8 |
+| Rock, +1.8 dB | 0.0 / 1.6 | never / 5 % | −1.6 / −1.4 | −16.0 / −14.8 |
+| Pop, +1.4 dB | 0.0 / 1.0 | never / never | −1.1 / −0.9 | −15.2 / −15.5 |
+| Dance, right side 3 dB softer | 0.1 / 3.0 | never / 97 % | −2.8 / −1.7 | −7.1 / −9.2 |
+| Rock, right side 3 dB softer | 0.0 / 1.7 | never / 65 % | −1.2 / −0.6 | −14.4 / −18.7 |
+| Pop, right side 3 dB softer | 0.0 / 0.8 | never / never | −0.6 / −0.3 | −16.0 / −18.9 |
+
+With one side softer the separate limiter leaves 2 to 4 dB less distortion and up to 1.1 dB more level, because it does not touch the soft side; with one gain the balance stays. With mono, or one channel silent, `limiter-patient` does exactly what the limiter for one channel does. In the player it stands before the quantiser, and for DSD before the modulator.
+The separate one suits two independent channels, such as two mono recordings side by side. The quick, the steady and the basic limiter work on each channel by itself; in the dance track their gains differ by up to 4.4, 3.0 and 3.1 dB.
+
+### The volume
+
+| Type | A change takes | A full mute of a loud bass note | ns per sample, still / moving |
+| --- | --- | --- | --- |
+| **`volume::Volume`** | 100 ms | 19 dB or more under the threshold of hearing | 0.3 / 5 |
+| `fader::Fader` | 10 ms | a soft tick, 44 to 51 dB over the threshold in quiet | 0.3 / 1.4 |
+| a jump, for comparison | 0 | a click, 58 to 61 dB over | |
+
+Full scale at 100 dB SPL, tones of 40 to 300 Hz, masking by the note itself not counted. Above 1 kHz the fader's tick shrinks to 15 dB over, at 4 kHz it is 8 dB under. Start: `Volume`, for those 19 dB. `Fader` answers ten times faster, for example for a jog wheel or an automatic fade that sends its own steps.
+
+Both follow any storm of commands without a click, never leave the range of what was asked for, and are one exact multiplication at rest. At 0 dB they change no bit. They are types for a programmer, not options in the player's list: the engine core has its own simple ramp of 20 ms
+(a straight line; one of 30 ms measured 25 to 33 dB over the threshold for tones up to 1 kHz).
+
+### How much room to leave
+
+| Volume | 0 dB | −0.5 | −1 | −2 | −3 |
+| --- | --- | --- | --- | --- | --- |
+| Tracks still over full scale | 54 % | 26 % | 14 % | 3.7 % | 1.0 % |
+
+One library of 1243 tracks, [measured by us](../research/dsp/11-level-headroom-eq-convolution/intersample-peaks-measured.md); another will differ. The highest peak known to us is +7.7 dB, one in [107,000 tracks](https://archimago.blogspot.com/2025/08/a-look-at-music-library-how-much.html).
+
+1. **Nothing known about the track:** −3 dB. With a minimum-phase filter −5.4 dB, because it moves peaks. An equaliser that boosts needs its boost on top.
+2. **A true peak known** (from a scan): minus the peak, minus 0.3 dB. `LevelSettings` does this by itself and turns down only the tracks that need it. The 0.3 dB is there because four filters gave the same track peaks up to 0.6 dB apart. A scan through your own filter needs no margin.
+3. **The limiter was busy:** turn down by what `deepest_db()` says. Then the same music passes untouched.
+
+Also here: loudness by the broadcast standard, true peak, ReplayGain and Opus tags, one gain per track or per album, level differences between PCM and DSD for ten DAC families, polarity, and a counter for finished DSD (`sacd::DsdWindows`) that checks the peak rule of the Super Audio CD.
+
+## What protects your speakers
+
+Each line is held by a test ([`tests/safety.rs`](../../host/engine/crates/dsp-level/tests/safety.rs)).
+
+- **At the start** a limiter gives 5 ms of silence, then music that is limited from its first sample. `fade_in` lets a volume come up from zero.
+- **At a rate change** the program makes new parts for the new rate; they start empty. After a jump in the track, `reset` clears the old music to the last sample.
+- **Broken samples** (not a number, infinite) become silence. Absurdly large ones are limited like any other, so the limiters never pass full scale. A volume may, so put it before the limiter.
+- **Senseless settings** never make it louder. A ceiling that is no number lets nothing through; a volume ignores a command that is no number; a loudness figure that is no number mutes.
+- **A damaged tag** cannot blast: no track is turned up by more than 12 dB, whatever its loudness tag says.
+- **What it does not do:** full scale is still loud. If your amplifier has no volume of its own, set the upper end of the volume range so that full scale is bearable.
+
+## How it works
+
+### The patient limiter
+
+1. The signal is cut into steps, 44,100 or more a second. For each step: by how many dB is its largest sample, of either channel, over?
+2. The gain goes down **before** the peak, along a smooth curve of 5 ms, and is low enough when the peak comes.
+3. It stays down for as long as the limiter has been busy lately, at least 50 ms, at most 5 s, and takes about as long to return. So a stray peak is over at once, and a track that is over on every beat gets one steady level. Being busy is forgotten ten times slower than it is learned.
+4. A smooth curve (a cubic B-spline) through the gains of four neighbouring steps gives the gain of every sample.
+
+**Why nothing gets past.** The gain of a sample is a mean of step gains, and every one of them has seen the sample's own step, so each is low enough. A mean of numbers that are low enough is low enough. The final clamp takes only the last bit of rounding.
+
+**For a DSD modulator** the same limiter works with 1.0 read as 50 % modulation. `LimiterSettings::MODULATOR_WITH_PEAKS` lets peaks of up to about 20 ms pass to 20/28 of full modulation, the most the SACD book allows (+3.10 dB). Only for a modulator that is stable there.
+
+### The quick and the steady limiter
+
+The same idea with 1 ms steps, a fixed hold (40 ms or 4.1 s) and a fixed return of 160 ms. The turn-down starts gently: a step just before a peak is already lowered a little, more so the higher the peak. The steps are fixed in time, so the cost per sample is the same at every rate.
+
+### The volume
+
+`Volume`: gain = target minus what is still missing of each change under way. The way is a polynomial of degree 9 with four zero derivatives at both ends. Below 75 ms no shape helps with bass; a full mute of a 100 Hz tone in 100 ms measured, for a jump, a straight line and this curve: 76, 41 and 5 dB over the threshold
+with full scale at 110 dB SPL. `Fader`: a B-spline through the averages of what was asked for in each 2.5 ms.
+
+## Where every idea comes from
+
+| Idea or constant | Source |
+| --- | --- |
+| Highest peak in a window, then a smooth mean, then a matching delay | G. Luff, [*Designing a straightforward limiter*](https://signalsmith-audio.co.uk/writing/2022/limiter/), 2022; the article, not its code |
+| Gain once per step with a B-spline; the proof; hold that grows with the busy spell; all times | new here: [`limiter_study.py`](../../host/engine/crates/dsp-level/design/limiter_study.py) |
+| Knee that acts only before a real peak; limiter-quick and -steady | new here, see the [notes](level-notes.md) |
+| Shape and length of the volume ramp | smoothstep polynomials are textbook; the choice is new here: [`ramp_study.py`](../../host/engine/crates/dsp-level/design/ramp_study.py) |
+| Fixed volumes −3.05 and −6.06 dB: a tone at a quarter of the rate peaks √2 over its samples | S. H. Nielsen and T. Lund, "0 dBFS+ Levels in Digital Mastering", AES 109, 2000; [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770), Annex 2, for the last 0.04 dB |
+| 0 dB of DSD = 50 % modulation; peaks to 20/28; slow average to +1.51 dB | Philips and Sony, *Super Audio CD System Description, Part 2*, v2.0, 2004, Annex D |
+| 20 ms of grace | new here: [`sacd_study.py`](../../host/engine/crates/dsp-level/design/sacd_study.py) |
+| Loudness, gates, channel weights, true peak | ITU-R BS.1770-5, Annex 1 and 2; test signals from [EBU Tech 3341](https://tech.ebu.ch/publications/tech3341) |
+| The loudness filter at other rates than 48 kHz | the bilinear transform there and back, textbook; within 0.017 dB of the printed curve up to 768 kHz |
+| Tags, −18 LUFS, album as one long track | the ReplayGain 2.0 specification (Hydrogenaudio); [RFC 7845](https://www.rfc-editor.org/rfc/rfc7845), 5.2.1, for Opus |
+| Room for unknown tracks, for sample peaks, for minimum phase | [our surveys](../research/dsp/11-level-headroom-eq-convolution/intersample-peaks-measured.md) |
+| Level of DSD against PCM per DAC; the two fixed volumes and "both ends 0 = bypass" as settings | [HQPlayer's manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, sections 2.14 and 4.2 |
+| Threshold of hearing; masking in the study | ISO 389-7:2005; Bark scale and straight slopes, textbook |
+
+These parts do the same jobs as HQPlayer's publicly documented volume control, soft-knee limiter, limited counter, adaptive gain and PCM gain compensation. One [public measurement](https://sautium.net/hqplayer/atlas/) of it (the level still down 4 s after a tone) is matched by `limiter-steady`; `limiter-patient` is back after 0.25 s.
+
+## Two versions
+
+| | Limiter | Volume | Checked against |
+| --- | --- | --- | --- |
+| Recommended | `limiter-patient`, stereo link, SACD peaks | `Volume`, 100 ms | 80-bit direct calculation, within 4·10⁻¹⁴ |
+| Quick | `limiter-quick`, `limiter-steady` | `Fader`, 10 ms | exact fractions, within 2·10⁻¹⁶ |
+
+`limiter-patient` is the recommended start for two figures: on dense overs it distorts 13 dB less than `limiter-quick`, and it is back sooner than `limiter-steady`, whose distortion is within 3 dB. After a
+single peak in a quiet tone it kept the level down for 4.3 s, `limiter-patient` for 0.25 s. At 705.6 kHz the quick and the steady one take 0.15 % of a core per channel, `limiter-patient` 0.25 %.
+
+## Open
+
+- Recorded music: the figures come from six synthetic tracks and a simple masking model. `limiter_study.py` can be run on real masters.
+- Listening comparisons; every version is there to try.
+- Speed on ARM boards.
+- The share of tracks over full scale in **your** library.
+- Peaks between the samples inside the DAC. At 16 times the CD rate at most 0.04 dB is left to find; at lower rates more.

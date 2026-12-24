@@ -1,0 +1,3 @@
+# Zahradnik-Vlcek-Simak's two examples: N = 159, wp = 0.4502 pi (they get -120.91 dB); N = 207, 0.4752 pi (-81.23 dB)
+N=   159 D=  7.918 K=1e+00 As= 127.084 Ap= 127.084 gap=0.0e+00 dB it=7
+N=   207 D=  5.134 K=1e+00 As=  87.299 Ap=  87.299 gap=0.0e+00 dB it=8

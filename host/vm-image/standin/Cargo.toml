@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "zeeflow-vm-standin"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "zeeflow-vm-standin"
+path = "src/main.rs"
+
+[dependencies]
+libc = "=0.2.191"

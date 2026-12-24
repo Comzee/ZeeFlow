@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-fast-fir"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Fast convolution where every length is yours to choose: short waits for long filters, exact sums in double-double"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+
+[dev-dependencies]
+realfft = "3.5"

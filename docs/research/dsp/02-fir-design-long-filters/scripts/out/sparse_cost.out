@@ -1,0 +1,17 @@
+# 260 dB Kaiser, D = 17.846; output 705.6 kHz from 44.1 kHz; multiplies per output sample (no symmetry used)
+## a 14.64-Hz transition: direct length 860,100 taps; polyphase 53,756 per output sample; latency 609.48 ms
+   IFIR (model + image suppressor): best stretch M = 15, 59,863 non-zero taps
+   FRM 1 stage(s): stretches 110; 15,671 non-zero taps (55x fewer than direct, 0.29 of the polyphase count)
+   FRM 2 stage(s): stretches 23, 23; 4,909 non-zero taps (175x fewer than direct, 0.09 of the polyphase count)
+   FRM 3 stage(s): stretches 10, 10, 10; 2,992 non-zero taps (288x fewer than direct, 0.06 of the polyphase count)
+   FRM 4 stage(s): stretches 7, 7, 7, 7; 2,338 non-zero taps (368x fewer than direct, 0.04 of the polyphase count)
+   x2 cascade: stage lengths 107,512, 68, 47, 41; 6,760.0 multiplies per output sample; latency 609.77 ms
+   overlap-save FFT (2^24 points): about 70 floating-point operations per output sample
+## C1, 1033 Hz: direct length 12,190 taps; polyphase 762 per output sample; latency 8.64 ms
+   IFIR (model + image suppressor): best stretch M = 10, 1,677 non-zero taps
+   FRM 1 stage(s): stretches 13; 1,866 non-zero taps (7x fewer than direct, 2.45 of the polyphase count)
+   FRM 2 stage(s): stretches 6, 6; 1,188 non-zero taps (10x fewer than direct, 1.56 of the polyphase count)
+   FRM 3 stage(s): stretches 4, 4, 4; 1,032 non-zero taps (12x fewer than direct, 1.35 of the polyphase count)
+   FRM 4 stage(s): stretches 3, 3, 3, 3; 998 non-zero taps (12x fewer than direct, 1.31 of the polyphase count)
+   x2 cascade: stage lengths 1,524, 70, 47, 41; 136.1 multiplies per output sample; latency 8.93 ms
+   overlap-save FFT (2^17 points): about 52 floating-point operations per output sample

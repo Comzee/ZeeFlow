@@ -1,0 +1,20 @@
+order taps | step            20 kHz gain   gain at fs_out-20k (folds onto 20k)
+  1    2   | 192.0->96.0 kHz     -0.47 dB       -9.9 dB at 76.0 kHz
+  1    2   |  96.0->48.0 kHz     -2.01 dB       -4.3 dB at 28.0 kHz
+  1    2   |  88.2->44.1 kHz     -2.42 dB       -3.7 dB at 24.1 kHz
+  2    3   | 192.0->96.0 kHz     -0.95 dB      -19.7 dB at 76.0 kHz
+  2    3   |  96.0->48.0 kHz     -4.02 dB       -8.6 dB at 28.0 kHz
+  2    3   |  88.2->44.1 kHz     -4.84 dB       -7.4 dB at 24.1 kHz
+  3    4   | 192.0->96.0 kHz     -1.42 dB      -29.6 dB at 76.0 kHz
+  3    4   |  96.0->48.0 kHz     -6.03 dB      -12.9 dB at 28.0 kHz
+  3    4   |  88.2->44.1 kHz     -7.26 dB      -11.1 dB at 24.1 kHz
+  4    5   | 192.0->96.0 kHz     -1.89 dB      -39.4 dB at 76.0 kHz
+  4    5   |  96.0->48.0 kHz     -8.04 dB      -17.2 dB at 28.0 kHz
+  4    5   |  88.2->44.1 kHz     -9.68 dB      -14.8 dB at 24.1 kHz
+  5    6   | 192.0->96.0 kHz     -2.37 dB      -49.3 dB at 76.0 kHz
+  5    6   |  96.0->48.0 kHz    -10.05 dB      -21.6 dB at 28.0 kHz
+  5    6   |  88.2->44.1 kHz    -12.10 dB      -18.5 dB at 24.1 kHz
+  6    7   | 192.0->96.0 kHz     -2.84 dB      -59.1 dB at 76.0 kHz
+  6    7   |  96.0->48.0 kHz    -12.06 dB      -25.9 dB at 28.0 kHz
+  6    7   |  88.2->44.1 kHz    -14.52 dB      -22.2 dB at 24.1 kHz
+triangle sampling + triangle reconstruction at 96 kHz: sinc^4(20/96) = -2.52 dB

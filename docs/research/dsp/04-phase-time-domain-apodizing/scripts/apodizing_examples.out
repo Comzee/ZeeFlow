@@ -1,0 +1,49 @@
+# apodizing_examples.py output (computed here; all filters are models to published band edges)
+
+## Reconstruction filters alone: gain (dB) at 10k, 18k, 20k, 21k, 22.05k, and the image of 19.1k at 25k
+  R1 non-apodizing half-band 20-24.1k (chip 'sharp')                 0.00     0.00    -0.00    -0.43    -6.02  -107.12   (1105 taps)
+  R2 Nyquist-centred narrow 21.8-22.3k (sinc-Ll-like, shortened)    -0.00     0.00    -0.00    -0.00    -6.02  -141.60   (11015 taps)
+  R3 linear apodizer 20.0-22.05k (null at fs/2)                     -0.00     0.00    -0.00    -5.45  -119.80  -140.72   (2689 taps)
+  R4 linear apodizer 18.4-22.05k (WM8741 R4 edges)                  -0.00    -0.00    -3.63   -22.48  -111.26  -126.57   (1377 taps)
+  R5 minimum-phase apodizer 20.0-22.05k (Meridian-like)             -0.00     0.00    -0.00    -5.45  -119.80  -140.72   (2689 taps)
+  R6 linear slow 15.7-28.2k, 82 dB (ESS lin slow edges)             -0.00    -0.25    -1.76    -3.49    -6.29   -22.19   (295 taps)
+  R7 minimum-phase slow 16.0-28.0k (Ayre Listen-like)                0.00    -0.15    -1.49    -3.22    -6.19   -24.16   (339 taps)
+  R8 sinc-Mx-like narrow at 21.025k (20.9-21.15k, 150 dB)            0.00    -0.00    -0.00    -2.12  -170.56  -181.85   (27927 taps)
+
+## Recording made by ADC-hb (chip half-band 20-24.1k, 100 dB)
+   reconstruction                                                 pre-E   post-E | pre >-60/-80/-100 dB (ms) | post >-60/-80/-100 dB (ms)
+   R1 non-apodizing half-band 20-24.1k (chip 'sharp')              -13.8  -13.8 |   0.53   0.67   0.76 |   0.53   0.67   0.76
+   R2 Nyquist-centred narrow 21.8-22.3k (sinc-Ll-like, shortened)  -13.2  -13.2 |   2.96   4.96   6.29 |   2.96   4.96   6.29
+   R3 linear apodizer 20.0-22.05k (null at fs/2)                   -13.5  -13.4 |   1.04   1.42   1.68 |   1.04   1.42   1.68
+   R4 linear apodizer 18.4-22.05k (WM8741 R4 edges)                -13.8  -13.7 |   0.63   0.80   0.91 |   0.63   0.80   0.91
+   R5 minimum-phase apodizer 20.0-22.05k (Meridian-like)           -14.2   -4.2 |   0.08   0.08   0.09 |   2.24   2.69   3.04
+   R6 linear slow 15.7-28.2k, 82 dB (ESS lin slow edges)           -15.6  -15.6 |   0.18   0.20   0.21 |   0.18   0.20   0.21
+   R7 minimum-phase slow 16.0-28.0k (Ayre Listen-like)             -17.7   -6.6 |   0.05   0.06   0.06 |   0.31   0.37   0.42
+   R8 sinc-Mx-like narrow at 21.025k (20.9-21.15k, 150 dB)         -13.2  -13.2 |   4.79   9.93  13.50 |   4.79   9.93  13.50
+
+## Recording made by ADC-sharp (20-22.05k, 120 dB)
+   reconstruction                                                 pre-E   post-E | pre >-60/-80/-100 dB (ms) | post >-60/-80/-100 dB (ms)
+   R1 non-apodizing half-band 20-24.1k (chip 'sharp')              -13.5  -13.5 |   1.04   1.49   1.68 |   1.04   1.49   1.68
+   R2 Nyquist-centred narrow 21.8-22.3k (sinc-Ll-like, shortened)  -13.5  -13.4 |   1.04   1.42   1.68 |   1.04   1.42   1.68
+   R3 linear apodizer 20.0-22.05k (null at fs/2)                   -13.4  -13.4 |   1.24   1.76   2.19 |   1.24   1.76   2.19
+   R4 linear apodizer 18.4-22.05k (WM8741 R4 edges)                -13.7  -13.7 |   0.65   1.24   1.70 |   0.65   1.24   1.70
+   R5 minimum-phase apodizer 20.0-22.05k (Meridian-like)           -14.2   -4.3 |   0.34   0.87   1.26 |   2.32   2.92   3.39
+   R6 linear slow 15.7-28.2k, 82 dB (ESS lin slow edges)           -14.6  -14.6 |   0.92   1.37   1.68 |   0.92   1.37   1.68
+   R7 minimum-phase slow 16.0-28.0k (Ayre Listen-like)             -19.0   -7.5 |   0.83   1.31   1.60 |   1.02   1.48   1.79
+   R8 sinc-Mx-like narrow at 21.025k (20.9-21.15k, 150 dB)         -13.3  -13.3 |   3.18   8.62  12.62 |   3.18   8.62  12.62
+
+## Recording made by ADC-narrow (21.5-22.05k, 120 dB, Audition-like)
+   reconstruction                                                 pre-E   post-E | pre >-60/-80/-100 dB (ms) | post >-60/-80/-100 dB (ms)
+   R1 non-apodizing half-band 20-24.1k (chip 'sharp')              -13.6  -13.6 |   2.81   4.61   5.36 |   2.81   4.61   5.36
+   R2 Nyquist-centred narrow 21.8-22.3k (sinc-Ll-like, shortened)  -13.2  -13.2 |   2.79   4.58   5.66 |   2.79   4.58   5.66
+   R3 linear apodizer 20.0-22.05k (null at fs/2)                   -13.5  -13.4 |   1.04   1.42   1.84 |   1.04   1.42   1.84
+   R4 linear apodizer 18.4-22.05k (WM8741 R4 edges)                -13.8  -13.7 |   0.63   0.80   0.91 |   0.63   0.80   0.91
+   R5 minimum-phase apodizer 20.0-22.05k (Meridian-like)           -14.2   -4.2 |   0.08   0.08   1.09 |   2.24   2.67   3.74
+   R6 linear slow 15.7-28.2k, 82 dB (ESS lin slow edges)           -15.3  -15.3 |   2.77   4.56   5.26 |   2.77   4.56   5.26
+   R7 minimum-phase slow 16.0-28.0k (Ayre Listen-like)             -18.9   -6.9 |   2.80   4.57   5.18 |   2.99   4.76   5.37
+   R8 sinc-Mx-like narrow at 21.025k (20.9-21.15k, 150 dB)         -13.2  -13.2 |   4.79   9.93  13.50 |   4.79   9.93  13.50
+
+## 96k source: ADC sharp 40-48k (120 dB); reconstruction Nyquist-type 44-52k vs Craven-style taper 20-40k (lin and min)
+   Nyquist-type 44-52k            gain 10/20/30/40/48k:   -0.00   -0.00    0.00    0.00   -6.02 | pre-E  -13.8 post-E  -13.8 | pre >-60/-100 0.279/0.444 ms | post >-60/-100 0.279/0.444 ms
+   taper 20-40k linear            gain 10/20/30/40/48k:   -0.00   -0.00   -6.02 -120.97 -126.43 | pre-E  -12.9 post-E  -11.3 | pre >-60/-100 0.142/0.180 ms | post >-60/-100 0.142/0.180 ms
+   taper 20-40k minimum phase     gain 10/20/30/40/48k:   -0.00   -0.00   -6.02 -120.97 -126.43 | pre-E  -10.5 post-E   -5.7 | pre >-60/-100 0.043/0.051 ms | post >-60/-100 0.231/0.300 ms

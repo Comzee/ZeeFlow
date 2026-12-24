@@ -1,0 +1,214 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# zf-slot: the board's side of an update over the network. Your PC drives it over SSH (zf-update). README.md has the picture.
+#
+# The card: partition 1 holds autoboot.txt and the rescue system, 2 and 3 hold one image each. autoboot.txt names the partition every
+# normal start takes: the COMMITTED one. A new image goes into the other slot and is started once, as a trial. Confirmed (`commit`), it becomes
+# the committed one. Not confirmed, crashed or power lost: the next start is the committed one again. The firmware does that; there is no
+# timer in the hardware that could restart a board while it plays.
+#
+#   zf-slot status            the card and this start, as key=value lines
+#   zf-slot write N SHA       the slot image on stdin (gzip) into slot N; never the running and never the committed one; read back
+#   zf-slot select N SHA      check slot N again, then start it once
+#   zf-slot commit N SHA      during its trial: check slot N and the health of this system, then make it the committed one
+#   zf-slot rescue            start the rescue system once
+#   zf-slot boot | expire     used by the start (inittab): a trial that is not confirmed in DEADLINE seconds restarts the board
+#   zf-slot autoboot C T      print an autoboot.txt (the build uses it)
+#
+# What is on the card after a power cut: during `write`, a broken slot that nothing starts; during a change of autoboot.txt, the old
+# file, the new one, or none, and with none the firmware starts partition 1, the rescue system. This program writes two things: a slot, and
+# autoboot.txt. It cannot write the rescue system, and nothing here touches the bootloader or its settings.
+set -u
+S=${ZF_SIM:-}       # tests only: a directory that stands in for the board
+export PATH="$S/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+. "${ZF_LAYOUT:-/etc/target/layout.conf}"
+name='?' version='?' board='?' role=live module=no try=partition
+. "$S/etc/target/image.conf"
+RUN=$S/run/zf-slot
+P1=$RUN/p1
+DT=$S/proc/device-tree/chosen/bootloader
+MiB=1048576
+
+log() { { printf '<5>zf-slot: %s\n' "$*" >> "$S/dev/kmsg"; } 2> /dev/null; }
+die() { echo "zf-slot: refused: $*" >&2; log "refused: $*"; exit 1; }
+
+# ---- the card -------------------------------------------------------------------------------------------------------------------
+le32() { printf '%02x%02x%02x%02x' $(($1 & 255)) $(($1 >> 8 & 255)) $(($1 >> 16 & 255)) $(($1 >> 24 & 255)); }
+entry() { printf '00feffff0cfeffff%s%s' "$(le32 "$1")" "$(le32 "$2")"; }
+table() { printf '%s0000%s%s%s%032d55aa' "$(le32 $((0x$DISK_ID)))" "$(entry $P1_START $P1_SECTORS)" "$(entry $P2_START $SLOT_SECTORS)" "$(entry $P3_START $SLOT_SECTORS)" 0; }
+# the card with exactly our partition table; any other is somebody else's
+find_disk() {
+    for DISK in "$S"/dev/mmcblk[0-9]; do
+        [ "$(dd if="$DISK" bs=1 skip=440 count=72 2> /dev/null | od -An -tx1 -v | tr -d ' \n')" = "$(table)" ] && return 0
+    done
+    DISK=
+    return 1
+}
+# Everything out of the kernel's memory, so that the next read comes from the card itself.
+flush() {
+    sync -d "$DISK" || die "cannot flush the card"
+    [ -n "$S" ] || { blockdev --flushbufs "$DISK" && echo 3 > /proc/sys/vm/drop_caches; } || die "cannot drop the card's cache"
+}
+slot_mib() { if [ "$1" = 2 ]; then echo $((P2_START / 2048)); else echo $((P3_START / 2048)); fi; }
+slot_sha() { flush; dd if="$DISK" bs=$MiB skip="$(slot_mib "$1")" count="$SLOT_MIB" 2> /dev/null | sha256sum | cut -d' ' -f1; }
+open_p1() { mkdir -p "$P1" && mount -t vfat -o "$1" "${DISK}p1" "$P1"; }
+close_p1() { sync; umount "$P1"; }
+
+autoboot_text() {
+    echo "[all]"
+    [ "$try" != tryboot ] || echo "tryboot_a_b=1"
+    printf 'boot_partition=%s\n[tryboot]\nboot_partition=%s\n' "$1" "$2"
+}
+# C: the committed partition; without a usable file it is 1, because the firmware then starts partition 1. X: the one on trial.
+read_autoboot() {
+    C=1 X=none sec=all
+    open_p1 ro || die "cannot read partition 1"
+    if [ -f "$P1/autoboot.txt" ]; then
+        while IFS= read -r line || [ -n "$line" ]; do
+            line=$(printf '%s' "$line" | tr -d '\r')
+            case $line in
+                "[tryboot]") sec=tryboot ;;
+                "["*"]") sec=all ;;
+                boot_partition=[123]) if [ $sec = tryboot ]; then X=${line#*=}; else C=${line#*=}; fi ;;
+            esac
+        done < "$P1/autoboot.txt"
+    fi
+    close_p1
+}
+# The new file is complete on the card before it takes the old one's name; then both values are read back.
+write_autoboot() {
+    open_p1 rw || die "cannot write partition 1"
+    autoboot_text "$1" "$2" > "$P1/autoboot.new" && sync && mv -f "$P1/autoboot.new" "$P1/autoboot.txt" || { close_p1; die "cannot write autoboot.txt"; }
+    close_p1
+    flush
+    read_autoboot
+    [ "$C $X" = "$1 $2" ] || die "autoboot.txt does not read back as written ($1 $2, reads $C $X)"
+    log "autoboot.txt: committed $1, trial $2"
+}
+
+# ---- this start ----------------------------------------------------------------------------------------------------------------
+# A number the firmware left in the device tree; nothing when it is not there.
+# shellcheck disable=SC2046
+dt_u32() { set -- $(od -An -tu1 -v "$DT/$1" 2> /dev/null); [ $# != 4 ] || echo $(($1 << 24 | $2 << 16 | $3 << 8 | $4)); }
+state() {
+    find_disk || die "no card with the partition table of layout.conf"
+    read_autoboot
+    P=$(dt_u32 partition) T=$(dt_u32 tryboot)
+    # 0 or nothing: the firmware took its default
+    case ${P:-0} in 0) if [ "${T:-0}" = 1 ]; then P=$X; else P=$C; fi ;; esac
+    [ "$role" != rescue ] || P=1
+    if [ "$P" = 1 ]; then MODE=rescue
+    elif [ "$P" = "$C" ]; then MODE=committed
+    elif [ "$P" = "$X" ]; then MODE=trial
+    else MODE=other; fi
+}
+module_state() { sed -n 's/^state //p' "$S/sys/class/misc/zfrelease/counters" 2> /dev/null | head -n 1; }
+# Nothing plays. The timed-release module says so itself; without it every ALSA playback stream must read `closed`. What cannot be read
+# counts as playing.
+idle() {
+    if [ -e "$S/sys/class/misc/zfrelease" ]; then
+        case $(module_state) in idle | failed) ;; *) return 1 ;; esac
+    fi
+    for p in "$S"/proc/asound/card*/pcm*p/sub*/hw_params; do
+        [ -e "$p" ] || continue
+        [ "$(cat "$p" 2> /dev/null)" = closed ] || return 1
+    done
+}
+need_idle() { idle || die "music is playing: the restart would cut it"; }
+start_once() {   # PARTITION
+    echo "starting partition $1 once; every other start stays with $C"
+    log "starting partition $1 once (committed: $C)"
+    if [ "$try" = tryboot ]; then reboot-arg "0 tryboot"; else reboot-arg "$1"; fi
+}
+
+args() {
+    [ $# = 2 ] || die "$cmd N SHA"
+    case $1 in 2 | 3) ;; *) die "the slot is 2 or 3, not '$1'" ;; esac
+    case $2 in *[!0-9a-f]* | "") die "the sha256 is 64 hex digits" ;; esac
+    [ ${#2} = 64 ] || die "the sha256 is 64 hex digits"
+    N=$1 SHA=$2
+}
+# One command at a time. A lock whose owner is gone (a cut SSH connection) is taken over.
+lock() {
+    mkdir -p "$RUN"
+    if ! mkdir "$RUN/lock" 2> /dev/null; then
+        ! kill -0 "$(cat "$RUN/lock/pid" 2> /dev/null)" 2> /dev/null || die "another zf-slot command is running"
+    fi
+    echo $$ > "$RUN/lock/pid"
+    trap 'rm -rf "$RUN/lock"' EXIT
+    trap 'exit 1' HUP INT TERM
+}
+check_slot() { got=$(slot_sha "$N"); [ "$got" = "$SHA" ] || die "slot $N holds $got, not $SHA"; }
+
+cmd=${1:-}
+[ $# = 0 ] || shift
+case $cmd in
+autoboot) autoboot_text "$1" "$2" ;;
+status)
+    state
+    rx=no; ! pidof zeeflow-receiver > /dev/null 2>&1 || rx=yes
+    pl=yes; ! idle || pl=no
+    echo "boot=$(cat "$S/proc/sys/kernel/random/boot_id")"    # another one after every start: how zf-update sees a restart
+    printf 'image=%s\nversion=%s\nboard=%s\nrole=%s\ncommitted=%s\ntrial=%s\nrunning=%s\nmode=%s\nreceiver=%s\nplaying=%s\n' "$name" "$version" "$board" "$role" "$C" "$X" "$P" "$MODE" "$rx" "$pl"
+    if [ "$module" = yes ]; then echo "module=$(module_state | grep . || echo absent)"; fi ;;
+write)
+    args "$@"; lock; state
+    [ "$N" != "$P" ] || die "slot $N is the running one"
+    [ "$N" != "$C" ] || die "slot $N is the committed one"
+    case $MODE in committed | rescue) ;; *) die "this start is not confirmed (mode $MODE): commit or restart first" ;; esac
+    # autoboot.txt must not name a slot that is about to be half written
+    [ "$X" != "$N" ] || write_autoboot "$C" "$C"
+    log "writing slot $N"
+    gunzip -c | head -c $((SLOT_MIB * MiB)) | dd of="$DISK" bs=$MiB seek="$(slot_mib "$N")" conv=notrunc 2> /dev/null
+    got=$(slot_sha "$N")
+    [ "$got" = "$SHA" ] || die "slot $N reads back as $got, not $SHA: nothing will start it; send it again"
+    log "slot $N written and read back"
+    echo "written slot=$N" ;;
+select)
+    args "$@"; lock; state
+    case $MODE in committed | rescue) ;; *) die "this start is not confirmed (mode $MODE): commit or restart first" ;; esac
+    [ "$N" != "$C" ] || die "slot $N is the committed one already"
+    need_idle
+    check_slot
+    old=$X
+    write_autoboot "$C" "$N"
+    # checking took a while: somebody may have pressed play
+    idle || { write_autoboot "$C" "$old"; need_idle; }
+    start_once "$N" ;;
+commit)
+    args "$@"; lock; state
+    [ "$MODE" = trial ] && [ "$P" = "$N" ] || die "this start is not the trial of slot $N (running $P, committed $C, trial $X)"
+    check_slot
+    pidof zeeflow-receiver > /dev/null 2>&1 || die "the receiver is not running"
+    if [ "$module" = yes ]; then
+        [ -c "$S/dev/zfrelease" ] || die "the output module is not loaded (is the DAC on? see /run/zfrelease-load.status)"
+        case $(module_state) in idle | armed | running | stopping) ;; *) die "the output module's state is '$(module_state)'" ;; esac
+    fi
+    write_autoboot "$N" "$N"
+    echo "committed slot=$N" ;;
+rescue)
+    lock; state
+    [ "$P" != 1 ] || die "this is the rescue system"
+    need_idle
+    [ "$try" != tryboot ] || write_autoboot "$C" 1
+    start_once 1 ;;
+boot)
+    i=0
+    while ! find_disk && [ $i -lt 15 ]; do sleep 1; i=$((i + 1)); done    # the card's driver starts beside us
+    state
+    log "started partition $P: $MODE (committed: $C)"
+    if [ "$MODE" = trial ]; then
+        log "a trial: back to partition $C in $DEADLINE s unless it is confirmed"
+        (trap '' HUP; sleep "$DEADLINE"; exec "$0" expire) < /dev/null > /dev/null 2>&1 &
+    fi ;;
+expire)
+    # a `commit` that is just running may finish, but it cannot hold the way back for ever
+    i=0
+    while [ -d "$RUN/lock" ] && [ $i -lt 60 ]; do sleep 1; i=$((i + 1)); done
+    state
+    if [ "$MODE" = trial ]; then
+        log "the trial of slot $P was not confirmed: restart"
+        reboot
+    fi ;;
+*) die "usage: zf-slot status | write N SHA | select N SHA | commit N SHA | rescue | boot | expire" ;;
+esac

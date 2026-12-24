@@ -1,0 +1,14 @@
+# percival_bound.py: x16, N = 2^20 Kaiser(20) sinc: |h|_2 = 4.0000, max|H| = 16.0000, largest branch sum|h| = 6.924
+# check of the formula: Percival's own benchmark (two degree-524288 polynomials, digits <= 5000) must give < 1/2
+benchmark: 0.348 (N = 2^20)
+# K, bracket in units of eps, max-norm bound dBFS (re amplitude 1), rms bound over the block dBFS (y at full-scale-sine rms 0.7071)
+2^16    191.5   max  -225.3   rms  -272.0   (rms bound re a full-scale sine  -269.0)
+2^17    203.3   max  -221.8   rms  -271.5   (rms bound re a full-scale sine  -268.5)
+2^18    215.2   max  -218.3   rms  -271.0   (rms bound re a full-scale sine  -268.0)
+2^19    227.0   max  -214.8   rms  -270.6   (rms bound re a full-scale sine  -267.5)
+2^20    238.8   max  -211.3   rms  -270.1   (rms bound re a full-scale sine  -267.1)
+2^21    250.7   max  -207.9   rms  -269.7   (rms bound re a full-scale sine  -266.7)
+2^22    262.5   max  -204.5   rms  -269.3   (rms bound re a full-scale sine  -266.3)
+2^23    274.3   max  -201.1   rms  -268.9   (rms bound re a full-scale sine  -265.9)
+2^24    286.1   max  -197.7   rms  -268.5   (rms bound re a full-scale sine  -265.5)
+2^25    298.0   max  -194.4   rms  -268.2   (rms bound re a full-scale sine  -265.2)

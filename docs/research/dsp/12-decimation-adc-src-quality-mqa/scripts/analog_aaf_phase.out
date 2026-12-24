@@ -1,0 +1,24 @@
+Analog anti-alias models at 44.1 kHz (assumed designs)
+E9@20.0k: mag 1/10/16/18/19/20k =  -0.01  -0.04  -0.07  -0.01  -0.08  -0.10 dB; alias rej 24.1/26/30k =  -55.7  -80.1  -80.0 dB
+      group delay 1k =   44.2 us; excess at 10/15/18/19/20k =    10.0    34.7    80.5   116.6   262.0 us; step overshoot 20.2 %
+E11@20.5k: mag 1/10/16/18/19/20k =  -0.01  -0.04  -0.05  -0.02  -0.03  -0.05 dB; alias rej 24.1/26/30k =  -85.0  -92.6  -92.6 dB
+      group delay 1k =   49.7 us; excess at 10/15/18/19/20k =    11.4    38.8    90.0   130.1   221.7 us; step overshoot 21.0 %
+C7@20.0k: mag 1/10/16/18/19/20k =  -0.01  -0.03  -0.00  -0.10  -0.04  -0.10 dB; alias rej 24.1/26/30k =  -16.1  -23.7  -36.2 dB
+      group delay 1k =   43.6 us; excess at 10/15/18/19/20k =     4.5    14.2    26.7    39.5    66.4 us; step overshoot 17.7 %
+B9@21.0k: mag 1/10/16/18/19/20k =  -0.00  -0.00  -0.03  -0.26  -0.66  -1.51 dB; alias rej 24.1/26/30k =  -11.1  -16.8  -27.9 dB
+      group delay 1k =   43.7 us; excess at 10/15/18/19/20k =     4.0    12.5    26.2    32.7    37.4 us; step overshoot 17.1 %
+
+Phase correction FIR at 44.1 kHz (linear-phase target), residual group-delay spread (us) and max |gain| deviation of the FIR (dB, should be ~0)
+  E9@20.0k corrected with N=   63: GD spread 0.1-19k =    14.94 us, 0.1-19.9k =   219.56 us, FIR |gain| dev 1.036 dB
+  E9@20.0k corrected with N=  255: GD spread 0.1-19k =     0.85 us, 0.1-19.9k =    96.35 us, FIR |gain| dev 0.069 dB
+  E9@20.0k corrected with N= 1023: GD spread 0.1-19k =     0.05 us, 0.1-19.9k =     0.55 us, FIR |gain| dev 0.004 dB
+  E9@20.0k corrected with N= 4095: GD spread 0.1-19k =     0.00 us, 0.1-19.9k =     0.02 us, FIR |gain| dev 0.000 dB
+  (uncorrected E9@20.0k GD spread 0.1-19k / 0.1-19.9k: 115.7 / 227.3 us)
+
+Model mismatch (FIR designed for E9@20.0k, N=1023):
+  true E9@19.6k: GD spread 0.1-19k uncorrected    143.3 us -> corrected     27.6 us
+  true E9@20.4k: GD spread 0.1-19k uncorrected     99.0 us -> corrected     16.7 us
+  true E9@21.0k: GD spread 0.1-19k uncorrected     79.1 us -> corrected     36.6 us
+  true C7@20.0k: GD spread 0.1-19k uncorrected     39.6 us -> corrected     76.5 us
+  true E11@20.5k: GD spread 0.1-19k uncorrected    128.7 us -> corrected     13.3 us
+  true B9@21.0k: GD spread 0.1-19k uncorrected     32.6 us -> corrected     83.4 us

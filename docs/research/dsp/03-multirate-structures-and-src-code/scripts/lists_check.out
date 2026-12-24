@@ -1,0 +1,42 @@
+1 libsoxr 16-bit dither, 2^18 samples; x87/SSE branch and portable branch
+   unsigned long 64   error power per place in the block of 16, constant input 0.5 LSB: 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25
+      1 kHz sine,  0.4 LSB peak: level error  -0.05 dB, harmonics 3 5 7  -40.0  -48.5  -54.1, noise per bin  -46.3 dB
+      1 kHz sine,  2.3 LSB peak: level error  -0.00 dB, harmonics 3 5 7  -67.4  -64.6  -66.2, noise per bin  -61.5 dB
+      1 kHz sine, 10.3 LSB peak: level error  +0.00 dB, harmonics 3 5 7  -78.4  -77.7  -81.6, noise per bin  -74.5 dB
+   unsigned long 32   error power per place in the block of 16, constant input 0.5 LSB: 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.23 0.00 0.00 0.00 0.00 0.00 0.00 0.00
+      1 kHz sine,  0.4 LSB peak: level error  -6.07 dB, harmonics 3 5 7  -40.7  -41.4  -45.1, noise per bin  -43.3 dB
+      1 kHz sine,  2.3 LSB peak: level error  -0.18 dB, harmonics 3 5 7  -32.2  -31.6  -38.3, noise per bin  -64.3 dB
+      1 kHz sine, 10.3 LSB peak: level error  -0.02 dB, harmonics 3 5 7  -52.9  -52.3  -51.6, noise per bin  -77.4 dB
+   unsigned long 64p  error power per place in the block of 16, constant input 0.5 LSB: 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25
+      1 kHz sine,  0.4 LSB peak: level error  -0.05 dB, harmonics 3 5 7  -40.0  -48.5  -54.1, noise per bin  -46.3 dB
+      1 kHz sine,  2.3 LSB peak: level error  -0.00 dB, harmonics 3 5 7  -67.4  -64.6  -66.2, noise per bin  -61.5 dB
+      1 kHz sine, 10.3 LSB peak: level error  +0.00 dB, harmonics 3 5 7  -78.4  -77.7  -81.6, noise per bin  -74.5 dB
+   unsigned long 32p  error power per place in the block of 16, constant input 0.5 LSB: 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.25 0.24 0.00 0.00 0.00 0.00 0.00 0.00 0.00
+      1 kHz sine,  0.4 LSB peak: level error  -6.07 dB, harmonics 3 5 7  -40.7  -41.4  -45.1, noise per bin  -43.3 dB
+      1 kHz sine,  2.3 LSB peak: level error  -0.18 dB, harmonics 3 5 7  -32.2  -31.6  -38.3, noise per bin  -64.3 dB
+      1 kHz sine, 10.3 LSB peak: level error  -0.02 dB, harmonics 3 5 7  -52.9  -52.3  -51.6, noise per bin  -77.4 dB
+2 libsoxr SOXR_VR, 1 kHz sine at 48 kHz, ratio slewed in blocks of 480; largest departure from a smooth sine
+   ratio 1.0 -> 1.0001 and held         created at   1.000:1  peak  -105.9 dB, rms  -112.8 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.0001 and held         created at   1.001:1  peak  -106.0 dB, rms  -112.8 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.0001 and held         created at   2.000:1  peak  -106.0 dB, rms  -112.8 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.0001 and held         created at 100.000:1  peak  -106.0 dB, rms  -112.8 dB, samples above -60 dB: 0
+   ratio wandering +-100 ppm about 1    created at   1.000:1  peak    -8.1 dB, rms   -53.1 dB, samples above -60 dB: 635
+   ratio wandering +-100 ppm about 1    created at   1.001:1  peak  -105.7 dB, rms  -115.1 dB, samples above -60 dB: 0
+   ratio wandering +-100 ppm about 1    created at   2.000:1  peak  -105.7 dB, rms  -115.1 dB, samples above -60 dB: 0
+   ratio wandering +-100 ppm about 1    created at 100.000:1  peak  -105.7 dB, rms  -115.1 dB, samples above -60 dB: 0
+   ratio 1.0 -> 0.9999 and held         created at   1.000:1  peak  -107.3 dB, rms  -112.8 dB, samples above -60 dB: 0
+   ratio 1.0 -> 0.9999 and held         created at   1.001:1  peak  -105.4 dB, rms  -112.7 dB, samples above -60 dB: 0
+   ratio 1.0 -> 0.9999 and held         created at   2.000:1  peak  -105.4 dB, rms  -112.7 dB, samples above -60 dB: 0
+   ratio 1.0 -> 0.9999 and held         created at 100.000:1  peak  -105.4 dB, rms  -112.7 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.01 and held           created at   1.000:1  peak   -69.2 dB, rms   -72.9 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.01 and held           created at   1.001:1  peak   -69.3 dB, rms   -72.9 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.01 and held           created at   2.000:1  peak   -69.3 dB, rms   -72.9 dB, samples above -60 dB: 0
+   ratio 1.0 -> 1.01 and held           created at 100.000:1  peak   -69.3 dB, rms   -72.9 dB, samples above -60 dB: 0
+3 libsamplerate shipped tables: -3 dB point from the coefficients (unit of the header: 2 = Nyquist)
+   fastest    header 0.484, table 1.6049 = 17.69 kHz at 44.1 kHz
+      line 59 as published, bracket right: 4.0550
+      line 59 as published, bracket one bin low, as the script has it: 4.0849
+      line 59 with -3.0, bracket right: 1.6049
+      line 59 with -3.0, bracket one bin low, as the script has it: 1.6049
+   mid_qual   header 1.811, table 1.8112 = 19.97 kHz at 44.1 kHz
+   high_qual  header 1.922, table 1.9216 = 21.19 kHz at 44.1 kHz

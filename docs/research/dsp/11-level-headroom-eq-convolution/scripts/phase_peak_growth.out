@@ -1,0 +1,14 @@
+105 tracks, loudest 12 s each; ideal TP of the excerpts: median -0.02, max +4.83 dBFS; excerpt crest (TP/RMS) median 12.6 dB
+EQ F/G: max gain +6.00 dB
+peak after the stage minus ideal peak before it, dB (loud = lowest third of crest, dynamic = highest third)
+  control: linear low-pass A   median +0.00  p10 -0.01  p90 +0.01  p99 +0.05  max +0.06  min -0.28 | loud median -0.00, dynamic median +0.00
+  A min phase 20.0-22.05k      median +0.27  p10 +0.00  p90 +1.25  p99 +2.06  max +3.03  min -0.30 | loud median +0.43, dynamic median +0.07
+  B min phase 21.0-22.05k      median +0.30  p10 -0.01  p90 +1.40  p99 +2.12  max +2.83  min -0.38 | loud median +0.44, dynamic median +0.08
+  C half min phase of B        median +0.12  p10 -0.01  p90 +1.00  p99 +1.31  max +2.24  min -0.15 | loud median +0.25, dynamic median +0.06
+  D LR4 80 Hz sum (all-pass)   median +2.30  p10 +0.25  p90 +4.40  p99 +5.61  max +5.69  min -1.06 | loud median +3.67, dynamic median +0.93
+  E 1st-order high-pass 5 Hz   median +0.05  p10 -0.01  p90 +0.21  p99 +0.50  max +0.52  min -0.11 | loud median +0.11, dynamic median +0.02
+  F EQ, minimum phase          median +2.38  p10 +0.16  p90 +4.43  p99 +5.55  max +5.68  min -0.72 | loud median +3.57, dynamic median +1.39
+  G EQ, linear phase           median +2.05  p10 +0.15  p90 +3.85  p99 +5.15  max +5.52  min -0.57 | loud median +3.20, dynamic median +1.54
+  EQ peaks above 'ideal peak + max|H|': minimum phase 0 % of tracks (worst -0.32 dB), linear phase 0 % (worst -0.48 dB)
+  A: guard set from the IDEAL peak; tracks still over, by margin: 0.1 dB 68 %, 1 dB 11 %, 2 dB 2 %, 3 dB 1 %, 4 dB 0 %
+  B: guard set from the IDEAL peak; tracks still over, by margin: 0.1 dB 71 %, 1 dB 11 %, 2 dB 4 %, 3 dB 0 %, 4 dB 0 %

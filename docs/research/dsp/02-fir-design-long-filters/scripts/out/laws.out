@@ -1,0 +1,20 @@
+#   A  | Kaiser-window (A-7.95)/14.36 | best Kaiser | DPSS | Kaiser-equiripple (A-13)/14.6 | minimax fit | Bellanger | Herrmann | harris A/22 | HFT248D
+  100 |    6.41 |   6.44 |   6.32 |    5.96 |    6.06 |    6.00 |    5.97 |   4.55 |  16.21
+  140 |    9.20 |   9.27 |   9.14 |    8.70 |    8.90 |    8.67 |    8.60 |   6.36 |  18.52
+  180 |   11.98 |  12.14 |  11.99 |   11.44 |   11.74 |   11.33 |   10.88 |   8.18 |  20.11
+  200 |   13.37 |  13.57 |  13.43 |   12.81 |   13.16 |   12.67 |   11.81 |   9.09 |  20.69
+  220 |   14.77 |  15.01 |  14.87 |   14.18 |   14.57 |   14.00 |   12.56 |  10.00 |  21.15
+  240 |   16.16 |  16.44 |  16.32 |   15.55 |   15.99 |   15.33 |   13.10 |  10.91 |  21.49
+  260 |   17.55 |  17.87 |  17.79 |   16.92 |   17.41 |   16.67 |   13.39 |  11.82 |  21.71
+# relaxed passband: delta_p = 1e-7, 1e-5 with delta_s at A; Kaiser equiripple estimate and Herrmann, Bellanger
+  A=140 dp=1e-07: Kaiser-est   8.70  Herrmann   8.60  Bellanger   8.67
+  A=140 dp=1e-05: Kaiser-est   7.33  Herrmann   7.37  Bellanger   7.33
+  A=200 dp=1e-07: Kaiser-est  10.75  Herrmann  10.74  Bellanger  10.67
+  A=200 dp=1e-05: Kaiser-est   9.38  Herrmann   9.47  Bellanger   9.33
+  A=260 dp=1e-07: Kaiser-est  12.81  Herrmann  12.88  Bellanger  12.67
+  A=260 dp=1e-05: Kaiser-est  11.44  Herrmann  11.56  Bellanger  11.33
+# what N = 1,048,559 buys at 705.6k (bin 0.67292 Hz) and N = 1,048,559 at 768k (bin 0.73243 Hz): df = D*bin
+  A=100: HFT248D  10.91 Hz | Kaiser   4.33 | minimax   4.08 | minimax dp=1e-7   4.93 | (48k family: HFT248D  11.87, Kaiser   4.72)
+  A=140: HFT248D  12.46 Hz | Kaiser   6.24 | minimax   5.99 | minimax dp=1e-7   5.85 | (48k family: HFT248D  13.56, Kaiser   6.79)
+  A=200: HFT248D  13.92 Hz | Kaiser   9.13 | minimax   8.85 | minimax dp=1e-7   7.24 | (48k family: HFT248D  15.15, Kaiser   9.94)
+  A=260: HFT248D  14.61 Hz | Kaiser  12.03 | minimax  11.72 | minimax dp=1e-7   8.62 | (48k family: HFT248D  15.90, Kaiser  13.09)

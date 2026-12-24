@@ -1,0 +1,23 @@
+(a) rate order | SNR | k | linear SNR with k, with k=1 | transitions per bit
+  DSD64 3 A 0.50 | 91.5 | 1.72 | 90.2 84.9 | 0.64
+  DSD64 5 A 0.50 | 121.1 | 1.71 | 119.5 114.2 | 0.64
+  DSD64 7 A 0.50 | 142.7 | 1.70 | 141.5 136.3 | 0.64
+  DSD64 9 A 0.45 | 159.0 | 1.75 | 157.9 152.4 | 0.66
+  DSD256 3 A 0.50 | 133.3 | 1.73 | 132.4 127.0 | 0.64
+  DSD256 5 A 0.50 | 186.7 | 1.71 | 185.7 180.4 | 0.64
+  DSD256 7 unstable
+  DSD256 9 unstable
+  DSD512 3 A 0.50 | 154.5 | 1.72 | 153.5 148.1 | 0.64
+  DSD512 5 A 0.50 | 220.2 | 1.71 | 218.8 213.5 | 0.64
+  DSD512 7 unstable
+  DSD512 9 unstable
+(b) stabilisers
+  reset 2: 110 events, noise after -151.5 dB
+  reset 3: 97 events, noise after -152.1 dB
+  reset 5: 68 events, noise after -152.1 dB
+  clamp 2: 870 events, noise after -151.8 dB
+  clamp 3: 665303 events, noise after -31.3 dB
+  clamp 5: 732011 events, noise after -30.4 dB
+(c) tones: d | DC 0 1e-4 1e-3 1e-2 : line over median / noise
+  0.0 | 12 / -158.0 27 / -153.3 27 / -153.4 13 / -153.4
+  0.3 | 11 / -151.4 12 / -151.2 13 / -151.1 13 / -151.1

@@ -1,0 +1,94 @@
+
+(c) fs = 705600, NOS ZOH + 2nd-order Butterworth at 60 kHz: noise at the analogue output re unshaped TPDF
+    design              output total dB   output in-band dB   H_inf dB   power gain dB
+    flat TPDF                      0.0                0.0       0.00           0.00
+    LS-opt FIR N=2               -10.0              -15.7      10.12           5.78
+    LS-opt FIR N=4               -10.5              -17.5      13.80           8.06
+    LS-opt FIR N=7               -10.6              -18.0      15.38           8.58
+    LS-opt FIR N=10              -10.6              -17.9      15.91           8.65
+    LS-opt FIR N=15              -10.6              -17.9      16.26           8.67
+
+(c) fs = 705600, NOS ZOH + 2nd-order Butterworth at 100 kHz: noise at the analogue output re unshaped TPDF
+    design              output total dB   output in-band dB   H_inf dB   power gain dB
+    flat TPDF                      0.0                0.0       0.00           0.00
+    LS-opt FIR N=2                -5.6               -9.4       8.77           4.38
+    LS-opt FIR N=4                -5.9              -10.8      11.90           6.09
+    LS-opt FIR N=7                -6.0              -11.3      13.30           6.50
+    LS-opt FIR N=10               -6.0              -11.2      13.79           6.56
+    LS-opt FIR N=15               -6.0              -11.2      14.12           6.58
+
+(c) fs = 705600, NOS ZOH + 2nd-order Butterworth at 200 kHz: noise at the analogue output re unshaped TPDF
+    design              output total dB   output in-band dB   H_inf dB   power gain dB
+    flat TPDF                      0.0                0.0       0.00           0.00
+    LS-opt FIR N=2                -1.6               -3.5       5.70           1.72
+    LS-opt FIR N=4                -1.7               -4.3       7.66           2.33
+    LS-opt FIR N=7                -1.7               -4.6       8.62           2.49
+    LS-opt FIR N=10               -1.7               -4.5       8.98           2.52
+    LS-opt FIR N=15               -1.7               -4.5       9.25           2.53
+
+(a) fs = 705600: LS-optimal FIR NTFs, W = 1 in band, delta above; cheapest reaching in-band <= -48.0 dB
+    N   delta     in-band dB  power gain dB  H_inf dB  ||h||_1   max|zero|
+    2   not reached
+    3    2.5e-07      -48.6         11.14     16.15     6.42   0.988589
+    4    7.9e-07      -49.1          8.48     12.39     5.28   0.979303
+    5    1.7e-06      -48.7          6.91     10.50     4.44   0.977914
+    6    1.7e-06      -48.6          5.97      9.28     4.30   0.989578
+    7    7.9e-07      -48.2          5.60      7.95     3.92   0.995902
+    8    7.9e-07      -48.5          5.67      8.21     4.05   0.995635
+   10    1.2e-06      -50.1          5.54      8.75     4.65   0.991752
+   12    2.5e-06      -49.0          4.85      8.11     4.46   0.988891
+   15    2.5e-06      -48.6          4.23      6.94     4.19   0.994866
+
+(a) fs = 768000: LS-optimal FIR NTFs, W = 1 in band, delta above; cheapest reaching in-band <= -48.0 dB
+    N   delta     in-band dB  power gain dB  H_inf dB  ||h||_1   max|zero|
+    2   not reached
+    3    1.7e-07      -49.8         11.08     16.08     6.37   0.990645
+    4    5.4e-07      -50.4          8.45     12.37     5.26   0.982578
+    5    1.7e-06      -48.0          6.70     10.26     4.35   0.979518
+    6    2.5e-06      -48.3          5.78      9.18     4.28   0.981617
+    7    1.7e-06      -48.4          5.18      8.22     4.01   0.992856
+    8    7.9e-07      -48.7          5.14      7.30     3.78   0.996312
+   10    1.2e-06      -49.0          5.06      7.88     4.24   0.994604
+   12    2.5e-06      -48.0          4.54      7.56     4.19   0.992012
+   15    3.6e-06      -48.7          4.03      7.18     4.21   0.991172
+
+(a) fs = 352800: LS-optimal FIR NTFs, W = 1 in band, delta above; cheapest reaching in-band <= -48.0 dB
+    N   delta     in-band dB  power gain dB  H_inf dB  ||h||_1   max|zero|
+    2   not reached
+    3   not reached
+    4    1.2e-07      -48.5         15.48     21.06    11.30   0.986202
+    5    3.7e-07      -49.3         12.57     17.02     9.09   0.978925
+    6    5.4e-07      -48.7         10.70     14.65     7.85   0.988327
+    7    2.5e-07      -48.8         10.53     13.72     7.36   0.994255
+    8    3.7e-07      -49.2         10.42     14.11     7.79   0.991876
+   10    1.2e-06      -48.2          9.02     12.77     7.29   0.987091
+   12    7.9e-07      -48.4          8.36     11.13     6.38   0.994561
+   15    1.2e-06      -49.1          8.19     11.73     6.95   0.991431
+
+(b) fs = 44100: LS-optimal FIR NTFs for the inverse hearing threshold (Terhardt, capped at 90 dB SPL)
+    out-of-band weight delta (relative to the in-band minimum of W) limits the gain above 20 kHz
+    N   delta_rel   thr-weighted dB  power gain dB  H_inf dB  ||h||_1
+    2      1e-03             -9.4          5.83     10.34     3.29
+    2      1e-01             -9.4          5.83     10.34     3.29
+    2      1e+00             -9.4          5.83     10.34     3.29
+    3      1e-03            -11.3          9.06     14.40     5.25
+    3      1e-01            -11.3          9.06     14.40     5.25
+    3      1e+00            -11.3          9.06     14.40     5.25
+    5      1e-03            -16.5         16.45     23.08    14.26
+    5      1e-01            -16.5         16.45     23.08    14.26
+    5      1e+00            -16.5         16.45     23.08    14.26
+    9      1e-03            -23.3         30.43     38.60    85.10
+    9      1e-01            -23.3         30.43     38.60    85.10
+    9      1e+00            -23.3         30.43     38.60    85.09
+   12      1e-03            -27.0         40.09     49.04   283.21
+   12      1e-01            -27.0         40.09     49.04   283.10
+   12      1e+00            -27.0         40.05     49.01   282.06
+   16      1e-03            -30.1         51.13     60.89  1108.27
+   16      1e-01            -30.1         50.98     60.74  1088.62
+   16      1e+00            -30.0         49.70     59.44   937.96
+   20      1e-03            -30.8         55.92     66.22  2047.43
+   20      1e-01            -30.7         54.43     64.57  1691.71
+   20      1e+00            -30.1         49.18     57.32   912.02
+   32      1e-03            -31.9         65.06     78.12  8055.97
+   32      1e-01            -31.2         55.12     65.89  2297.76
+   32      1e+00            -30.3         49.73     57.54  1152.29

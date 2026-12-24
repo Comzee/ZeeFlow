@@ -1,0 +1,15 @@
+norm: peak -0.00 dBFS, RMS -16.36 dBFS
+   rate -v: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+   rate -v -s: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+   rate -v -M: sample peak -0.01 dBFS, samples over full scale 0.0000 %
+   rate -v -b 90: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+lim: peak -0.00 dBFS, RMS -8.92 dBFS
+   rate -v: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+   rate -v -s: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+   rate -v -M: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+   rate -v -b 90: sample peak +0.00 dBFS, samples over full scale 0.0000 %
+clip: peak 0.00 dBFS, RMS -5.52 dBFS
+   rate -v: sample peak +0.51 dBFS, samples over full scale 4.9355 %
+   rate -v -s: sample peak +0.58 dBFS, samples over full scale 4.9334 %
+   rate -v -M: sample peak +1.09 dBFS, samples over full scale 4.7067 %
+   rate -v -b 90: sample peak +0.41 dBFS, samples over full scale 4.8670 %

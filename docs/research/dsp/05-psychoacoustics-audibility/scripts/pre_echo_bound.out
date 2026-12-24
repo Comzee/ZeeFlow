@@ -1,0 +1,35 @@
+A. Spectral route: peak ripple (dB) that an echo makes
+   echo re direct    one echo (Brunner's case): peak / dip      symmetric pair (linear-phase filter): peak
+   Brunner, mean of 12, piano         -13.2   +1.718479 / -2.144490 dB      +3.1524732 dB
+   Brunner, mean of 12, snare         -18.2   +1.007803 / -1.140274 dB      +1.9107356 dB
+   Brunner, best listener, piano      -21.5   +0.701703 / -0.763414 dB      +1.3509316 dB
+   Brunner, best listener, snare      -27.0   +0.379569 / -0.396917 dB      +0.7432429 dB
+   Dunn 1998, worst filter            -51.0   +0.024446 / -0.024515 dB      +0.0488229 dB
+   +-0.01 dB equiripple               -66.1   +0.004302 / -0.004304 dB      +0.0086026 dB
+   +-0.005 dB (Purifi's chip)         -73.0   +0.001944 / -0.001945 dB      +0.0038882 dB
+   225-tap, 0.006 dB p-p              -75.5   +0.001458 / -0.001458 dB      +0.0029159 dB
+   601-tap Kaiser                    -116.0   +0.000014 / -0.000014 dB      +0.0000275 dB
+   32,767-tap Kaiser                 -186.0   +0.000000 / -0.000000 dB      +0.0000000 dB
+   ripple of Dunn worst: 8 times smaller than the best listener's threshold ripple (0.38 dB)
+   ripple of +-0.01 dB: 44 times smaller than the best listener's threshold ripple (0.38 dB)
+   ripple of Purifi's chip: 98 times smaller than the best listener's threshold ripple (0.38 dB)
+   ripple of 601-tap Kaiser: 13786 times smaller than the best listener's threshold ripple (0.38 dB)
+
+B. Temporal route: click before a click at 45 dB SL, 75 % correct, dB re the later click (Feth and O'Malley fig. 3)
+     1 ms before: mean  -12.5 dB, most sensitive  -14.5 dB
+   1.5 ms before: mean  -22.0 dB, most sensitive  -23.0 dB
+     2 ms before: mean  -29.3 dB, most sensitive  -31.0 dB
+   2.5 ms before: mean  -33.0 dB, most sensitive  -34.0 dB
+     5 ms before: mean  -40.3 dB, most sensitive  -45.0 dB
+   (S5 at 5 ms is the converter's limit, not a threshold. A probe 45 dB down is at absolute threshold here.)
+   +-0.01 dB equiripple at 1.24 ms: -66.1 dB against a threshold of about -17 dB: 49 dB below it
+   225-tap at 1.26 ms: -75.5 dB against a threshold of about -17 dB: 58 dB below it
+   601-tap Kaiser at 0.85 ms: -116.0 dB against a threshold of about -12 dB: 104 dB below it
+
+How loud must the transient be for the echo merely to reach absolute threshold in quiet (no masking at all)?
+   echo -51 dB: transient at 51 dB sensation level
+   echo -66 dB: transient at 66 dB sensation level
+   echo -73 dB: transient at 73 dB sensation level
+   echo -116 dB: transient at 116 dB sensation level
+   echo -186 dB: transient at 186 dB sensation level
+Cross-check: Lagadec and Stockham's +-0.5 dB ripple gives echoes of -30.6 dB, audible at 40 ms; route B at 5 ms already reaches -34 to -45 dB.

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dsd-to-dsd"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "DSD to DSD: a new one-bit stream at any DSD rate with volume control, or the original bits with starts, pauses and ends that do not click"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
+dsp-from-dsd = { path = "../dsp-from-dsd" }
+num-complex = "0.4"
+
+[dev-dependencies]
+dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }
+dsp-dsd-follow = { path = "../dsp-dsd-follow" }
+dsp-dsd-meter = { path = "../dsp-dsd-meter" }
+dsp-level = { path = "../dsp-level" }

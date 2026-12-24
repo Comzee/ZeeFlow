@@ -1,0 +1,98 @@
+
+Upper octave of an 88.2k file: band [22.05, 44.1] kHz, B = 22.05 kHz, fH/B = 2.000
+   n=  1: 88.2000 <= fs <= inf kHz
+   n=  2: 44.1000 <= fs <= 44.1000 kHz (inverted)  zone width 0.0000 kHz (0.000 % of fs)
+
+Ultrasonic band of a 192k file: band [24, 96] kHz, B = 72 kHz, fH/B = 1.333
+   n=  1: 192.0000 <= fs <= inf kHz
+
+A 20-24 kHz strip: band [20, 24] kHz, B = 4 kHz, fH/B = 6.000
+   n=  1: 48.0000 <= fs <= inf kHz
+   n=  2: 24.0000 <= fs <= 40.0000 kHz (inverted)  zone width 16.0000 kHz (66.667 % of fs)
+   n=  3: 16.0000 <= fs <= 20.0000 kHz  zone width 4.0000 kHz (25.000 % of fs)
+   n=  4: 12.0000 <= fs <= 13.3333 kHz (inverted)  zone width 1.3333 kHz (11.111 % of fs)
+   n=  5: 9.6000 <= fs <= 10.0000 kHz  zone width 0.4000 kHz (4.167 % of fs)
+   n=  6: 8.0000 <= fs <= 8.0000 kHz (inverted)  zone width 0.0000 kHz (0.000 % of fs)
+
+Image band of 44.1k content around 705.6k (first DAC image): band [685.6, 725.6] kHz, B = 40 kHz, fH/B = 18.140
+   n=  1: 1451.2000 <= fs <= inf kHz
+   n=  2: 725.6000 <= fs <= 1371.2000 kHz (inverted)  zone width 645.6000 kHz (88.975 % of fs)
+   n=  3: 483.7333 <= fs <= 685.6000 kHz  zone width 201.8667 kHz (41.731 % of fs)
+   n=  4: 362.8000 <= fs <= 457.0667 kHz (inverted)  zone width 94.2667 kHz (25.983 % of fs)
+   n=  5: 290.2400 <= fs <= 342.8000 kHz  zone width 52.5600 kHz (18.109 % of fs)
+   n=  6: 241.8667 <= fs <= 274.2400 kHz (inverted)  zone width 32.3733 kHz (13.385 % of fs)
+   n=  7: 207.3143 <= fs <= 228.5333 kHz  zone width 21.2190 kHz (10.235 % of fs)
+   n=  8: 181.4000 <= fs <= 195.8857 kHz (inverted)  zone width 14.4857 kHz (7.986 % of fs)
+   n=  9: 161.2444 <= fs <= 171.4000 kHz  zone width 10.1556 kHz (6.298 % of fs)
+   n= 10: 145.1200 <= fs <= 152.3556 kHz (inverted)  zone width 7.2356 kHz (4.986 % of fs)
+   n= 11: 131.9273 <= fs <= 137.1200 kHz  zone width 5.1927 kHz (3.936 % of fs)
+   n= 12: 120.9333 <= fs <= 124.6545 kHz (inverted)  zone width 3.7212 kHz (3.077 % of fs)
+   n= 13: 111.6308 <= fs <= 114.2667 kHz  zone width 2.6359 kHz (2.361 % of fs)
+   n= 14: 103.6571 <= fs <= 105.4769 kHz (inverted)  zone width 1.8198 kHz (1.756 % of fs)
+   n= 15: 96.7467 <= fs <= 97.9429 kHz  zone width 1.1962 kHz (1.236 % of fs)
+   n= 16: 90.7000 <= fs <= 91.4133 kHz (inverted)  zone width 0.7133 kHz (0.786 % of fs)
+   n= 17: 85.3647 <= fs <= 85.7000 kHz  zone width 0.3353 kHz (0.393 % of fs)
+   n= 18: 80.6222 <= fs <= 80.6588 kHz (inverted)  zone width 0.0366 kHz (0.045 % of fs)
+
+FM IF example: band [10.6, 10.8] MHz, B = 0.2 MHz, fH/B = 54.000
+   n=  1: 21.6000 <= fs <= inf MHz
+   n=  2: 10.8000 <= fs <= 21.2000 MHz (inverted)  zone width 10.4000 MHz (96.296 % of fs)
+   n=  3: 7.2000 <= fs <= 10.6000 MHz  zone width 3.4000 MHz (47.222 % of fs)
+   n=  4: 5.4000 <= fs <= 7.0667 MHz (inverted)  zone width 1.6667 MHz (30.864 % of fs)
+   n=  5: 4.3200 <= fs <= 5.3000 MHz  zone width 0.9800 MHz (22.685 % of fs)
+   n=  6: 3.6000 <= fs <= 4.2400 MHz (inverted)  zone width 0.6400 MHz (17.778 % of fs)
+   n=  7: 3.0857 <= fs <= 3.5333 MHz  zone width 0.4476 MHz (14.506 % of fs)
+   n=  8: 2.7000 <= fs <= 3.0286 MHz (inverted)  zone width 0.3286 MHz (12.169 % of fs)
+   n=  9: 2.4000 <= fs <= 2.6500 MHz  zone width 0.2500 MHz (10.417 % of fs)
+   n= 10: 2.1600 <= fs <= 2.3556 MHz (inverted)  zone width 0.1956 MHz (9.053 % of fs)
+   n= 11: 1.9636 <= fs <= 2.1200 MHz  zone width 0.1564 MHz (7.963 % of fs)
+   n= 12: 1.8000 <= fs <= 1.9273 MHz (inverted)  zone width 0.1273 MHz (7.071 % of fs)
+   n= 13: 1.6615 <= fs <= 1.7667 MHz  zone width 0.1051 MHz (6.327 % of fs)
+   n= 14: 1.5429 <= fs <= 1.6308 MHz (inverted)  zone width 0.0879 MHz (5.698 % of fs)
+   n= 15: 1.4400 <= fs <= 1.5143 MHz  zone width 0.0743 MHz (5.159 % of fs)
+   n= 16: 1.3500 <= fs <= 1.4133 MHz (inverted)  zone width 0.0633 MHz (4.691 % of fs)
+   n= 17: 1.2706 <= fs <= 1.3250 MHz  zone width 0.0544 MHz (4.282 % of fs)
+   n= 18: 1.2000 <= fs <= 1.2471 MHz (inverted)  zone width 0.0471 MHz (3.922 % of fs)
+   n= 19: 1.1368 <= fs <= 1.1778 MHz  zone width 0.0409 MHz (3.601 % of fs)
+   n= 20: 1.0800 <= fs <= 1.1158 MHz (inverted)  zone width 0.0358 MHz (3.314 % of fs)
+   n= 21: 1.0286 <= fs <= 1.0600 MHz  zone width 0.0314 MHz (3.056 % of fs)
+   n= 22: 0.9818 <= fs <= 1.0095 MHz (inverted)  zone width 0.0277 MHz (2.822 % of fs)
+   n= 23: 0.9391 <= fs <= 0.9636 MHz  zone width 0.0245 MHz (2.609 % of fs)
+   n= 24: 0.9000 <= fs <= 0.9217 MHz (inverted)  zone width 0.0217 MHz (2.415 % of fs)
+   n= 25: 0.8640 <= fs <= 0.8833 MHz  zone width 0.0193 MHz (2.238 % of fs)
+   n= 26: 0.8308 <= fs <= 0.8480 MHz (inverted)  zone width 0.0172 MHz (2.074 % of fs)
+   n= 27: 0.8000 <= fs <= 0.8154 MHz  zone width 0.0154 MHz (1.923 % of fs)
+   n= 28: 0.7714 <= fs <= 0.7852 MHz (inverted)  zone width 0.0138 MHz (1.783 % of fs)
+   n= 29: 0.7448 <= fs <= 0.7571 MHz  zone width 0.0123 MHz (1.653 % of fs)
+   n= 30: 0.7200 <= fs <= 0.7310 MHz (inverted)  zone width 0.0110 MHz (1.533 % of fs)
+   n= 31: 0.6968 <= fs <= 0.7067 MHz  zone width 0.0099 MHz (1.420 % of fs)
+   n= 32: 0.6750 <= fs <= 0.6839 MHz (inverted)  zone width 0.0089 MHz (1.314 % of fs)
+   n= 33: 0.6545 <= fs <= 0.6625 MHz  zone width 0.0080 MHz (1.215 % of fs)
+   n= 34: 0.6353 <= fs <= 0.6424 MHz (inverted)  zone width 0.0071 MHz (1.122 % of fs)
+   n= 35: 0.6171 <= fs <= 0.6235 MHz  zone width 0.0064 MHz (1.035 % of fs)
+   n= 36: 0.6000 <= fs <= 0.6057 MHz (inverted)  zone width 0.0057 MHz (0.952 % of fs)
+   n= 37: 0.5838 <= fs <= 0.5889 MHz  zone width 0.0051 MHz (0.874 % of fs)
+   n= 38: 0.5684 <= fs <= 0.5730 MHz (inverted)  zone width 0.0046 MHz (0.801 % of fs)
+   n= 39: 0.5538 <= fs <= 0.5579 MHz  zone width 0.0040 MHz (0.731 % of fs)
+   n= 40: 0.5400 <= fs <= 0.5436 MHz (inverted)  zone width 0.0036 MHz (0.665 % of fs)
+   n= 41: 0.5268 <= fs <= 0.5300 MHz  zone width 0.0032 MHz (0.602 % of fs)
+   n= 42: 0.5143 <= fs <= 0.5171 MHz (inverted)  zone width 0.0028 MHz (0.542 % of fs)
+   n= 43: 0.5023 <= fs <= 0.5048 MHz  zone width 0.0024 MHz (0.485 % of fs)
+   n= 44: 0.4909 <= fs <= 0.4930 MHz (inverted)  zone width 0.0021 MHz (0.431 % of fs)
+   n= 45: 0.4800 <= fs <= 0.4818 MHz  zone width 0.0018 MHz (0.379 % of fs)
+   n= 46: 0.4696 <= fs <= 0.4711 MHz (inverted)  zone width 0.0015 MHz (0.329 % of fs)
+   n= 47: 0.4596 <= fs <= 0.4609 MHz  zone width 0.0013 MHz (0.282 % of fs)
+   n= 48: 0.4500 <= fs <= 0.4511 MHz (inverted)  zone width 0.0011 MHz (0.236 % of fs)
+   n= 49: 0.4408 <= fs <= 0.4417 MHz  zone width 0.0009 MHz (0.193 % of fs)
+   n= 50: 0.4320 <= fs <= 0.4327 MHz (inverted)  zone width 0.0007 MHz (0.151 % of fs)
+   n= 51: 0.4235 <= fs <= 0.4240 MHz  zone width 0.0005 MHz (0.111 % of fs)
+   n= 52: 0.4154 <= fs <= 0.4157 MHz (inverted)  zone width 0.0003 MHz (0.073 % of fs)
+   n= 53: 0.4075 <= fs <= 0.4077 MHz  zone width 0.0001 MHz (0.036 % of fs)
+   n= 54: 0.4000 <= fs <= 0.4000 MHz (inverted)  zone width 0.0000 MHz (0.000 % of fs)
+
+Where tones land:
+       30.0 kHz sampled at   44.1 kHz ->   14.100 kHz
+       24.1 kHz sampled at   44.1 kHz ->   20.000 kHz
+       40.0 kHz sampled at   48.0 kHz ->    8.000 kHz
+      704.6 kHz sampled at   44.1 kHz ->    1.000 kHz
+      700.0 kHz sampled at  705.6 kHz ->    5.600 kHz

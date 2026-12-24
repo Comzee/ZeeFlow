@@ -1,0 +1,21 @@
+# paired_echoes.py output (computed here)
+
+## Rule: ripple delta*cos(2 pi f tau) -> echoes of delta/2 at +-tau (linear phase); one echo of delta (minimum phase)
+  ripple +-0.2 dB -> delta 2.329e-02 -> each echo   -38.7 dB (pair), single echo   -32.7 dB
+  ripple +-0.035 dB -> delta 4.038e-03 -> each echo   -53.9 dB (pair), single echo   -47.9 dB
+  ripple +-0.01 dB -> delta 1.152e-03 -> each echo   -64.8 dB (pair), single echo   -58.8 dB
+  ripple +-0.005 dB -> delta 5.758e-04 -> each echo   -70.8 dB (pair), single echo   -64.8 dB
+  ripple +-0.002 dB -> delta 2.303e-04 -> each echo   -78.8 dB (pair), single echo   -72.8 dB
+  ripple +-0.001 dB -> delta 1.151e-04 -> each echo   -84.8 dB (pair), single echo   -78.8 dB
+  ripple +-0.0001 dB -> delta 1.151e-05 -> each echo  -104.8 dB (pair), single echo   -98.8 dB
+  ripple +-1e-05 dB -> delta 1.151e-06 -> each echo  -124.8 dB (pair), single echo  -118.8 dB
+  ripple +-1.5e-07 dB -> delta 1.727e-08 -> each echo  -161.3 dB (pair), single echo  -155.3 dB
+
+## Probe measurements (9-tap Dolph-Chebyshev 140 dB probe at 44.1k; residual = output - (same phase, unit magnitude to 22.05k); below about -160 dB is the method's floor)
+  Parks-McClellan 225 taps @88.2k, weights for 0.01/120 ripple(0-20k) +2.21e-05/-1.74e-02 dB | largest residual: pre   -66.0 dB at   -1.24 ms; post   -66.0 dB at   +1.24 ms
+    same, minimum phase                                (min-phase vs ripple-free min-phase) | largest residual: pre   -76.1 dB at   -0.16 ms; post   -60.0 dB at   +1.25 ms
+  Parks-McClellan 227 taps @88.2k, equal weights       ripple(0-20k) +6.42e-04/-1.55e-06 dB | largest residual: pre   -88.8 dB at   -1.27 ms; post   -88.8 dB at   +1.27 ms
+  Kaiser windowed sinc 100 dB, 277 taps @88.2k         ripple(0-20k) +9.51e-05/-7.40e-05 dB | largest residual: pre  -124.3 dB at   -1.58 ms; post  -124.3 dB at   +1.58 ms
+    same, minimum phase                                (min-phase vs ripple-free min-phase) | largest residual: pre  -136.6 dB at   -0.16 ms; post  -120.3 dB at   +1.58 ms
+  Kaiser windowed sinc 150 dB, 427 taps @88.2k         ripple(0-20k) +3.06e-07/-3.74e-07 dB | largest residual: pre  -161.2 dB at   -0.53 ms; post  -161.2 dB at   +0.53 ms
+    same, minimum phase                                (min-phase vs ripple-free min-phase) | largest residual: pre  -192.8 dB at   -0.16 ms; post  -176.7 dB at   +2.44 ms

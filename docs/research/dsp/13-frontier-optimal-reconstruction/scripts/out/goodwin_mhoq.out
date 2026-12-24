@@ -1,0 +1,19 @@
+Part 1, full-range white input, no dither (paper Fig. 12, read off: 3 bit 1.6 .9 .22 .15 .13; 4 bit 1.27 .85 .16 .12 .11; 5 bit 1.33 .49 .13 .11 .10)
+  3 bit  N=0:   1.411  N=1:   1.122  N=2:   0.185  N=3:   0.142  N=4:   0.128   gain N=1->4  9.41 dB; loop input outside the levels at N=1: 20 %
+  4 bit  N=0:   1.391  N=1:   0.602  N=2:   0.134  N=3:   0.114  N=4:   0.105   gain N=1->4  7.57 dB; loop input outside the levels at N=1: 10 %
+  5 bit  N=0:   1.306  N=1:   0.335  N=2:   0.118  N=3:   0.101  N=4:   0.092   gain N=1->4  5.60 dB; loop input outside the levels at N=1: 5 %
+Part 1, full-range white input, TPDF dither (paper Fig. 13, read off: 3 bit 3.7 2.05 .42 .28 .25; 4 bit 3.9 2.85 .6 .3 .28; 5 bit 4.3 2.25 1.3 .3 .25)
+  3 bit  N=0:   3.664  N=1:   1.941  N=2:   0.358  N=3:   0.284  N=4:   0.265   gain N=1->4  8.65 dB; loop input outside the levels at N=1: 24 %
+  4 bit  N=0:   3.756  N=1:   2.069  N=2:   0.341  N=3:   0.268  N=4:   0.254   gain N=1->4  9.10 dB; loop input outside the levels at N=1: 14 %
+  5 bit  N=0:   3.801  N=1:   1.535  N=2:   0.309  N=3:   0.269  N=4:   0.253   gain N=1->4  7.82 dB; loop input outside the levels at N=1: 8 %
+Part 2, input range reduced by 2 LSB at each end, no dither
+  4 bit  N=1:  0.0996  N=2:  0.0879  N=3:  0.0853  N=4:  0.0801   gain N=1->4  0.95 dB; outside 1.0 %
+  5 bit  N=1:  0.0956  N=2:  0.0830  N=3:  0.0807  N=4:  0.0777   gain N=1->4  0.90 dB; outside 0.5 %
+Part 3, levels 0..15, sine about 7.5, 3 Hz at 44.1 kHz, one period; mean e^2 in dB re 1/12 LSB^2
+  A = 8.00  N=1:  11.33  N=2:  11.20  N=3:  11.21   gain N=1->3  0.13 dB; outside at N=1 25.4 %
+  A = 7.75  N=1:   5.71  N=2:   5.10  N=3:   5.12   gain N=1->3  0.60 dB; outside at N=1 18.8 %
+  A = 7.50  N=1:   4.43  N=2:   1.09  N=3:   1.11   gain N=1->3  3.32 dB; outside at N=1 12.1 %
+  A = 7.25  N=1:   1.81  N=2:   0.31  N=3:   0.27   gain N=1->3  1.54 dB; outside at N=1 6.0 %
+  A = 7.00  N=1:   1.02  N=2:  -0.06  N=3:  -0.06   gain N=1->3  1.08 dB; outside at N=1 4.0 %
+  A = 6.00  N=1:   0.11  N=2:  -0.44  N=3:  -0.47   gain N=1->3  0.58 dB; outside at N=1 1.1 %
+  A = 5.00  N=1:  -0.14  N=2:  -0.51  N=3:  -0.65   gain N=1->3  0.51 dB; outside at N=1 0.9 %

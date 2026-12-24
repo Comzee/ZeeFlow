@@ -1,0 +1,30 @@
+24-bit output words at 705.6 kHz, 1 kHz tone at -6 dBFS, TPDF; zeros over 0-20 kHz
+   order 16, theory for white TPDF error: whole 0-20 kHz   -368.7 dBFS, as sampled at the four frequencies   -369.1; whole error rms -117.2; mean log|NTF| -0.0000 dB
+   order 16, direct form,   53 bits: in band   -264.8 dBFS; whole error rms -117.1, peak -105.9 dBFS; largest output 0.500
+   order 16, direct form,  113 bits: in band   -367.9 dBFS; whole error rms -117.2, peak -104.5 dBFS; largest output 0.500
+   order 16, direct form,  256 bits: in band   -367.9 dBFS; whole error rms -117.2, peak -104.5 dBFS; largest output 0.500
+   order 16, cascade    ,   53 bits: in band   -349.5 dBFS; whole error rms -117.2, peak -106.2 dBFS; largest output 0.500
+   order 16, cascade    ,  113 bits: in band   -367.9 dBFS; whole error rms -117.2, peak -104.5 dBFS; largest output 0.500
+   order 16, cascade    ,  256 bits: in band   -367.9 dBFS; whole error rms -117.2, peak -104.5 dBFS; largest output 0.500
+   order 44, theory for white TPDF error: whole 0-20 kHz   -622.4 dBFS, as sampled at the four frequencies   -621.5; whole error rms  -90.8; mean log|NTF| -0.0000 dB
+   order 44, direct form,  212 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, direct form,  256 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, direct form,  384 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, direct form,  512 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, cascade    ,  212 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, cascade    ,  256 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, cascade    ,  384 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 44, cascade    ,  512 bits: in band   -626.8 dBFS; whole error rms  -90.7, peak  -78.3 dBFS; largest output 0.500
+   order 84, theory for white TPDF error: whole 0-20 kHz  -1045.0 dBFS, as sampled at the four frequencies  -1043.0; whole error rms  -39.4; mean log|NTF| -0.0000 dB
+   order 84, direct form,  113 bits: diverges
+   order 84, direct form,  212 bits: in band    -66.8 dBFS; whole error rms  -39.4, peak  -27.0 dBFS; largest output 0.532
+   order 84, direct form,  256 bits: in band   -330.9 dBFS; whole error rms  -39.4, peak  -28.0 dBFS; largest output 0.535
+   order 84, direct form,  384 bits: in band  -1042.5 dBFS; whole error rms  -39.4, peak  -26.9 dBFS; largest output 0.535
+   order 84, direct form,  512 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536
+   order 84, direct form,  768 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536
+   order 84, cascade    ,  113 bits: in band   -705.5 dBFS; whole error rms  -39.3, peak  -27.8 dBFS; largest output 0.537
+   order 84, cascade    ,  212 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536
+   order 84, cascade    ,  256 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536
+   order 84, cascade    ,  384 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536
+   order 84, cascade    ,  512 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536
+   order 84, cascade    ,  768 bits: in band  -1040.6 dBFS; whole error rms  -39.3, peak  -27.6 dBFS; largest output 0.536

@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""zf-update: put a new image on a running target over the network. The board's half is zf-slot; README.md has the picture.
+
+  zf-update --settings FILE verify IMAGE.slot.vfat     look at the image file here; contacts nothing
+  zf-update --settings FILE status                     what the target runs, and which slot is the committed one
+  zf-update --settings FILE push IMAGE.slot.vfat       write it to the free slot, start it once, check it, make it the committed one
+                            push ... --no-commit       stop before the last step, so that you can listen: you have the 5 minutes of the trial
+  zf-update --settings FILE commit IMAGE.slot.vfat     the last step after --no-commit
+  zf-update --settings FILE select 2|3 IMAGE           start the other slot once and make it the committed one, without writing: the way back
+                                                       to the last image (give the file it was written from)
+  zf-update --settings FILE rescue                     start the rescue system once; `ssh root@TARGET reboot` goes back
+
+A new image that does not start, does not answer or fails its check is never committed: the target returns to the old one by itself.
+Needs ssh and mtools. Exit: 0 done, 1 refused or failed (the text says what the target runs now).
+"""
+import argparse
+import gzip
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+SLOT = "/usr/bin/zf-slot"
+
+
+class Fail(Exception):
+    pass
+
+
+def say(text):
+    print("zf-update: " + text, flush=True)
+
+
+def shell_values(path, names):
+    """the settings file is shell: let a shell read it"""
+    r = subprocess.run(["bash", "-c", 'set -a; . "$1" && shift && for n; do printf "%s\\0" "${!n}"; done', "-", os.path.abspath(path), *names],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Fail(f"cannot read {path}: {r.stderr.strip()}")
+    return dict(zip(names, r.stdout.split("\0")))
+
+
+def check_image(path, board):
+    """The image file, before anything is sent: right size, every file as its list says, for this board, nothing that is not ours to write."""
+    size = int(shell_values(os.path.join(HERE, "layout.conf"), ["SLOT_MIB"])["SLOT_MIB"]) << 20
+    with open(path, "rb") as f:
+        data = f.read(size + 1)
+    if len(data) != size:
+        raise Fail(f"{path} is not a slot image ({size >> 20} MiB). The .card.img is for the card itself, not for an update")
+    env = dict(os.environ, MTOOLS_SKIP_CHECK="1")
+    with tempfile.TemporaryDirectory() as d:
+        if subprocess.run(["mcopy", "-s", "-n", "-i", path, "::*", d], capture_output=True, env=env).returncode != 0:
+            raise Fail(f"{path} holds no FAT file system that can be read")
+        files = {n: open(os.path.join(d, n), "rb").read() if os.path.isfile(os.path.join(d, n)) else None for n in os.listdir(d)}
+    text = (files.pop("target.txt", None) or b"").decode(errors="replace").splitlines()
+    info = dict(ln.split("=", 1) for ln in text if "=" in ln and not ln.startswith("file="))
+    listed = {}
+    for ln in text:
+        if ln.startswith("file="):
+            name, length, sha = ln[5:].rsplit(" ", 2)
+            listed[name] = (int(length), sha)
+    if not listed or listed != {n: (len(b), hashlib.sha256(b).hexdigest()) for n, b in files.items() if b is not None} or None in files.values():
+        raise Fail(f"{path}: its files are not as its list target.txt says")
+    # files with which the firmware would rewrite the board's bootloader, and the one that chooses the partition
+    bad = [n for n in files if re.match(r"(pieeprom|recovery|vl805|bootcode|autoboot|bootconf)", n, re.I)]
+    if bad:
+        raise Fail(f"{path} holds {bad[0]}: a slot image never does")
+    if info.get("role") != "live" or info.get("board") != board:
+        raise Fail(f"{path} is a {info.get('role')} image for {info.get('board')}, and the settings say {board}")
+    return data, hashlib.sha256(data).hexdigest(), info
+
+
+class Target:
+    def __init__(self, conf):
+        self.name = conf["TARGET"]
+        self.argv = ["ssh", "-i", conf["SSH_KEY"], "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                     "-o", "UserKnownHostsFile=" + os.path.join(conf["HOST_KEYS"], "known_hosts"), "-o", "HostKeyAlias=" + conf["HOSTNAME"],
+                     "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", "root@" + self.name]
+
+    def run(self, command, data=None, timeout=60):
+        try:
+            r = subprocess.run([*self.argv, command], input=data, capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return 255, "no answer"
+        return r.returncode, (r.stdout + r.stderr).decode(errors="replace").strip()
+
+    def must(self, command, data=None, timeout=60):
+        rc, out = self.run(command, data, timeout)
+        if rc != 0:
+            raise Fail(f"{self.name}: {out or 'ssh ended with ' + str(rc)}")
+        return out
+
+    def status(self):
+        rc, out = self.run(SLOT + " status", timeout=30)
+        return dict(ln.split("=", 1) for ln in out.splitlines() if "=" in ln) if rc == 0 else None
+
+    def must_status(self):
+        s = self.status()
+        if s is None:
+            raise Fail(f"{self.name} does not answer: {self.run(SLOT + ' status', timeout=30)[1]}")
+        return s
+
+    def restart(self, command, before):
+        """a command that restarts the target; returns the status after the restart. A Pi can be back sooner than ssh notices that it was gone:
+        the start's own number tells."""
+        rc, out = self.run(command, timeout=120)
+        if "refused:" in out:
+            raise Fail(f"{self.name}: {out}")
+        end = time.time() + 180
+        while time.time() < end:
+            s = self.status()
+            if s and s["boot"] != before["boot"]:
+                return s
+            time.sleep(3)
+        raise Fail(f"{self.name} did not come back within 3 minutes. The committed slot {before['committed']} is unchanged: switch the power off and on")
+
+
+def trial(target, slot, sha, before, commit):
+    say(f"starting slot {slot} once")
+    s = target.restart(f"{SLOT} select {slot} {sha}", before)
+    if s["running"] != str(slot):
+        raise Fail(f"slot {slot} did not start: {target.name} is back on partition {s['running']} ({s['image']} {s['version']})")
+    say(f"slot {slot} answers: {s['image']} {s['version']}")
+    if commit:
+        do_commit(target, slot, sha)
+    else:
+        say("not committed. Listen, then run `commit` with the same file; without it the target goes back to the old image in 5 minutes")
+
+
+def do_commit(target, slot, sha):
+    # the programs start a moment after SSH does
+    for left in (4, 3, 2, 1, 0):
+        rc, out = target.run(f"{SLOT} commit {slot} {sha}", timeout=60)
+        if rc == 0:
+            say(f"slot {slot} is now the committed one")
+            return
+        if left:
+            time.sleep(3)
+    raise Fail(f"not committed: {out}. The target goes back to the old image by itself when the trial's 5 minutes are over")
+
+
+def main():
+    p = argparse.ArgumentParser(prog="zf-update", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--settings", required=True)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    for n in ("status", "rescue"):
+        sub.add_parser(n)
+    for n in ("verify", "push", "commit"):
+        sub.add_parser(n).add_argument("image")
+    sub.choices["push"].add_argument("--no-commit", action="store_true")
+    s = sub.add_parser("select")
+    s.add_argument("slot", choices=("2", "3"))
+    s.add_argument("image")
+    a = p.parse_args()
+
+    conf = shell_values(a.settings, ["BOARD", "HOSTNAME", "HOST_KEYS", "SSH_KEY", "TARGET"])
+    if "image" in a:
+        data, sha, info = check_image(a.image, conf["BOARD"])
+        say(f"{a.image}: {info['name']} {info['version']}, every file as listed, sha256 {sha}")
+    if a.cmd == "verify":
+        return
+    target = Target(conf)
+    now = target.must_status()
+    if now["board"] != conf["BOARD"]:
+        raise Fail(f"{target.name} is a {now['board']}, and the settings say {conf['BOARD']}")
+    if a.cmd == "status":
+        print("\n".join(f"{k}={v}" for k, v in now.items() if k != "boot"))
+    elif a.cmd == "rescue":
+        now = target.restart(SLOT + " rescue", now)
+        say(f"{target.name} runs {now['image']} from partition {now['running']}")
+    elif a.cmd == "push":
+        slot = 2 if now["committed"] != "2" and now["running"] != "2" else 3
+        say(f"{target.name} runs {now['image']} {now['version']} from partition {now['running']}; writing slot {slot}")
+        target.must(f"{SLOT} write {slot} {sha}", gzip.compress(data, 1), timeout=900)
+        trial(target, slot, sha, now, not a.no_commit)
+    elif a.cmd == "select":
+        trial(target, int(a.slot), sha, now, True)
+    elif a.cmd == "commit":
+        do_commit(target, now["running"], sha)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Fail, OSError) as e:
+        sys.exit(f"zf-update: {e}")

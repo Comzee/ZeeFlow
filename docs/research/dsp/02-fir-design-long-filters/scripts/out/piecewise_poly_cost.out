@@ -1,0 +1,18 @@
+# 1. pieces per side M, degree L, separate taps T per side; multiplications per output sample at x16
+  C1               260 dB,   12189 taps: M = 21, L = 10, T = 96: 327 coefficients; per output 42.9 multiplications, 22 accumulator additions of 155 bits; polyphase 762
+      best by degree (coefficients, M): L=6: 859, 109; L=8: 456, 40; L=10: 327, 21
+  C1N              260 dB,    6095 taps: M = 17, L = 10, T = 96: 283 coefficients; per output 18.7 multiplications, 11 accumulator additions of 143 bits; polyphase 381
+      best by degree (coefficients, M): L=6: 719, 89; L=8: 393, 33; L=10: 283, 17
+  14.64 Hz width   260 dB,  860099 taps: M = 44, L = 10, T = 96: 580 coefficients; per output 74.5 multiplications, 22 accumulator additions of 222 bits; polyphase 53756
+      best by degree (coefficients, M): L=8: 852, 84; L=10: 580, 44
+  14.64 Hz width   200 dB,  652243 taps: M = 26, L = 10, T = 32: 318 coefficients; per output 41.8 multiplications, 22 accumulator additions of 215 bits; polyphase 40765
+      best by degree (coefficients, M): L=6: 691, 85; L=8: 428, 44; L=10: 318, 26
+# 2. stopband of the kernel rebuilt from its pieces
+  C1260.0: stopband -260.1 dB, passband -259.9 dB
+  C1N260.0: stopband -260.0 dB, passband -260.1 dB
+  14.64 Hz width 260.0: stopband -260.4 dB, passband -261.0 dB
+# 3. accumulators in double: (moving sum)^(L+1), numerator first, then L+1 running sums; error re output rms, dB
+  piece length   1000, degree 2: after 0.1 / 1 / 5.9 s at 705.6 kHz  -213.8 /  -156.6 /  -118.7
+  piece length   1000, degree 4: after 0.1 / 1 / 5.9 s at 705.6 kHz  -141.5 /   -66.7 /    13.1
+  piece length 100000, degree 2: after 0.1 / 1 / 5.9 s at 705.6 kHz  -297.7 /  -243.1 /  -201.0
+  piece length 100000, degree 4: after 0.1 / 1 / 5.9 s at 705.6 kHz  -299.4 /  -229.7 /  -178.8

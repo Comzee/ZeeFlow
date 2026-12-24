@@ -1,0 +1,120 @@
+
+=== 44100->48001 HQ precision=20 passband_end=0.913744 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=409 Fc=0.4784359 beta=13.7112 rho=0.5 scale=1)
+fir_len=409 dft_length=2048 Fp=0.913744 Fs=1 Fn=2 att=132.453 2/1
+make_lpf(n=30719 Fc=0.0004438127 beta=14.0586 rho=0.75 scale=2048)
+fir_len=15 phases=2048 coef_interp=1 size=246k
+1.08846: >>0 2/1 1/1.83746 1/1 (0)
+engine=cr32
+
+=== 44100->48001 VHQ precision=28 passband_end=0.911328 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=553 Fc=0.4778321 beta=19.1112 rho=0.5 scale=1)
+fir_len=553 dft_length=2048 Fp=0.911328 Fs=1 Fn=2 att=180.618 2/1
+make_lpf(n=5119 Fc=0.003419469 beta=19.6063 rho=0.75 scale=256)
+fir_len=20 phases=256 coef_interp=3 size=164k
+1.08846: >>0 2/1 1/1.83746 1/1 (1)
+engine=cr64
+
+=== 44100->48001 32b precision=32 passband_end=0.910502 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=625 Fc=0.4776255 beta=21.8309 rho=0.5 scale=1)
+fir_len=625 dft_length=4096 Fp=0.910502 Fs=1 Fn=2 att=204.7 2/1
+make_lpf(n=11263 Fc=0.001677568 beta=22.3547 rho=0.75 scale=512)
+fir_len=22 phases=512 coef_interp=3 size=360k
+1.08846: >>0 2/1 1/1.83746 1/1 (1)
+engine=cr64
+
+=== 44100->44104.409999999996 HQ precision=20 passband_end=0.913744 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=409 Fc=0.4784359 beta=13.7112 rho=0.5 scale=1)
+fir_len=409 dft_length=2048 Fp=0.913744 Fs=1 Fn=2 att=132.453 2/1
+make_lpf(n=30719 Fc=0.0004438127 beta=14.0586 rho=0.75 scale=2048)
+fir_len=15 phases=2048 coef_interp=1 size=246k
+1.0001: >>0 2/1 1/1.9998 1/1 (0)
+engine=cr32
+
+=== 44100->44104.409999999996 VHQ precision=28 passband_end=0.911328 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=553 Fc=0.4778321 beta=19.1112 rho=0.5 scale=1)
+fir_len=553 dft_length=2048 Fp=0.911328 Fs=1 Fn=2 att=180.618 2/1
+make_lpf(n=5119 Fc=0.003419469 beta=19.6063 rho=0.75 scale=256)
+fir_len=20 phases=256 coef_interp=3 size=164k
+1.0001: >>0 2/1 1/1.9998 1/1 (1)
+engine=cr64
+
+=== 44100->44104.409999999996 32b precision=32 passband_end=0.910502 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=625 Fc=0.4776255 beta=21.8309 rho=0.5 scale=1)
+fir_len=625 dft_length=4096 Fp=0.910502 Fs=1 Fn=2 att=204.7 2/1
+make_lpf(n=11263 Fc=0.001677568 beta=22.3547 rho=0.75 scale=512)
+fir_len=22 phases=512 coef_interp=3 size=360k
+1.0001: >>0 2/1 1/1.9998 1/1 (1)
+engine=cr64
+
+=== 48000->705600 HQ precision=20 passband_end=0.913744 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=429 Fc=0.4784359 beta=14.3832 rho=0.5 scale=1)
+fir_len=429 dft_length=2048 Fp=0.913744 Fs=1 Fn=2 att=138.474 2/1
+make_lpf(n=4409 Fc=0.003091593 beta=14.0586 rho=0.75 scale=294)
+fir_len=15 phases=294 coef_interp=0 size=17.6k
+make_lpf(n=57 Fc=0.2470661 beta=14.7533 rho=0.5 scale=1)
+fir_len=57 dft_length=1024 Fp=0.248638 Fs=1.72789 Fn=4 att=138.474 4/1
+14.7: >>0 2/1 294/160 4/1 (0)
+engine=cr32
+
+=== 48000->705600 VHQ precision=28 passband_end=0.911328 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=573 Fc=0.4778321 beta=19.7898 rho=0.5 scale=1)
+fir_len=573 dft_length=2048 Fp=0.911328 Fs=1 Fn=2 att=186.639 2/1
+make_lpf(n=2939 Fc=0.005954994 beta=19.6063 rho=0.75 scale=147)
+fir_len=20 phases=147 coef_interp=0 size=23.5k
+make_lpf(n=73 Fc=0.246984 beta=20.2959 rho=0.5 scale=1)
+fir_len=73 dft_length=1024 Fp=0.24798 Fs=1.72789 Fn=4 att=186.639 4/1
+14.7: >>0 2/1 147/80 4/1 (1)
+engine=cr64
+
+=== 48000->705600 32b precision=32 passband_end=0.910502 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=645 Fc=0.4776255 beta=22.5127 rho=0.5 scale=1)
+fir_len=645 dft_length=4096 Fp=0.910502 Fs=1 Fn=2 att=210.721 2/1
+make_lpf(n=3233 Fc=0.005842958 beta=22.3547 rho=0.75 scale=147)
+fir_len=22 phases=147 coef_interp=0 size=25.9k
+make_lpf(n=81 Fc=0.2469558 beta=23.037 rho=0.5 scale=1)
+fir_len=81 dft_length=1024 Fp=0.247756 Fs=1.72789 Fn=4 att=210.721 4/1
+14.7: >>0 2/1 147/80 4/1 (1)
+engine=cr64
+
+=== 44100->768007.68 HQ precision=20 passband_end=0.913744 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=429 Fc=0.4784359 beta=14.3832 rho=0.5 scale=1)
+fir_len=429 dft_length=2048 Fp=0.913744 Fs=1 Fn=2 att=138.474 2/1
+make_lpf(n=30719 Fc=0.0004438127 beta=14.0586 rho=0.75 scale=2048)
+fir_len=15 phases=2048 coef_interp=1 size=246k
+make_lpf(n=57 Fc=0.2475235 beta=14.7533 rho=0.5 scale=1)
+fir_len=57 dft_length=1024 Fp=0.209873 Fs=1.77031 Fn=4 att=138.474 4/1
+17.4151: >>0 2/1 1/0.45937 4/1 (0)
+engine=cr32
+
+=== 44100->768007.68 VHQ precision=28 passband_end=0.911328 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=573 Fc=0.4778321 beta=19.7898 rho=0.5 scale=1)
+fir_len=573 dft_length=2048 Fp=0.911328 Fs=1 Fn=2 att=186.639 2/1
+make_lpf(n=5119 Fc=0.003419469 beta=19.6063 rho=0.75 scale=256)
+fir_len=20 phases=256 coef_interp=3 size=164k
+make_lpf(n=73 Fc=0.2474542 beta=20.2959 rho=0.5 scale=1)
+fir_len=73 dft_length=1024 Fp=0.209319 Fs=1.77031 Fn=4 att=186.639 4/1
+17.4151: >>0 2/1 1/0.45937 4/1 (1)
+engine=cr64
+
+=== 44100->768007.68 32b precision=32 passband_end=0.910502 phase=50 flags=0x80000000
+arch: 12488 48g 88 L
+make_lpf(n=645 Fc=0.4776255 beta=22.5127 rho=0.5 scale=1)
+fir_len=645 dft_length=4096 Fp=0.910502 Fs=1 Fn=2 att=210.721 2/1
+make_lpf(n=11263 Fc=0.001677568 beta=22.3547 rho=0.75 scale=512)
+fir_len=22 phases=512 coef_interp=3 size=360k
+make_lpf(n=81 Fc=0.2474304 beta=23.037 rho=0.5 scale=1)
+fir_len=81 dft_length=1024 Fp=0.209129 Fs=1.77031 Fn=4 att=210.721 4/1
+17.4151: >>0 2/1 1/0.45937 4/1 (1)
+engine=cr64

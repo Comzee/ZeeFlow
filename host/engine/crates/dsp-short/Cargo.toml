@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-short"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Short upsampling filters: half-bands that keep the source samples, filters shaped for little ringing, and interpolators"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+rustfft = "6.4"
+
+[dev-dependencies]
+dsp-convolver = { path = "../dsp-convolver" }

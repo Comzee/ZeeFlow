@@ -1,0 +1,13 @@
+N=1000 2NW=40: eigenvalues in (0.001,1-0.001) =   8; Landau-Widom    6.8; count > 0.5 = 40
+N=1000 2NW=40: eigenvalues in (1e-06,1-1e-06) =  16; Landau-Widom   13.5; count > 0.5 = 40
+N=1000 2NW=40: eigenvalues in (1e-10,1-1e-10) =  24; Landau-Widom   22.6; count > 0.5 = 40
+N=2000 2NW=100: eigenvalues in (0.001,1-0.001) =  10; Landau-Widom    8.0; count > 0.5 = 100
+N=2000 2NW=100: eigenvalues in (1e-06,1-1e-06) =  18; Landau-Widom   16.1; count > 0.5 = 100
+N=2000 2NW=100: eigenvalues in (1e-10,1-1e-10) =  28; Landau-Widom   26.8; count > 0.5 = 100
+N=4000 2NW=200: eigenvalues in (0.001,1-0.001) =  12; Landau-Widom    9.0; count > 0.5 = 200
+N=4000 2NW=200: eigenvalues in (1e-06,1-1e-06) =  20; Landau-Widom   18.0; count > 0.5 = 200
+N=4000 2NW=200: eigenvalues in (1e-10,1-1e-10) =  32; Landau-Widom   30.1; count > 0.5 = 200
+3-min track, W=20 kHz: 2WT = 7.200e+06; transition-region dimensions at alpha=1e-05: 39.5
+3-min track, W=20 kHz: 2WT = 7.200e+06; transition-region dimensions at alpha=1e-10: 79.0
+3-min track, W=20 kHz: 2WT = 7.200e+06; transition-region dimensions at alpha=1e-15: 118.5
+0.99 s 157456 KB

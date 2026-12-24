@@ -1,0 +1,13 @@
+1. rms error against the ideal interpolation of the words, dBFS (noise share of the transition, then by word)
+   Light                              edge 90.701 %  share  -24.5 dB | 16-bit TPDF  -120.8  24-bit TPDF  -169.0  32-bit TPDF  -217.1
+   Standard                           edge 98.090 %  share  -31.3 dB | 16-bit TPDF  -127.7  24-bit TPDF  -175.8  32-bit TPDF  -224.0
+   60,033 taps, -990 class            edge 98.090 %  share  -33.8 dB | 16-bit TPDF  -130.1  24-bit TPDF  -178.3  32-bit TPDF  -226.4
+   Intense                            edge 99.438 %  share  -36.6 dB | 16-bit TPDF  -132.9  24-bit TPDF  -181.1  32-bit TPDF  -229.3
+   2^20 taps, same depth as Intense   edge 99.965 %  share  -48.6 dB | 16-bit TPDF  -145.0  24-bit TPDF  -193.1  32-bit TPDF  -241.3
+2. rounding error of the word itself, rms
+   sine at    0 dBFS: 24-bit plain  -149.2 ( -146.2 re signal) | 24-bit TPDF  -144.5 ( -141.5 re signal) | 32-bit float  -156.8 ( -153.8 re signal) | 32-bit TPDF  -192.7 ( -189.7 re signal)
+   sine at  -20 dBFS: 24-bit plain  -149.3 ( -126.3 re signal) | 24-bit TPDF  -144.5 ( -121.5 re signal) | 32-bit float  -175.3 ( -152.3 re signal) | 32-bit TPDF  -192.7 ( -169.6 re signal)
+   sine at  -60 dBFS: 24-bit plain  -149.4 (  -86.4 re signal) | 24-bit TPDF  -144.5 (  -81.5 re signal) | 32-bit float  -215.2 ( -152.2 re signal) | 32-bit TPDF  -192.7 ( -129.6 re signal)
+   24-bit TPDF file, volume -40 dB in wide arithmetic before the filter: noise -184.5 dBFS, still 141.5 dB under the signal
+3. averaging: a tone at -330 dBFS stands level with the per-bin noise of 24-bit TPDF words after M samples, M/4 = 10^((330-144.5)/10):
+   M = 1.4e+19 samples = 9.4e+06 years at 48 kHz; for -990 dBFS 10^85 samples

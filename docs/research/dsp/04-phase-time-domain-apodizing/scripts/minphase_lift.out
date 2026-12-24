@@ -1,0 +1,40 @@
+# minphase_lift.py output (computed here)
+tail = energy beyond N taps; err = max | |Hm| - target | over all f, target = |H| (direct) or sqrt(|H|^2+e^2) (lift)
+
+Remez 255 taps, 119 dB
+  linear original: stopband -118.7 dB
+  direct e= 0.0e+00 FFT    4xN: tail   -22.1 dB, err   -37.2 dB, stopband  -110.9 dB
+  direct e= 0.0e+00 FFT   16xN: tail   -38.2 dB, err   -67.4 dB, stopband  -118.1 dB
+  direct e= 0.0e+00 FFT   64xN: tail   -69.8 dB, err  -121.6 dB, stopband  -118.7 dB
+  direct e= 0.0e+00 FFT  256xN: tail   -68.6 dB, err  -122.0 dB, stopband  -118.6 dB
+  lift   e= 1.2e-06 FFT    4xN: tail   -53.6 dB, err   -86.8 dB, stopband  -112.8 dB
+  lift   e= 1.2e-06 FFT   16xN: tail   -69.9 dB, err  -124.2 dB, stopband  -115.7 dB
+  lift   e= 1.2e-06 FFT   64xN: tail  -120.3 dB, err  -225.1 dB, stopband  -115.7 dB
+  lift   e= 1.2e-06 FFT  256xN: tail  -254.8 dB, err  -290.5 dB, stopband  -115.7 dB
+  lift   e= 3.8e-07 FFT    4xN: tail   -36.3 dB, err   -65.8 dB, stopband  -113.7 dB
+  lift   e= 3.8e-07 FFT   16xN: tail   -61.7 dB, err  -108.7 dB, stopband  -117.9 dB
+  lift   e= 3.8e-07 FFT   64xN: tail   -90.0 dB, err  -164.4 dB, stopband  -118.3 dB
+  lift   e= 3.8e-07 FFT  256xN: tail  -161.0 dB, err  -294.0 dB, stopband  -118.3 dB
+  lift   e= 1.1e-07 FFT    4xN: tail   -27.0 dB, err   -46.6 dB, stopband  -111.9 dB
+  lift   e= 1.1e-07 FFT   16xN: tail   -47.7 dB, err   -83.9 dB, stopband  -118.2 dB
+  lift   e= 1.1e-07 FFT   64xN: tail   -73.6 dB, err  -131.8 dB, stopband  -118.7 dB
+  lift   e= 1.1e-07 FFT  256xN: tail  -100.8 dB, err  -186.0 dB, stopband  -118.7 dB
+
+Kaiser 4095 taps, 150 dB
+  linear original: stopband -161.4 dB
+  direct e= 0.0e+00 FFT    4xN: tail   -24.2 dB, err   -38.9 dB, stopband  -162.9 dB
+  direct e= 0.0e+00 FFT   16xN: tail   -52.2 dB, err   -79.2 dB, stopband  -161.5 dB
+  direct e= 0.0e+00 FFT   64xN: tail   -59.4 dB, err  -112.3 dB, stopband  -161.4 dB
+  direct e= 0.0e+00 FFT  256xN: tail   -74.1 dB, err  -129.7 dB, stopband  -161.4 dB
+  lift   e= 3.0e-08 FFT    4xN: tail   -55.8 dB, err   -76.2 dB, stopband  -150.2 dB
+  lift   e= 3.0e-08 FFT   16xN: tail   -93.3 dB, err  -151.3 dB, stopband  -150.1 dB
+  lift   e= 3.0e-08 FFT   64xN: tail  -126.4 dB, err  -217.2 dB, stopband  -150.1 dB
+  lift   e= 3.0e-08 FFT  256xN: tail  -262.1 dB, err  -288.5 dB, stopband  -150.1 dB
+  lift   e= 1.0e-08 FFT    4xN: tail   -52.5 dB, err   -69.4 dB, stopband  -158.0 dB
+  lift   e= 1.0e-08 FFT   16xN: tail   -86.4 dB, err  -139.0 dB, stopband  -157.6 dB
+  lift   e= 1.0e-08 FFT   64xN: tail  -100.7 dB, err  -165.9 dB, stopband  -157.6 dB
+  lift   e= 1.0e-08 FFT  256xN: tail  -165.6 dB, err  -290.1 dB, stopband  -157.6 dB
+  lift   e= 3.0e-09 FFT    4xN: tail   -51.5 dB, err   -67.2 dB, stopband  -161.7 dB
+  lift   e= 3.0e-09 FFT   16xN: tail   -63.9 dB, err   -93.1 dB, stopband  -160.9 dB
+  lift   e= 3.0e-09 FFT   64xN: tail   -86.1 dB, err  -136.8 dB, stopband  -160.9 dB
+  lift   e= 3.0e-09 FFT  256xN: tail  -111.2 dB, err  -186.9 dB, stopband  -160.9 dB

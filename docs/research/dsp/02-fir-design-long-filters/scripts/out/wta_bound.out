@@ -1,0 +1,42 @@
+# bin = 0.6946 Hz.  Watts 2020: rectangular 'some 6 kHz', WTA 'some 12 Hz', Kaiser 'only 3 Hz'; GoldenSound 2022: over 100 dB in less than 15 Hz
+window                        -6dB->-100  -3dB->-100  -0.1->-100  both 100   (Hz)
+Tukey r=0.02                      206.30      206.46      212.01      412.61
+Tukey r=0.05                      111.89      112.04      117.67      223.78
+Tukey r=0.10                       70.26       70.42       75.48      140.52
+Tukey r=0.20                       42.59       42.76       46.62       85.18
+Tukey r=0.30                       32.88       33.06       36.34       65.75
+Tukey r=0.40                       27.99       28.18       30.86       55.99
+Tukey r=0.50                       25.23       25.43       27.47       50.46
+Tukey r=0.60                       23.06       23.28       25.39       46.12
+Tukey r=0.70                       23.64       23.87       25.29       47.28
+Tukey r=0.80                       24.52       24.77       26.32       49.04
+Tukey r=0.85                       24.37       24.63       26.23       48.75
+Tukey r=0.90                       27.90       28.17       29.74       55.79
+Tukey r=0.92                       27.63       27.91       29.43       55.26
+Tukey r=0.94                       27.11       27.40       28.84       54.22
+Tukey r=0.96                       26.07       26.36       27.71       52.14
+Tukey r=0.98                       41.06       41.35       42.50       82.11
+Tukey r=1.00 (Hann)                11.86       12.17       12.91       23.73
+Kaiser beta=8                      16.12       16.47       17.45       32.25
+Kaiser beta=10.06                   2.34        2.74        3.85        4.69
+Kaiser beta=12                      2.59        3.01        4.25        5.18
+Kaiser beta=14                      2.92        3.38        4.73        5.84
+rectangle (envelope)                7038   first |H| < -100 dB crossing region; -60 dB: 70 Hz
+# 2. bound: central fraction f of the taps exactly sinc, the outer window values free in [0, 1] (N = 403, cutoff
+#    fs/4, equal passband and stopband error by symmetry): smallest possible -6 dB -> -100 dB distance, and to -80 dB
+  80 dB, f = 0.00:   2.32 bins =   1.61 Hz
+  80 dB, f = 0.25:   4.15 bins =   2.88 Hz
+  80 dB, f = 0.40:   5.11 bins =   3.55 Hz
+  80 dB, f = 0.50:   6.09 bins =   4.23 Hz
+  80 dB, f = 0.60:   7.74 bins =   5.37 Hz
+  80 dB, f = 0.75:  11.53 bins =   8.01 Hz
+  100 dB, f = 0.00:   3.01 bins =   2.09 Hz
+  100 dB, f = 0.25:   5.83 bins =   4.05 Hz
+  100 dB, f = 0.40:   7.60 bins =   5.28 Hz
+  100 dB, f = 0.50:   8.66 bins =   6.02 Hz
+  100 dB, f = 0.60:  10.57 bins =   7.34 Hz
+  100 dB, f = 0.75:  16.24 bins =  11.28 Hz
+# 3. |h_windowed - h_sinc| re the centre tap, 1,015,808 taps at x16 (63,488 input samples)
+  Hann            largest change 1.14e-05 = 16.42 bits, at x = 0.74; share of taps changed by less than 2^-17: 0.34, 2^-20: 0.04, 2^-24: 0.00
+  Tukey 0.5       largest change 1.03e-05 = 16.57 bits, at x = 0.95; share of taps changed by less than 2^-17: 0.78, 2^-20: 0.58, 2^-24: 0.52
+  Kaiser beta 10  largest change 1.44e-05 = 16.08 bits, at x = 0.52; share of taps changed by less than 2^-17: 0.17, 2^-20: 0.02, 2^-24: 0.00

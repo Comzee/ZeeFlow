@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+# Your target. Copy this file to a place outside the repo, change it, and give it to build.sh and zf-update with --settings.
+BOARD=cm4-holo-red                 # a folder of boards/
+HOSTNAME=target                    # small letters, digits and -
+ADDRESS=dhcp                       # dhcp, or a fixed one: 192.168.1.40/24
+GATEWAY=                           # with a fixed address: 192.168.1.1
+AUTHORIZED_KEYS=~/.ssh/id_ed25519.pub   # the public key that may log in as root. There is no password
+SSH_KEY=~/.ssh/id_ed25519          # its private half, for zf-update; it stays on your PC
+HOST_KEYS=~/.config/zeeflow/target # the board's own SSH key is made here once. Private: keep it, publish nothing of it
+TARGET=target                      # how zf-update reaches the board: a name or 192.168.1.40
+USB_ID=                            # wait for this DAC at start, VENDOR:PRODUCT from lsusb; empty: any USB DAC
+RECEIVER_ARGS="--audible --device /dev/zfrelease --cpu 0 --port 18900 --counters /run/receiver.counters"

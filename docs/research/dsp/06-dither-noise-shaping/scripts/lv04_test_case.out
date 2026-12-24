@@ -1,0 +1,13 @@
+(1) -72 dB in 1/4 of the band, +24 dB in the rest: noise gain 22.75 dB; full-scale SNR with a 90 LSB sine 19.34 dB (paper: 22.75, 19.34)
+    their 120.4 dB with 70 levels taken by noise (sine peak 93 LSB) needs J = -71.6 dB in 0-20 kHz
+    bound at any order: noise gain 19.87 dB
+(2) least noise gain for that J:  N   J dB   gain dB   peak dB   ||h||1   1.5||h||1
+    6   -71.6   34.46    41.11    280.7    421.0
+    8   -71.6   24.64    29.40     96.8    145.2
+   10   -71.6   22.26    26.03     75.4    113.1
+   12   -71.6   21.41    24.98     71.9    107.8
+(3) order 12 loop, 8 bits, 3000 taps kept
+   sine    0 LSB: clips 0, error p-p 45 levels, peak 24.0 LSB, in-band noise -83.9 dB re LSB^2 -> SNR re a 93 LSB sine 120.2 dB, total error 21.44 dB over plain TPDF
+   sine    1 LSB: clips 0, error p-p 47 levels, peak 25.0 LSB, in-band noise -83.9 dB re LSB^2 -> SNR re a 93 LSB sine 120.3 dB, total error 21.42 dB over plain TPDF
+   sine   60 LSB: clips 0, error p-p 47 levels, peak 23.5 LSB, in-band noise -84.1 dB re LSB^2 -> SNR re a 93 LSB sine 120.4 dB, total error 21.42 dB over plain TPDF
+   sine   90 LSB: clips 0, error p-p 48 levels, peak 25.4 LSB, in-band noise -84.1 dB re LSB^2 -> SNR re a 93 LSB sine 120.5 dB, total error 21.42 dB over plain TPDF

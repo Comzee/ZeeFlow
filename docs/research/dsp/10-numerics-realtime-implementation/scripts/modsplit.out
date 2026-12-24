@@ -1,0 +1,40 @@
+# modsplit.py: 7th-order 1-bit modulator at DSD256, 0.25-amplitude sine at 999.9 Hz, 2^23 samples
+# in-band (20 Hz-20 kHz) noise of y - u, dB re full-scale sine
+
+## dither none
+binary64, continuous              :   -210.2 dB   (max|v| 1.12)
+binary32, continuous              :   -136.0 dB   (max|v| 1.12)
+binary64, other dither seed       :   -210.2 dB
+binary64, segments  1048576 ( 92.9 ms), warm-up      0:    -78.8 dB  (+131.4 dB)
+binary64, segments  1048576 ( 92.9 ms), warm-up    256:    -81.9 dB  (+128.3 dB)
+binary64, segments  1048576 ( 92.9 ms), warm-up   4096:    -78.9 dB  (+131.3 dB)
+binary64, segments  1048576 ( 92.9 ms), warm-up  65536:    -85.5 dB  (+124.7 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up      0:    -80.9 dB  (+129.3 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up    256:    -72.6 dB  (+137.6 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up   4096:    -75.7 dB  (+134.5 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up  65536:    -72.9 dB  (+137.3 dB)
+binary64, segments    65536 (  5.8 ms), warm-up      0:    -72.4 dB  (+137.8 dB)
+binary64, segments    65536 (  5.8 ms), warm-up    256:    -70.3 dB  (+139.9 dB)
+binary64, segments    65536 (  5.8 ms), warm-up   4096:    -70.7 dB  (+139.4 dB)
+binary64, segments    65536 (  5.8 ms), warm-up  65536:    -68.2 dB  (+142.0 dB)
+
+## dither uniform, peak 0.15, inside the loop
+binary64, continuous              :   -210.0 dB   (max|v| 1.41)
+binary32, continuous              :   -135.8 dB   (max|v| 1.43)
+binary64, other dither seed       :   -209.6 dB
+binary64, segments  1048576 ( 92.9 ms), warm-up      0:    -87.7 dB  (+122.3 dB)
+binary64, segments  1048576 ( 92.9 ms), warm-up    256:    -82.5 dB  (+127.4 dB)
+binary64, segments  1048576 ( 92.9 ms), warm-up   4096:    -81.3 dB  (+128.7 dB)
+binary64, segments  1048576 ( 92.9 ms), warm-up  65536:    -85.5 dB  (+124.5 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up      0:    -80.0 dB  (+130.0 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up    256:    -71.7 dB  (+138.3 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up   4096:    -75.6 dB  (+134.4 dB)
+binary64, segments   262144 ( 23.2 ms), warm-up  65536:    -75.9 dB  (+134.1 dB)
+binary64, segments    65536 (  5.8 ms), warm-up      0:    -73.2 dB  (+136.8 dB)
+binary64, segments    65536 (  5.8 ms), warm-up    256:    -68.9 dB  (+141.1 dB)
+binary64, segments    65536 (  5.8 ms), warm-up   4096:    -68.0 dB  (+142.0 dB)
+binary64, segments    65536 (  5.8 ms), warm-up  65536:    -70.6 dB  (+139.3 dB)
+
+# second run (`modsplit.py modsplit.so quick`, added rows): binary64 loop fed with the input rounded to binary32
+## dither none:     binary64 loop, input rounded to binary32: -190.4 dB   (binary32 loop -136.0, binary64 -210.2)
+## dither 0.15 RPDF: binary64 loop, input rounded to binary32: -190.4 dB   (binary32 loop -135.8, binary64 -210.0)
