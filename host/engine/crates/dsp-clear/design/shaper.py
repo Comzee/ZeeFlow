@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 """The zeros, poles and chain of the shaper `clear-24`.
 
-    python3 shaper.py search [seed] [seconds]     finds zeros and poles, writes them to found.json (15 is the seed of the ones in use)
+    python3 shaper.py search [seed] [seconds] [MORE]     MORE: dB of noise in all above the ceiling's own, 6 for `clear-24`, 0 for `clear-24-even`
+                                                  finds zeros and poles, writes them to found.json (15 is the seed of the ones in use)
     python3 shaper.py chain [FILE]                 the lines of src/shaper.rs, from shaper.json or FILE, and the figures
 
 **The aim.** The mean of a shaper's gain in dB over all frequencies is 0 (Gerzon and Craven), so less noise in one place is more
@@ -17,7 +18,8 @@ import json, math, os, sys, time
 import numpy as np
 from scipy.optimize import least_squares
 
-RATE, BAND, KNEE, MORE = 705600.0, 20000.0, 150000.0, 6.0
+RATE, BAND, KNEE = 705600.0, 20000.0, 150000.0
+MORE = float(sys.argv[4]) if sys.argv[1:2] == ['search'] and len(sys.argv) > 4 else 6.0
 HERE = os.path.dirname(os.path.abspath(__file__))
 W_BAND = 2 * np.pi * BAND / RATE
 

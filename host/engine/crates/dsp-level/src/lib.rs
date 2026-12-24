@@ -54,4 +54,7 @@ pub fn register(registry: &mut Registry) {
     add(registry, "limiter-steady",
         About::new("Steady limiter", "The level stands still on the beat; one single peak turns its channel down for 4 s.", Cost::Low).measured_ns(2.0),
         |hz| KneeLimiter::new(hz, Hold::Long));
+    add(registry, "limiter-keep",
+        About::new("Limiter that stays down", "Turns down once for the loudest peak so far and stays there until the stream ends or a quick pause, in each channel by itself.", Cost::Low),
+        |hz| KneeLimiter::new(hz, Hold::Always));
 }

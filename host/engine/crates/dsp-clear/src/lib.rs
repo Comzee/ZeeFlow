@@ -6,8 +6,8 @@
 pub mod edge;
 pub mod shaper;
 
-pub use edge::Clear;
-pub use shaper::Clear24;
+pub use edge::{Clear, ClearHires};
+pub use shaper::{Clear24, Clear24Even};
 
 use dsp_api::{About, Cost, Group, Kind, Quantiser, Registry, registry::Convolver};
 use dsp_fir_tools::stages;
@@ -16,8 +16,8 @@ use std::sync::Arc;
 /// Puts both into the registry. The filter runs in one or two stages, by `convolver`. The dither is the same in every run; each
 /// channel has its own.
 pub fn register(registry: &mut Registry, convolver: &Convolver) {
-    let convolver = convolver.clone();
-    registry.add_filter("clear", Arc::new(move |source, output, channels| stages::resamplers(&stages::stages(&Clear, source, output)?, &convolver, channels)));
+    let one = convolver.clone();
+    registry.add_filter("clear", Arc::new(move |source, output, channels| stages::resamplers(&stages::stages(&Clear, source, output)?, &one, channels)));
     registry.describe(
         Kind::Filter,
         "clear",
@@ -25,6 +25,28 @@ pub fn register(registry: &mut Registry, convolver: &Convolver) {
             .group(Group::SharpEdge)
             .offers(stages::offers)
             .measured_ns(5.4),
+    );
+    let two = convolver.clone();
+    registry.add_filter("clear-hires", Arc::new(move |source, output, channels| stages::resamplers(&stages::stages(&ClearHires, source, output)?, &two, channels)));
+    registry.describe(
+        Kind::Filter,
+        "clear-hires",
+        About::new("Clear, for hi-res files", "Flat to 44.0 kHz from 88.2 and closed at 44.1. Rings 30 ms on each side; holds back 0.5 s of music.", Cost::Low)
+            .group(Group::SharpEdge)
+            .offers(stages::offers)
+            .measured_ns(11.0),
+    );
+    registry.add_quantiser(
+        "clear-24-even",
+        Arc::new(|s| (0..s.channels).map(|c| Clear24Even::new(s.rate_hz, s.bits, 1, c as u32).map(|q| Box::new(q) as Box<dyn Quantiser>)).collect()),
+    );
+    registry.describe(
+        Kind::Quantiser,
+        "clear-24-even",
+        About::new("Clear, 24th order, even", "At 705.6 and 768 kHz: 56 dB less noise to 20 kHz than plain dither, and 9.5 dB more in all.", Cost::Medium)
+            .group(Group::Shaper)
+            .offers(|_, rate_hz| rate_hz >= shaper::LOWEST_RATE)
+            .measured_ns(10.3),
     );
     registry.add_quantiser(
         "clear-24",

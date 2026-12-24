@@ -50,6 +50,7 @@ fn slowly(x: &[f64], hop: usize, hold: Hold) -> Vec<f64> {
             let b = i / 100;
             low = need[b * 100..=i].iter().chain(&block[b.saturating_sub(41)..b]).copied().fold(low, f64::min);
         }
+        if matches!(hold, Hold::Always) { low = need[..=i].iter().copied().fold(low, f64::min); }
         since += 1;
         let t = (since as f64 / 160.).min(1.);
         let back = from + (1. - from) * t * t * (3. - 2. * t);
@@ -71,7 +72,7 @@ fn every_gain_is_what_the_words_say() {
             x[((spell as f64 + random()) * 500. * hop as f64) as usize] = 0.9 + 1.6 * random();
         }
     }
-    let all = [Hold::Short, Hold::Long];
+    let all = [Hold::Short, Hold::Long, Hold::Always];
     let gains = all.map(|hold| slowly(&x, hop, hold));
     assert!(gains[0].iter().zip(&gains[1]).filter(|(a, b)| *b < &(*a - 0.05)).count() > 1000, "the long hold keeps more");
     for (hold, gain) in all.into_iter().zip(gains) {
@@ -173,11 +174,25 @@ fn steady_intersample_tone_and_late_impulse() {
 }
 
 #[test]
+fn a_kept_reduction_only_ever_grows_and_ends_with_a_reset() {
+    let hz = 48_000;
+    let mut c = KneeLimiter::new(hz, Hold::Always);
+    let mut x = vec![0.25; 60 * hz as usize];
+    (x[4_800], x[96_000]) = (1.25, 2.);
+    let y = process(&mut c, &x, 997);
+    assert!(y[..4_000].iter().all(|v| *v == 0.25));
+    assert!(y.windows(2).enumerate().all(|(i, w)| w[1] <= w[0] || [4_799, 4_800, 95_999, 96_000].contains(&i)), "it never comes back up");
+    assert_eq!((y[50_000], y[97_000], *y.last().unwrap()), (0.2, 0.125, 0.125));
+    c.reset();
+    assert_eq!(process(&mut c, &[0.25; 500], 97), [0.25; 500]);
+}
+
+#[test]
 fn a_bass_tone_does_not_move_the_gain() {
     // the crests of 31 Hz fall on the samples a little differently each time
     let hz = 705_600;
     let x: Vec<_> = (0..hz).map(|i| 2.*(i as f64*31.*std::f64::consts::TAU/hz as f64).sin()).collect();
-    for hold in [Hold::Short, Hold::Long] {
+    for hold in [Hold::Short, Hold::Long, Hold::Always] {
         let y = process(&mut KneeLimiter::new(hz as u32, hold), &x, 4096);
         let off = (hz/4..hz*3/4).map(|i| (y[i]-x[i]/2.).abs()).fold(0., f64::max);
         assert!(off < 1e-8, "{hold:?}: {off:e}");

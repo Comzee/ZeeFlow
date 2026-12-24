@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The weights of the filter `clear`: python3 edge.py [ringing starts, ms] [dB per ms]      (2.8 25 are the ones in src/edge.rs; a few seconds)
+"""The weights of the filters:  python3 edge.py [clear | hires]      (a few seconds to half a minute; prints the lines of src/edge.rs)
 
 The response is a sum of narrow falling steps, each one a windowed sinc, with weights that are all >= 0 and add up to 1, so it
 only ever falls. The impulse response is linear in the weights, and so is every demand, which makes the best weights a linear
@@ -8,16 +8,22 @@ program with one answer: the smallest s such that
     |ringing(t)| <= s * envelope(t)     envelope: -100 dB from the first argument on, then falling by the second, down to -230 dB
     level(21,021.8 Hz) >= -0.1 dB       and level(21,020 Hz) >= -0.001 dB;  the last step has ended at 22,050 Hz
 
+Those are the demands of `clear`, for a source of 44.1 kHz; `hires`, for `clear-hires`, is drawn for 88.2 kHz, see SHAPES.
+
 |ringing| is the size of the oscillation, whatever its phase, approached by 12 directions in the plane. Needs numpy and scipy.
 The solver may return other weights with the same s on another version of scipy; what counts is the table it prints."""
 import sys
 import numpy as np
 from scipy.optimize import linprog
 
-HALF_S, BETA = 0.060, 40.0                        # window: half its length, and the Kaiser shape
-FROM, TO = 20900.0, 22050.0                       # where the first step begins and the last one ends, Hz
-PASS = [(21021.8, -0.1), (21020.0, -0.001)]       # (Hz, least dB)
-START, SLOPE = (float(v) for v in (sys.argv[1:3] if len(sys.argv) > 2 else (2.8, 25)))
+# window: half its length; where the first step begins and the last one ends, Hz; (Hz, least dB); ringing: starts at ms, falls by dB
+# per ms; grid of the times: ms while it starts, and later
+SHAPES = {
+    'clear': (0.060, (20900.0, 22050.0), [(21021.8, -0.1), (21020.0, -0.001)], 2.8, 25, (.06, .13)),
+    'hires': (32768 / 88200, (43990.0, 44100.0), [(44000.0, -0.1)], 30, 2.425, (.6, 1.3)),
+}
+HALF_S, (FROM, TO), PASS, START, SLOPE, GRID = SHAPES[sys.argv[1] if len(sys.argv) > 1 else 'clear']
+BETA = 40.0                                       # the Kaiser shape
 DIRECTIONS = 12
 
 half_step = np.sqrt(BETA ** 2 + np.pi ** 2) / (2 * np.pi * HALF_S)         # half the width of one step
@@ -33,7 +39,7 @@ rise = np.concatenate([[0], np.cumsum((spectrum[1:] + spectrum[:-1]) / 2)])
 level = lambda hz: 1 - np.interp(hz - cuts, at, rise / rise[-1])           # of each step, at hz
 
 centre = sum(p[0] for p in PASS[:1] + [(TO, 0)]) / 2
-ms = np.concatenate([np.arange(START, START + 1.5, .06), np.arange(START + 1.5, HALF_S * 985, .13)])
+ms = np.concatenate([np.arange(START, START + 25 * GRID[0], GRID[0]), np.arange(START + 25 * GRID[0], HALF_S * 985, GRID[1])])
 s = ms / 1000
 envelope = 10 ** (np.maximum(-100 - SLOPE * (ms - START), -230) / 20)
 swing = np.exp(2j * np.pi * np.outer(s, cuts - centre)) * (window(s) / (np.pi * s) / (2 * centre) / envelope)[:, None]
@@ -48,7 +54,7 @@ if found.x is None:
     sys.exit(found.message)
 weights = np.maximum(found.x[:count], 0); weights /= weights.sum()
 
-fine = np.arange(.004, HALF_S * 980, .004) / 1000
+fine = np.arange(GRID[0] / 15, HALF_S * 980, min(GRID[0] / 15, .02)) / 1000
 turn = np.exp(2j * np.pi * np.outer(fine, cuts - centre))
 size = np.abs(turn @ weights) * window(fine) / (np.pi * fine) / (2 * (weights * cuts).sum())
 print(f'against the envelope {20 * np.log10(found.fun):+.1f} dB; last above, ms:', ', '.join(f'-{d} dB {fine[np.nonzero(size > 10 ** (-d / 20))[0][-1]] * 1e3:.2f}' for d in (60, 100, 140, 200)))

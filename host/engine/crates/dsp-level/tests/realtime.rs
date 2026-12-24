@@ -20,7 +20,7 @@ fn streaming_never_allocates() {
     let mut v = Volume::new(705_600, 1.0);
     let mut one = Limiter::new(705_600, LimiterSettings::PCM);
     let mut two = LinkedLimiter::new(705_600, 2, LimiterSettings::MODULATOR_WITH_PEAKS);
-    let (mut fader, mut quick) = (Fader::new(705_600, 1.0), KneeLimiter::new(705_600, Hold::Short));
+    let (mut fader, mut quick) = (Fader::new(705_600, 1.0), KneeLimiter::new(705_600, Hold::Always));
     let (mut a, mut b) = ([0.0; 512], [0.0; 512]);
     let before = CALLS.get();
     for i in 0..2000 {

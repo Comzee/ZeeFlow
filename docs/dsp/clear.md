@@ -2,14 +2,16 @@
 
 `Status: built and measured by us` (digital measurements). Code: [`host/engine/crates/dsp-clear`](../../host/engine/crates/dsp-clear/src/lib.rs).
 
-Two parts that also work alone:
+Four parts that also work alone:
 
 - **`clear`**, a filter in linear phase for any two rates. From a CD it is flat to 21.1 kHz and closed at 22.05 kHz, and its ringing is under −100 dB after 3.4 ms.
+- **`clear-hires`**, the same for files of 88.2 kHz and up: from 88.2 it is flat to 44.0 kHz and closed at 44.1.
 - **`clear-24`**, a noise shaper of 24th order for 705.6 and 768 kHz.
+- **`clear-24-even`**, a second one with 6 dB less noise in all, and more of it left below 20 kHz.
 
 Together, at 705.6 kHz with 24-bit words, everything that is not the music adds up to **−287 dBFS** between 20 Hz and 20 kHz: noise, distortion and rounding, with 14 tones playing. For scale: plain dither at 24 bits leaves −154 dBFS there, and the quietest DAC chips have a noise near −130.
 
-**To try it:** format `pcm768` (it plays CDs at 705.6), filter `clear`, dither `clear-24`, `bits = 24`.
+**To try it:** format `pcm768` (it plays CDs at 705.6), filter `clear`, filter for hi-res `clear-hires` or `clear` too, dither `clear-24` or `clear-24-even`, `bits = 24`.
 
 ## The filter
 
@@ -32,6 +34,23 @@ Run as the player runs it ([`compare`](../../host/engine/crates/zeeflow-host/exa
 - It never lifts any frequency above 0 dB.
 - One design takes about 50 ms, when a stream starts.
 
+### For hi-res files
+
+`clear` scales with the file: from 88.2 kHz it begins to fall at 42.1 kHz. `clear-hires` puts the edge at the end of what the file holds. 88.2 → 705.6 kHz, from the taps:
+
+| | `clear` | **`clear-hires`** |
+| --- | --- | --- |
+| −0.001 / −0.1 dB at | 42.11 / 42.38 kHz | 44.01 / 44.02 kHz |
+| −3 / −100 dB at | 42.81 / 43.87 kHz | 44.04 / 44.09 kHz |
+| Strongest image | −316 dB | −319 dB |
+| Rings on each side, above −60 / −100 / −140 dB | 0.96 / 1.71 / 2.45 ms | 3.5 / 29.5 / 42 ms |
+| Delay of the filter; music held back by the host | 30; 202 ms | 372; 488 ms |
+| One core, both channels | 0.7 % | 1.5 % |
+
+- **What you gain:** 1.6 kHz more, all of it far above hearing.
+- **What you pay:** 17 times the ringing above −100 dB, at 44 kHz, and 0.3 s more wait. For the shortest ringing keep `clear`.
+- The steeper the edge, the longer it rings. The same search with the edge begun at 43.9 kHz gives 16 ms above −100 dB, at 43.8 kHz 11 ms, at 43.5 kHz 6 ms.
+
 ## The shaper
 
 Noise in dB against plain triangular dither, at 705.6 kHz:
@@ -48,9 +67,20 @@ Noise in dB against plain triangular dither, at 705.6 kHz:
 | Noise in all | +15.5 dB | +9.5 | +8.0 | 0 |
 | Time per sample | 10 ns | 7 | 11 | 3 |
 
-- **What you gain:** the whole audio band. Up to 150 kHz it is at no frequency more than 0.1 dB above `slope-5`.
+- **What you gain:** the whole audio band. From 0.42 to 150 kHz it is at no frequency more than 0.1 dB above `slope-5`.
 - **What you pay:** above 150 kHz the noise is 7 to 10 dB higher than with `slope-5`. With 24-bit words the noise in all is at −126 dBFS, with 20 bits at −102.
-- **No headroom needed.** It scales the music down by 0.00002 dB (24 bits), which leaves room for its largest swing, 21 steps. So no word ever clips, and a tone at exactly 0 dBFS has the same noise as silence. With 20 bits the scale is 0.0004 dB, with 16 bits 0.006 dB. It is therefore not bit-perfect; nothing that shapes noise is.
+**`clear-24-even`** is the same search without the extra noise: in all it has the 9.5 dB of `slope-5`.
+
+| | `clear-24` | **`clear-24-even`** | `slope-5` |
+| --- | --- | --- | --- |
+| Noise to 20 kHz, 24 bits | −287 dBFS | −210 | −202 |
+| Noise in all, 24 bits | −126 dBFS | −132 | −132 |
+| Highest point | +18 dB | +14 | +16 |
+| At 145 / 200 / 300 kHz | +15 / +18 / +18 dB | +14 / +12 / +10 | +16 / +11 / +8 |
+
+From 0.32 to 150 kHz it is nowhere more than 0.1 dB above `slope-5` (below 0.32 kHz both are more than 160 dB under plain dither); above that it has up to 2 dB more. Take it when a DAC or amplifier dislikes ultrasound. Both floors to 20 kHz are far below any DAC's own noise.
+
+- **No headroom needed.** `clear-24` scales the music down by 0.00002 dB (24 bits), which leaves room for its largest swing, 21 steps. So no word ever clips, and a tone at exactly 0 dBFS has the same noise as silence. With 20 bits the scale is 0.0004 dB, with 16 bits 0.006 dB; `clear-24-even` takes two thirds of that. It is therefore not bit-perfect; nothing that shapes noise is.
 - **Below 705.6 kHz it is refused:** the noise it moves up would come down into the audio band.
 - **How many bits?** As with every shaper, the number the DAC is truly straight to: [dither](dither.md#the-choices).
 
@@ -113,6 +143,7 @@ No patent search was made.
 - Listening, and measurements at the output of a DAC.
 - What a certain DAC or amplifier does with −126 dBFS of noise above 150 kHz.
 - A gentler version for files of 88.2 kHz and up. There the edge could begin at 30 kHz and ring much shorter.
+- `clear-hires` and `clear-24-even` have not been listened to.
 
 ## Ask your LLM
 

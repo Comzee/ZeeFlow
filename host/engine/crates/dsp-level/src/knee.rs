@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! The quick limiter, back to the full level 0.2 s after a peak, and the steady one, which keeps it down for 4 s. The gain is
+//! The quick limiter, back to the full level 0.2 s after a peak, the steady one, which keeps it down for 4 s, and the one that keeps it down until the stream ends. The gain is
 //! worked out once per millisecond, so it costs the same small time per sample at every rate.
 //!
 //! How it works. The signal is cut into steps of 1 ms. The largest sample of a step says which gain it needs. The lowest gain
@@ -30,6 +30,8 @@ pub enum Hold {
     Short,
     /// 4.1 s, longer than a bar of music, after every peak: the level stands still.
     Long,
+    /// For good: only `reset` or a new limiter gives the level back.
+    Always,
 }
 
 /// What came in, counted as it comes in, so ahead of the output.
@@ -91,6 +93,8 @@ impl Envelope {
 /// Keeps every gain that was needed for the block it came in and `BLOCKS` more.
 /// SOURCE: own | docs/dsp/level-notes.md "Holding a tone"
 struct Memory {
+    /// Nothing is ever forgotten.
+    always: bool,
     /// The lowest gain of each of the last blocks.
     seen: [f64; BLOCKS],
     /// The lowest of `seen`.
@@ -101,11 +105,16 @@ struct Memory {
 }
 
 impl Memory {
-    const REST: Self = Self { seen: [1.; BLOCKS], kept: 1., now: 1., block: 0, step: 0 };
+    const REST: Self = Self { always: false, seen: [1.; BLOCKS], kept: 1., now: 1., block: 0, step: 0 };
+    const ALWAYS: Self = Self { always: true, ..Self::REST };
 
     fn step(&mut self, needed: f64) -> f64 {
         self.now = self.now.min(needed);
         let kept = self.kept.min(self.now);
+        if self.always {
+            self.kept = kept;
+            return kept;
+        }
         self.step += 1;
         if self.step == BLOCK {
             self.seen[self.block] = self.now;
@@ -136,7 +145,7 @@ impl KneeLimiter {
             audio: vec![0.; DELAY_HOPS * hop].into_boxed_slice(),
             cursor: 0, peak: 0., prior_peak: 0.,
             envelope: Envelope::REST,
-            memory: match hold { Hold::Short => None, Hold::Long => Some(Memory::REST) },
+            memory: match hold { Hold::Short => None, Hold::Long => Some(Memory::REST), Hold::Always => Some(Memory::ALWAYS) },
             knots: [1.; 4], span: Span::new([1.; 4]),
             meter: Meter::default(), over: false,
         }
@@ -223,7 +232,7 @@ impl Process for KneeLimiter {
         self.peak = 0.;
         self.prior_peak = 0.;
         self.envelope = Envelope::REST;
-        self.memory = self.memory.as_ref().map(|_| Memory::REST);
+        self.memory = self.memory.as_ref().map(|m| if m.always { Memory::ALWAYS } else { Memory::REST });
         self.knots = [1.;4];
         self.span = Span::new(self.knots);
         self.meter = Meter::default();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! The filter `clear`: a low-pass whose fall is drawn by many small steps.
+//! The filter `clear`, and `clear-hires` for files of 88.2 kHz and up: low-passes whose fall is drawn by many small steps.
 //!
 //! With t in samples of the lower of the two rates and |t| <= HALF,
 //!
@@ -51,9 +51,47 @@ const WEIGHTS: [(u32, f64); 82] = [
     (116, 0.00010563111327961023), (119, 3.947236302406612e-05), (120, 9.673157155967151e-06), (123, 7.686670299616567e-06),
 ];
 
-/// The filter.
+/// One low-pass of this kind.
+struct Edge {
+    name: &'static str,
+    /// The rate its steps are given for, in Hz.
+    drawn_for: f64,
+    /// The window on each side of the peak, in samples of the lower rate.
+    half: usize,
+    first_hz: f64,
+    last_hz: f64,
+    steps: u32,
+    weights: &'static [(u32, f64)],
+}
+
+const CLEAR: Edge = Edge { name: "clear", drawn_for: 44_100.0, half: HALF as usize, first_hz: FIRST_HZ, last_hz: LAST_HZ, steps: STEPS, weights: &WEIGHTS };
+
+/// 0.37 s on each side at 88.2 kHz; the last step ends at 44,100 Hz.
+// SOURCE: own | printed by design/edge.py hires
+const HIRES: Edge = Edge { name: "clear-hires", drawn_for: 88_200.0, half: 32_768, first_hz: 44_007.188_347_769_96, last_hz: 44_082.811_652_230_04, steps: 62, weights: &HIRES_WEIGHTS };
+
+#[rustfmt::skip]
+const HIRES_WEIGHTS: [(u32, f64); 44] = [
+    (0, 8.579205999654493e-05), (2, 7.516063485732543e-07), (3, 0.0005787939379807476), (5, 0.00020310794379396735),
+    (6, 0.0020380893572240696), (8, 0.0013164259182887816), (9, 0.005078149900109321), (11, 0.0047163442135532445),
+    (12, 0.009949471692035208), (14, 0.012390822701798011), (15, 0.015778395697596214), (17, 0.027226792129560414),
+    (18, 0.018352649829153297), (19, 0.0017345544540001271), (20, 0.05387836533663616), (22, 0.03399083336102243),
+    (23, 0.05202112338776906), (25, 0.06138878608690311), (26, 0.04206657501674804), (27, 0.004366802973641067), (28, 0.0936705609945391),
+    (30, 0.05417019699696812), (31, 0.06631075742056709), (33, 0.07731652107169626), (34, 0.031437614229796094), (35, 0.01653455407211395),
+    (36, 0.07562049619519128), (38, 0.04400875721681203), (39, 0.04149674471591897), (41, 0.04650838654516362), (42, 0.012726644426249644),
+    (43, 0.009578862417643965), (44, 0.031558386464689725), (46, 0.014317473201923754), (47, 0.013615479805793364),
+    (49, 0.009490268508373412), (50, 0.0051733843130418265), (52, 0.00491989977887524), (53, 0.0014833373537221479),
+    (55, 0.0019855656674697413), (56, 0.00025335707044429136), (58, 0.0005659521125749984), (59, 9.542222175525606e-06),
+    (61, 8.462959409737923e-05),
+];
+
+/// For music of 44.1 and 48 kHz.
 #[derive(Clone, Copy, Debug)]
 pub struct Clear;
+
+/// For files of 88.2 kHz and up: the edge moves to the end of what they hold.
+#[derive(Clone, Copy, Debug)]
+pub struct ClearHires;
 
 /// Not normalised. In 64 bits the rounding of the series alone would lift the stopband from -315 to -294 dB.
 fn window(u: f64) -> f64 {
@@ -64,38 +102,45 @@ fn window(u: f64) -> f64 {
 /// A single table longer than this (2 GB) is refused; `stages` needs far less.
 const MAX_TAPS: u64 = 1 << 28;
 
-impl FirDesign for Clear {
-    fn name(&self) -> &'static str {
-        "clear"
-    }
-
-    /// The whole conversion in one table, for any two rates. Equal rates give a single tap: nothing to do.
+impl Edge {    /// The whole conversion in one table, for any two rates. Equal rates give a single tap: nothing to do.
     fn design(&self, source_hz: u32, output_hz: u32) -> Option<Fir> {
         let (up, down) = ratio(source_hz, output_hz)?;
         if up == down {
-            return Some(Fir { name: "clear", up, down, taps: vec![1.0], centre: 0.0, phase: Phase::Linear });
+            return Some(Fir { name: self.name, up, down, taps: vec![1.0], centre: 0.0, phase: Phase::Linear });
         }
         let steps = up.max(down); // table steps per sample of the lower rate
-        if 2 * HALF as u64 * steps as u64 > MAX_TAPS {
+        if 2 * self.half as u64 * steps as u64 > MAX_TAPS {
             return None;
         }
-        let centre = HALF as usize * steps as usize;
+        let centre = self.half * steps as usize;
         // Angles as fractions of a turn, 2^64 = one turn: the last tap is as exact as the first.
-        // SOURCE: own | sin(pi cut t) with cut = hz / 22,050 turns by hz / 44,100 per sample
-        let turn = |hz: f64| hz / 44_100.0 / steps as f64 * 2f64.powi(64);
-        let (first, step) = (turn(FIRST_HZ) as u64, turn((LAST_HZ - FIRST_HZ) / (STEPS - 1) as f64) as u64);
+        // SOURCE: own | sin(pi cut t) with cut = hz / half the rate it is drawn for, turns by hz / that rate per sample
+        let turn = |hz: f64| hz / self.drawn_for / steps as f64 * 2f64.powi(64);
+        let (first, step) = (turn(self.first_hz) as u64, turn((self.last_hz - self.first_hz) / (self.steps - 1) as f64) as u64);
         let mut taps = vec![0.0; 2 * centre + 1];
         for n in 1..=centre {
-            let kernel = WEIGHTS.iter().map(|&(j, w)| w * sin_turn((first + step * j as u64).wrapping_mul(n as u64))).sum::<f64>();
+            let kernel = self.weights.iter().map(|&(j, w)| w * sin_turn((first + step * j as u64).wrapping_mul(n as u64))).sum::<f64>();
             let tap = kernel * steps as f64 / (PI * n as f64) * window(n as f64 / centre as f64);
             taps[centre + n] = tap;
             taps[centre - n] = tap;
         }
         // At t = 0 a term is its cut.
-        let cut = |j: u32| (FIRST_HZ + (LAST_HZ - FIRST_HZ) * j as f64 / (STEPS - 1) as f64) / 22_050.0;
-        taps[centre] = WEIGHTS.iter().map(|&(j, w)| w * cut(j)).sum::<f64>() * window(0.0);
+        let cut = |j: u32| (self.first_hz + (self.last_hz - self.first_hz) * j as f64 / (self.steps - 1) as f64) / (self.drawn_for / 2.0);
+        taps[centre] = self.weights.iter().map(|&(j, w)| w * cut(j)).sum::<f64>() * window(0.0);
         let gain = up as f64 / sum(taps.iter().copied());
         taps.iter_mut().for_each(|t| *t *= gain);
-        Some(Fir { name: "clear", up, down, taps, centre: centre as f64, phase: Phase::Linear })
+        Some(Fir { name: self.name, up, down, taps, centre: centre as f64, phase: Phase::Linear })
     }
 }
+
+macro_rules! designs {
+    ($($of:ident: $edge:ident),*) => { $(impl FirDesign for $of {
+        fn name(&self) -> &'static str {
+            $edge.name
+        }
+        fn design(&self, source_hz: u32, output_hz: u32) -> Option<Fir> {
+            $edge.design(source_hz, output_hz)
+        }
+    })* };
+}
+designs!(Clear: CLEAR, ClearHires: HIRES);

@@ -13,8 +13,8 @@ use dsp_level::volume::Volume;
 const PCM: LimiterSettings = LimiterSettings::PCM;
 const BROKEN: [f64; 7] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, f64::MAX, -f64::MAX, 1e300, 5e-324];
 
-fn limiters(rate: u32) -> [Box<dyn Process>; 3] {
-    [Box::new(Limiter::new(rate, PCM)), Box::new(KneeLimiter::new(rate, Hold::Short)), Box::new(KneeLimiter::new(rate, Hold::Long))]
+fn limiters(rate: u32) -> [Box<dyn Process>; 4] {
+    [Box::new(Limiter::new(rate, PCM)), Box::new(KneeLimiter::new(rate, Hold::Short)), Box::new(KneeLimiter::new(rate, Hold::Long)), Box::new(KneeLimiter::new(rate, Hold::Always))]
 }
 
 /// Loud noise with a broken number in every few hundred.

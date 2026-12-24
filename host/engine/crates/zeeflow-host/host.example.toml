@@ -63,7 +63,7 @@ filter_hires = "bell-gentle-linear"
 # For a DAC with 16 to 20 good bits: those bits above, and here "slope-15" (at 705.6 and 768 kHz).
 dither = "triangular"
 # A limiter keeps peaks between the samples from being cut off after upsampling: "limiter-patient"
-# (one gain for left and right), "limiter-patient-separate", "limiter-quick", "limiter-steady" or the plain "limiter".
+# (one gain for left and right), "limiter-patient-separate", "limiter-quick", "limiter-steady", "limiter-keep" or the plain "limiter".
 # One that needs both channels runs behind the others, wherever it stands here.
 # Clean-up filters take out a band of the treble, such as "edge20-linear" or "soft30": the list is in docs/dsp/source-care.md.
 processes = ["limiter-patient"]

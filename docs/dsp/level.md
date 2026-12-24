@@ -20,10 +20,11 @@ A CD can hold samples that all fit and a waveform between them that does not. Up
 | `limiter-patient-separate` | the same, each channel by itself: 0.2 to 0.4 dB louder on dense music | the image leans by up to 2 to 3 dB while one side is turned down | 1.7 idle, 2.0 busy |
 | `limiter-quick` | keeps the most level | the level moves on every loud beat; in the densest track 2.7 % of moments are over the masking threshold | 1.1 idle, 1.8 busy |
 | `limiter-steady` | never moves with the beat, least distortion on dense music | one single peak turns its side down for 4 s | 1.1 idle, 1.8 busy |
+| `limiter-keep` | the steadiest: one reduction, set by the loudest peak so far | one single peak turns its side down until the stream ends, over all its tracks (with `quick_pause = true` also only until a pause) | as `limiter-steady` |
 | `limiter` ([basic parts](../../host/engine/crates/dsp-basic/src/limiter.rs)) | the simplest code, 1.5 ms delay instead of 5 | moves on every beat too | 3.9 idle, 5.0 busy |
 | none | no delay, no change of level | peaks are cut off, which is distortion | 0 |
 
-All five let nothing past full scale, change no bit while nothing goes over, and allocate nothing while they run. The first four delay by 5 ms, which the player takes off again.
+All six let nothing past full scale, change no bit while nothing goes over, and allocate nothing while they run. The first five delay by 5 ms, which the player takes off again.
 
 **Measured on music-like signals.** Three synthetic masters at 352.8 kHz. "Distortion" is the error that masking by the music does not cover, 99th percentile over time; above 0 dB the model counts it as audible. "Level" is the mean loss, "Moves" how much the level goes up and down.
 
@@ -33,6 +34,7 @@ All five let nothing past full scale, change no bit while nothing goes over, and
 | **`limiter-patient`** | **−9.3 dB** | −3.6 dB | 0.6 dB | −15.2 dB | −1.1 dB | 0.4 dB | −19 dB |
 | `limiter-patient-separate` | −8.8 | −3.2 | 0.7 | −15.5 | −0.9 | 0.5 | −20 |
 | `limiter-steady` | −10.1 | −3.5 | 0.7 | −18.2 | −1.0 | 0.3 | −19 |
+| `limiter-keep` | −11.1 | −3.6 | 0.8 | −18.2 | −1.0 | 0.3 | −19 |
 | `limiter-quick` | +3.5 | −1.1 | 1.0 | −4.2 | −0.2 | 0.3 | −19 |
 | `limiter` | +2.8 | −0.5 | 0.6 | −6.6 | −0.1 | 0.2 | −20 |
 | cutting off | +3.9 | 0.0 | 0.0 | −16.1 | 0.0 | 0.0 | −40 |
@@ -112,7 +114,7 @@ Each line is held by a test ([`tests/safety.rs`](../../host/engine/crates/dsp-le
 
 ### The quick and the steady limiter
 
-The same idea with 1 ms steps, a fixed hold and a fixed return of 160 ms. `limiter-quick` holds the lowest gain that was needed in the last 40 ms. `limiter-steady` also looks back 4 s in blocks of 0.1 s, so every reduction holds for 4.1 to 4.2 s. The turn-down starts gently: a step just before a peak is already lowered a little, more so the higher the peak. The steps are fixed in time, so the cost per sample hardly depends on the rate.
+The same idea with 1 ms steps, a fixed hold and a fixed return of 160 ms. `limiter-quick` holds the lowest gain that was needed in the last 40 ms. `limiter-keep` never forgets a reduction until `reset`. `limiter-steady` also looks back 4 s in blocks of 0.1 s, so every reduction holds for 4.1 to 4.2 s. The turn-down starts gently: a step just before a peak is already lowered a little, more so the higher the peak. The steps are fixed in time, so the cost per sample hardly depends on the rate.
 
 A tone at a quarter of the source rate with every sample at full scale is 3.01 dB over between the samples. With faded ends `limiter-steady` turns it down by 3.01 dB, and a half-scale impulse 4 s later by 3.01 dB too. If the tone starts at once, a steep filter overshoots there, and the reduction is 3.15 dB at 16 times the rate and 3.21 dB at 8 times.
 

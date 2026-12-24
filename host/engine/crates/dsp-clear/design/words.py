@@ -2,7 +2,7 @@
 """Noise and errors in the finished 24-bit words, against the exact interpolation of the source in 80-bit arithmetic.
 
     cargo build --release -p dsp-clear --example figures
-    python3 words.py PATH/TO/target/release/examples/figures 44100 [level in dB]
+    python3 words.py PATH/TO/target/release/examples/figures 44100 [level in dB] [filter shaper]
 
 The source is one second of 14 tones, repeated, so its interpolation is known exactly: a longer inverse FFT.
 Levels are in dBFS: a full-scale sine is 0 dB. Needs numpy and scipy, and a machine with
@@ -23,7 +23,7 @@ Y = np.zeros(rate // 2 + 1, np.clongdouble); Y[:bins] = X[:bins] * (rate // sour
 exact = sf.irfft(Y, rate)
 with tempfile.TemporaryDirectory() as folder:
     np.tile(x, 5).astype('<f8').tofile(folder + '/in')
-    subprocess.run([program, folder + '/in', folder + '/out', str(source)], check=True)
+    subprocess.run([program, folder + '/in', folder + '/out', str(source), *sys.argv[4:6]], check=True)
     words = (np.fromfile(folder + '/out', '<i4') >> 8).astype(LD) / 8388608
     before = np.fromfile(folder + '/out.f64', '<f8').astype(LD)
 size = 1 << 20

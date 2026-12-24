@@ -7,7 +7,7 @@ use std::time::Instant;
 
 const HELP: &str = "\
 level volume IN OUT RATE CHANNELS DB [DB2 SECONDS]      play at DB; go to DB2 after SECONDS ('mute' works too)
-level limit  IN OUT RATE CHANNELS [pcm|modulator|peaks|quick|steady|simple] [look=MS] [hold=MS:MS] [grace=MS] [scale=FACTOR]
+level limit  IN OUT RATE CHANNELS [pcm|modulator|peaks|quick|steady|keep|simple] [look=MS] [hold=MS:MS] [grace=MS] [scale=FACTOR]
 level scan   RATE CHANNELS FILE...                      loudness, true peak and advice per track and for the album
 level speed                                             nanoseconds per sample, volume and limiter";
 
@@ -57,7 +57,7 @@ fn limit(input: &str, output: &str, rate: &str, channels: &str, options: &[&str]
     let mut scale = 1.0;
     for &o in options {
         match o.split_once('=') {
-            None if matches!(o, "quick" | "steady" | "simple") => {}
+            None if matches!(o, "quick" | "steady" | "keep" | "simple") => {}
             None if o == "pcm" => s = LimiterSettings::PCM,
             None if o == "modulator" => s = LimiterSettings::MODULATOR,
             None if o == "peaks" => s = LimiterSettings::MODULATOR_WITH_PEAKS,
@@ -69,12 +69,12 @@ fn limit(input: &str, output: &str, rate: &str, channels: &str, options: &[&str]
         }
     }
     let mut audio = read(input, channels.parse()?)?;
-    if let Some(&name @ ("quick" | "steady" | "simple")) = options.first() {
+    if let Some(&name @ ("quick" | "steady" | "keep" | "simple")) = options.first() {
         let hz = rate.parse()?;
         for c in &mut audio {
             let mut l: Box<dyn Process> = match name {
                 "simple" => Box::new(dsp_basic::limiter::Limiter::new(hz)),
-                _ => Box::new(KneeLimiter::new(hz, if name == "quick" { Hold::Short } else { Hold::Long })),
+                _ => Box::new(KneeLimiter::new(hz, match name { "quick" => Hold::Short, "steady" => Hold::Long, _ => Hold::Always })),
             };
             let delay = l.delay();
             c.resize(c.len() + delay, 0.0);

@@ -79,7 +79,7 @@ Every option at every rate, for your word length: `cargo run --release --example
 - **Following the rate or the ear.** `shelf-*`, `slope-4` and `slope-15` end their quiet band at 20 kHz at every rate, and at 44.1 and 48 kHz they shrink it to 10 kHz. `deep-*`, `step-*`, `tilt-4`, `peak-1`, `rise-1`, `fir-4` and `slope-5` keep their shape and stretch with the rate. The lowest rate each is offered at is one where it lowers the noise, or, for `step-*`, one with a published curve.
 - **At 44.1 and 48 kHz there is no room above.** Every shaper then makes 0 to 20 kHz louder as a whole; `slope-4` still lowers what the ear hears by 5 dB. With 16 bits that is a change at −93 dBFS, with 24 bits at −142.
 
-One more shaper for 705.6 and 768 kHz has a page of its own: [`clear-24`](clear.md#the-shaper), 24th order, the deepest to 20 kHz, with more noise above 150 kHz.
+One more shaper for 705.6 and 768 kHz has a page of its own: [`clear-24`](clear.md#the-shaper), 24th order, the deepest to 20 kHz, with more noise above 150 kHz; and `clear-24-even`, with the noise in all of `slope-5`.
 
 ### Fixed shapes
 

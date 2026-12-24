@@ -6,7 +6,7 @@ fn the_limiters_can_be_chosen_by_name() {
     let mut registry = Registry::default();
     dsp_level::register(&mut registry);
     let names = registry.names(Kind::Process);
-    assert_eq!(names, ["limiter-patient", "limiter-patient-separate", "limiter-quick", "limiter-steady"]);
+    assert_eq!(names, ["limiter-keep", "limiter-patient", "limiter-patient-separate", "limiter-quick", "limiter-steady"]);
     let best: Vec<_> = names.iter().filter(|n| registry.about(Kind::Process, n).unwrap().recommended).collect();
     assert_eq!(best, ["limiter-patient"]);
     for name in names {
