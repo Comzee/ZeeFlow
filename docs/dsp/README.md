@@ -5,7 +5,7 @@ What the host can do to the music, one page for each part: what it does, the cho
 The music passes the parts in this order:
 
 ```mermaid
-flowchart LR
+flowchart TB
     F[file] --> U[filter<br>to a higher rate] --> V[volume] --> T[your correction] --> L[limiter] --> D{output}
     D -->|PCM| S[dither or<br>noise shaper] --> Z[target]
     D -->|DSD| M[up to the DSD rate,<br>modulator] --> Z

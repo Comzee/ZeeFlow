@@ -76,8 +76,11 @@ a DAC that takes only 44.1 and 48 kHz, or that you want to run at those rates: 8
 ## How it fits
 
 ```
-app ──UPnP──> upmpdcli ──> MPD: fetch, decode ──> zfrelease output ──> ring in RAM ──> timed-release module ──> I2S or USB ──> DAC
-              └──────────────── core 0 ─────────────────────┘                          └───── core 1, alone ─────┘
+app ──UPnP──> upmpdcli ──> MPD: fetch, decode ──> zfrelease output ──┐
+              └──────────────────── core 0 ───────────────────────┘  │
+                                                                     v
+              DAC <── I2S or USB <── timed-release module <── ring in RAM
+                                     └── core 1, alone ─┘
 ```
 
 The output holds 250 ms in the ring, plus two silent periods as a lead. It writes with plain memory stores, waits on time only, and
