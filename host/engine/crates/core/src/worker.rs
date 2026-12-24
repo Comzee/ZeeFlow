@@ -245,7 +245,9 @@ impl Worker {
                 // A play that begins inside the track needs the samples there: half a second of them.
                 let f = track.format();
                 let from = frame_at(lock(&self.sh.model).start_s.unwrap_or(0.0), f.rate, track.frames());
-                if track.available() < (from + f.rate as u64 / 2).min(track.frames()) && track.failure().is_none() {
+                // If that is all there is, the check of the whole track too: until then the stream has no end, and would run dry.
+                let need = (from + f.rate as u64 / 2).min(track.frames());
+                if (track.available() < need || need == track.frames() && !track.is_complete()) && track.failure().is_none() {
                     std::thread::sleep(STALL_POLL);
                     return;
                 }

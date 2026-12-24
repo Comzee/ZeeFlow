@@ -388,18 +388,18 @@ fn a_stream_ends_without_a_click() {
         b.engine.set_dsp(FULL, &[(DspKind::Modulator, id(modulator))], Apply::Now).unwrap();
         let (mut ended, mut cut) = (Vec::new(), Vec::new());
         for trial in 0..20 {
-            // 20 ms of music that fades to nothing, then 5 ms and a little more of silence. A second of silence before it: the target and the
-            // ring take 0.8 s at once, and a hole while the track still loads would be a click of its own.
-            let (lead, music, all) = (44_100, 882, 882 + 220 + trial * 19);
+            // 20 ms of music that fades to nothing, then 5 ms and a little more of silence.
+            let (music, all) = (882, 882 + 220 + trial * 19);
             let of = |i: usize, c: usize| if i < music { 0.7 * (TAU * (200.0 + 97.0 * (2 * trial + c) as f64) * i as f64 / 44_100.0).sin() * (0.5 + 0.5 * (TAU / 2.0 * i as f64 / music as f64).cos()) } else { 0.0 };
-            let samples = std::iter::repeat_n(0, 2 * lead).chain((0..2 * all).map(|i| (of(i / 2, i % 2) * 8_388_608.0).round() as i32)).collect();
-            b.server.ok(&path("a"), &encode_samples(&Spec::new(44_100, 24, 2, lead + all), samples, Lies::default()).bytes);
+            let samples = (0..2 * all).map(|i| (of(i / 2, i % 2) * 8_388_608.0).round() as i32).collect();
+            b.server.ok(&path("a"), &encode_samples(&Spec::new(44_100, 24, 2, all), samples, Lies::default()).bytes);
             let before = if trial == 0 { 0 } else { b.sent(1).len() };
             b.play(&["a"]);
             b.play_out();
+            // A hole in the stream would be a click of its own.
             b.assert_no_underrun();
             let words = b.sent(1)[before..].to_vec();
-            let (quiet, end) = (64 * (lead + music + 132), 64 * (lead + all));
+            let (quiet, end) = (64 * (music + 132), 64 * all);
             for c in 0..2 {
                 let mut x = bits(&words, wire, c);
                 // Behind it the sender goes on with the pattern of silence, and so it does at once if the stream is cut.
