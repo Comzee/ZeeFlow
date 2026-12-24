@@ -103,7 +103,9 @@ The host opens the target only when you press Play. So choosing an output that i
 
 | Message | Who refuses | Do |
 | --- | --- | --- |
-| `192000 Hz is above this output's limit of 96000 Hz` | host | the file's rate is above `max_rate_hz`. The host never converts downwards. Raise the limit **only** if the DAC takes that rate |
+| `this output's DAC does not take 192000 Hz, and no filter is chosen that could convert it` | host | the file's rate is above `max_rate_hz` or not in `rates_hz`, and no filter is chosen for it. Choose a filter that also goes down, such as `bell-gentle-linear`. Raise the limit **only** if the DAC takes that rate |
+| `the filter "bell-short" cannot make 48000 Hz into 705600 Hz` | host | `rate` is `all-44k` or `all-48k` and the filter does whole ratios only. Choose one for any ratio, such as `deep-linear`, or `rate = "own-family"` |
+| `DSD passes untouched (direct_dsd) only with dop_input, and with the lowest and the highest volume at -3 dB` | host, at its start | `direct_dsd = true` needs `dop_input = true`, `volume_min_db = -3` and `volume_max_db = -3`, and a volume control behind the DAC |
 | `the target does not take 705600 Hz`; host's log `READY: status 2, the rate or format is not supported` | DAC, through the receiver | `max_rate_hz` is above what the DAC takes. The receiver's log has the reason, for example `alsa: hw:... does not take 705600 Hz` **(code)**. Set the limit to a rate the DAC lists |
 | receiver: `does not take S32_LE` **(code)** | DAC | a card that offers only `S24_3LE`: [not written yet](../target/receiver/README.md#how-it-works) |
 | "Another player controls the host. Take over from it?" | host | your choice: the other one loses control, its music stops only when you start yours |
@@ -201,8 +203,8 @@ The same in the config stops the host with exit code 7: `output a: music of 4410
 
 | What you see | Why |
 | --- | --- |
-| a gap between two tracks | **another sample rate**: that is a new stream, and always a short gap. Two files of 44.1 kHz arrived as one stream without a gap, 44.1 and 48 kHz as two |
-| a gap at the same rate | a filter was changed "from the next track"; or the next file was not there in time: `queue.items[].load` in the status must be `ready` before the track ends. A long hi-res track may not fit beside the present one: raise `ram_mib` |
+| a gap between two tracks | **another output rate**: that is a new stream, and always a short gap. By itself the host sends music of 44.1 kHz at 705.6 and music of 48 kHz at 768. With `rate = "all-44k"` both go out at 705.6 kHz, in one stream without a gap |
+| a gap at the same rate | the modulator was changed "from the next track"; or the next file was not there in time: `queue.items[].load` in the status must be `ready` before the track ends. A long hi-res track may not fit beside the present one: raise `ram_mib` |
 | the time jumps ahead by up to 0.4 s at a change of filter | the target first plays out what it holds; no music is lost. Otherwise the time is what is heard: the filter's delay and the target's buffer are taken off, only the DAC's own delay is not |
 | long silence at the start, then no pause, seek or volume | `preload = true`: the target first takes the whole stream, then plays it [from its memory](../player/control-api.md#an-output-that-plays-from-memory) |
 | pause, volume or a filter react late | `buffer_ms` (400) and the target's buffer are already filled with the old sound. That is the price of having no dropouts |

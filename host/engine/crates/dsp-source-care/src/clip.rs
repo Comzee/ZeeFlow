@@ -6,9 +6,10 @@ use crate::dsp::{family, sane};
 /// Two values this close count as equal: two steps of 16 bits, so that dither after the clipping does not hide it.
 /// SOURCE: own | docs/dsp/source-care-notes.md "Declipping"
 pub const SAME: f64 = 2.01 / 32768.0;
-/// A cut-off top is left and entered with a step; a rounded natural top of three samples or more is not. Within
-/// `SAME` over the top, the next sample of a parabola is at most 4 times `SAME` lower. SOURCE: own | docs/dsp/source-care-notes.md "Declipping"
-const STEP: f64 = 8.0 * SAME;
+/// A cut-off top is left and entered with a step; a natural top of three samples or more is not. If a parabola has three
+/// samples within `SAME` of the first, the next is at most 6 times `SAME` lower, with 16-bit dither on all of them 9 times.
+/// SOURCE: own | docs/dsp/source-care-notes.md "Declipping"
+const STEP: f64 = 12.0 * SAME;
 /// Shortest run of equal samples taken as clipping. SOURCE: own | docs/dsp/source-care-notes.md "Declipping"
 const RUN: usize = 3;
 /// Longest, in samples at the base rate (2.9 ms): longer flat tops are square waves or silence, not cut-off music.
@@ -25,6 +26,16 @@ pub struct Run {
     pub level: f64,
 }
 
+/// What is known of one side: the ceiling, once proven, and the last other level at which a run was found. A stray flat top
+/// lower down does not make it forget the ceiling; the first sample above it does, for nothing passes a ceiling.
+#[derive(Clone, Copy, Default)]
+struct Side {
+    ceiling: Option<f64>,
+    level: f64,
+    runs: u32,
+    samples: u64,
+}
+
 /// One channel's search for flat tops.
 pub struct ClipFinder {
     longest: usize,
@@ -34,7 +45,7 @@ pub struct ClipFinder {
     prev: f64,
     len: usize,
     loudest: f64,
-    ceiling: [(f64, u32); 2], // level and number of runs at it, for the positive and the negative side
+    sides: [Side; 2], // positive and negative
     runs: u64,
     samples: u64,
 }
@@ -43,7 +54,7 @@ impl ClipFinder {
     pub fn new(rate: u32) -> Self {
         let longest = LONGEST * family(rate).1 as usize;
         // Nothing is known before the first sample: NaN fails every test in `cut_off`.
-        ClipFinder { longest, clock: 0, before: f64::NAN, top: 0.0, prev: f64::NAN, len: 0, loudest: 0.0, ceiling: [(0.0, 0); 2], runs: 0, samples: 0 }
+        ClipFinder { longest, clock: 0, before: f64::NAN, top: 0.0, prev: f64::NAN, len: 0, loudest: 0.0, sides: [Side::default(); 2], runs: 0, samples: 0 }
     }
 
     pub fn push(&mut self, x: &[f64], mut found: impl FnMut(Run)) {
@@ -58,6 +69,8 @@ impl ClipFinder {
                     }
                 }
                 (self.before, self.top, self.len) = (self.prev, v, 1);
+                let ceiling = &mut self.sides[(v < 0.0) as usize].ceiling;
+                *ceiling = ceiling.filter(|level| v.abs() <= level + 2.0 * SAME);
             }
             self.loudest = self.loudest.max(v.abs());
             self.prev = v;
@@ -76,24 +89,38 @@ impl ClipFinder {
         if !cut || level < 0.7 * self.loudest {
             return None;
         }
-        self.runs += 1;
-        self.samples += self.len as u64;
-        let c = &mut self.ceiling[(side < 0.0) as usize];
-        *c = if (c.0 - level).abs() <= 2.0 * SAME { (c.0, c.1.saturating_add(1)) } else { (level, 1) };
+        let same = |other: f64| (other - level).abs() <= 2.0 * SAME;
+        let s = &mut self.sides[(side < 0.0) as usize];
+        if s.ceiling.is_some_and(same) {
+            self.runs += 1;
+            self.samples += self.len as u64;
+        } else {
+            // In noise three samples in a row are equal now and then, but not again and again at one level.
+            if !same(s.level) {
+                (s.level, s.runs, s.samples) = (level, 0, 0);
+            }
+            s.runs += 1;
+            s.samples += self.len as u64;
+            if s.runs == PROOF {
+                self.runs += PROOF as u64;
+                self.samples += s.samples;
+                *s = Side { ceiling: Some(s.level), ..Side::default() };
+            }
+        }
         Some(Run { start: self.clock - self.len as u64, len: self.len, level })
     }
 
     /// Whether this sample lies on a proven ceiling.
     pub fn is_clipped(&self, x: f64) -> bool {
-        let (level, proof) = self.ceiling[(x < 0.0) as usize];
-        proof >= PROOF && (x.abs() - level).abs() <= SAME
+        self.sides[(x < 0.0) as usize].ceiling.is_some_and(|level| (x.abs() - level).abs() <= SAME)
     }
 
     /// Whether either side has a proven ceiling.
     pub fn is_proven(&self) -> bool {
-        self.ceiling.iter().any(|c| c.1 >= PROOF)
+        self.sides.iter().any(|s| s.ceiling.is_some())
     }
 
+    /// Runs at levels that proved to be a ceiling, and the samples in them.
     pub fn runs(&self) -> u64 {
         self.runs
     }
@@ -114,6 +141,7 @@ pub struct PileUp {
     block: usize,
     fill: usize,
     peak: f64,
+    energy: f64,
     shape: f64,       // sample SHAPE before the peak, relative to the peak, without its sign
     past: Vec<f64>,   // the last SHAPE samples
     at: usize,
@@ -126,6 +154,7 @@ struct Crowd {
     count: u32,
     sum: f64,
     square: f64,
+    tonal: u32,
 }
 
 /// What the crowd says.
@@ -155,6 +184,7 @@ impl PileUp {
             block: rate as usize / 100,
             fill: 0,
             peak: 0.0,
+            energy: 0.0,
             shape: 0.0,
             past: vec![0.0; SHAPE * family(rate).1 as usize],
             at: 0,
@@ -165,6 +195,7 @@ impl PileUp {
     pub fn push(&mut self, x: &[f64]) {
         for &v in x {
             let v = sane(v);
+            self.energy += v * v;
             if v.abs() > self.peak {
                 (self.peak, self.shape) = (v.abs(), (self.past[self.at] / v).abs());
             }
@@ -175,7 +206,15 @@ impl PileUp {
                 let below = (TOP_DB - crate::dsp::db(self.peak)) * STEPS_PER_DB;
                 let last = self.bins.len() - 1;
                 let bin = &mut self.bins[(below.max(0.0) as usize).min(last)];
-                *bin = Crowd { count: bin.count + 1, sum: bin.sum + self.shape, square: bin.square + self.shape * self.shape };
+                // SOURCE: own | docs/dsp/source-care-notes.md "Sweeps". A gliding sine changes shape but keeps its crest factor.
+                let ratio = self.energy / self.block as f64;
+                let power = self.peak * self.peak;
+                let tonal = (ratio - 0.5 * power).abs() < 0.05 * power;
+                bin.count = bin.count.saturating_add(1);
+                bin.sum += self.shape;
+                bin.square += self.shape * self.shape;
+                bin.tonal = bin.tonal.saturating_add(tonal as u32);
+                self.energy = 0.0;
                 (self.fill, self.peak, self.shape) = (0, 0.0, 0.0);
             }
         }
@@ -194,6 +233,10 @@ impl PileUp {
             return None;
         }
         let crowd = bins(first, first + 2);
+        // SOURCE: own | docs/dsp/source-care-notes.md "Sweeps". Overflow bins pool unrelated levels.
+        if first == 0 || first + 2 >= self.bins.len() || crowd.iter().map(|b| b.tonal as f64).sum::<f64>() >= 0.9 * at {
+            return None;
+        }
         let mean = crowd.iter().map(|b| b.sum).sum::<f64>() / at;
         if crowd.iter().map(|b| b.square).sum::<f64>() / at - mean * mean < VARIETY * VARIETY {
             return None;

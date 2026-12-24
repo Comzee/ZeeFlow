@@ -93,3 +93,23 @@ fn every_modulator_is_registered_with_its_text() {
         }
     }
 }
+
+// SOURCE: own | docs/dsp/dsd-words-notes.md "Small inputs" and "Quiet two-bit words"
+#[test]
+fn very_small_samples_are_silence_also_through_release() {
+    let quiet = vec![0.; 32768];
+    let tiny = vec![f64::from_bits(1); quiet.len()];
+    for s in &CATALOGUE {
+        let mut m = build(s);
+        let first = play(&mut *m, &quiet);
+        m.reset();
+        assert!(play(&mut *m, &tiny) == first, "{}", s.name);
+        m.reset();
+        play(&mut *m, &[0.8; 256]);
+        let release = play(&mut *m, &quiet);
+        m.reset();
+        play(&mut *m, &[0.8; 256]);
+        let split: Vec<_> = tiny.chunks(8).flat_map(|x| play(&mut *m, x)).collect();
+        assert!(release == split, "{}", s.name);
+    }
+}

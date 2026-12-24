@@ -237,8 +237,8 @@ components:
         ceiling_db: {$ref: '#/components/schemas/Level'}
         generation: {$ref: '#/components/schemas/Generation'}
     DspKind:
-      enum: [filter_1x, filter_hires, shaper, modulator, format]
-      description: 'filter_1x: for sources of 44.1 and 48 kHz. filter_hires: for higher rates. shaper: dither or noise shaper of PCM. modulator: makes DSD. format: rate and kind of what is sent; its id begins with dsd exactly when that is DSD, native or as DoP, and its rates_hz are then the DSD rates.'
+      enum: [filter_1x, filter_hires, shaper, modulator, format, rate]
+      description: 'filter_1x: for sources of 44.1 and 48 kHz. filter_hires: for higher rates. shaper: dither or noise shaper of PCM. modulator: makes DSD. format: rate and kind of what is sent; an id that begins with dsd always means DSD, native or as DoP, and its rates_hz are then the DSD rates; with the id follow the music decides. rate: from which family of rates the output rate comes.'
     DspChoice:
       type: object
       description: 'Kind to option id.'
@@ -282,7 +282,7 @@ components:
         session_id: {$ref: '#/components/schemas/SessionId'}
         command_id: {$ref: '#/components/schemas/CommandId'}
         choose: {$ref: '#/components/schemas/DspChoice', minProperties: 1}
-        when: {enum: [next_track, now], default: next_track, description: 'now: the current track starts again with it, at the place it had reached.'}
+        when: {enum: [next_track, now], default: next_track, description: 'now: the music goes on with it; if the output rate or the modulator changes, the current track starts again at the place it had reached.'}
     Status:
       type: object
       required: [boot_id, seq, session, state, active_output_id, play_serial, current_item_id, position_s, queue, outputs, last_error]

@@ -8,7 +8,8 @@
 //!
 //! The sharp cut is always made at the lower rate, where it is cheapest; all other stages have wide transitions.
 
-use crate::kernel::{Kernel, best_beta};
+use crate::kernel::{Kernel, best_beta, sinc};
+use dsp_fir_tools::exact::bessel_i0;
 use crate::short::{FixedRatio, MovingRatio, ONE};
 use dsp_api::Resampler;
 use std::f64::consts::PI;
@@ -31,6 +32,22 @@ pub const FREE_RATIOS: [Sharp; 2] = [
     // SOURCE: own | the window's transition, 2 beta / (pi length) = 0.0373 of Nyquist wide, ends at Nyquist: nothing folds
     Sharp { name: "free-ratio-closed", length: 384, beta: 22.5, cut: 0.9627 },
 ];
+
+// SOURCE: own | interpolate-notes.md "A shorter edge", design/kaiser.py, design/band.py, design/outer.py
+const SHORT: Sharp = Sharp { name: "free-ratio-short", length: 128, beta: 14.964, cut: 1.0 };
+const SHORT_MIDDLE: usize = 24;
+const MIDDLE_BETA: f64 = 15.8;
+const SHORT_OUTER: usize = 12;
+const OUTER_BETA: f64 = 12.65;
+
+// SOURCE: common | Kaiser-windowed sinc, unit DC normalisation in FixedRatio
+fn kaiser(length: usize, beta: f64, stretch: usize, up: usize, down: usize) -> Stage {
+    Stage::Fixed(FixedRatio::from_fn(length * stretch, up, down, |t| {
+        let x = t / stretch as f64;
+        let u = 2.0 * x / length as f64;
+        if u.abs() >= 1.0 { 0.0 } else { sinc(x) * bessel_i0(beta * (1.0 - u * u).sqrt()) }
+    }))
+}
 
 /// Lengths of the short kernels: next to the sharp stage, and on the stream of 8 or more times the music's rate.
 // SOURCE: own | design/parameters.py: images of 36 taps at -227 dB, of 20 taps at -237 dB
@@ -59,58 +76,75 @@ fn fixed(length: usize, pass: f64, stretch: f64, up: usize, down: usize) -> Stag
 }
 
 /// The sharp stage: x2 at the lower rate, or /2 to it.
-fn sharp_up(s: Sharp) -> Stage {
+fn sharp_up(s: Sharp, short: bool) -> Stage {
+    if short { return kaiser(s.length, s.beta, 1, 2, 1); }
     Stage::Fixed(FixedRatio::new(Kernel { length: s.length, beta: s.beta, stretch: 1.0, cut: s.cut }, 2, 1))
 }
-fn sharp_down(s: Sharp) -> Stage {
+fn sharp_down(s: Sharp, short: bool) -> Stage {
+    if short { return kaiser(s.length, s.beta, 2, 1, 2); }
     Stage::Fixed(FixedRatio::new(Kernel { length: s.length, beta: s.beta, stretch: 2.0, cut: s.cut }, 1, 2))
 }
 
-fn raise(sharp: Sharp, source: u64, output: u64) -> FreeRatio {
+fn raise(sharp: Sharp, source: u64, output: u64, short: bool) -> FreeRatio {
     let edge = band_edge(sharp);
     let (middle_rate, rise) = step_rate(source, output);
+    // SOURCE: own | design/band.py. At 8x, 24 weights give the measured image and quarter-rate residual.
+    let (length, beta) = if short { (SHORT_MIDDLE, MIDDLE_BETA) } else { (MIDDLE, best_beta(MIDDLE, edge / 2.0)) };
     // Half lengths of the first two filters, in source samples; both lengths are multiples of 4, so it is whole.
-    let reach = (sharp.length / 2 + MIDDLE / 4) as u64;
+    let reach = (sharp.length / 2 + length / 4) as u64;
     // SOURCE: own | the first output is placed so that the whole delay is a whole number of outputs, docs/dsp/interpolate-notes.md "Exact time"
     let whole = reach * middle_rate / source;
     let rest = 2 * (reach * middle_rate - whole * source) as u128;
-    let kernel = Kernel { length: MIDDLE, beta: best_beta(MIDDLE, edge / 2.0), stretch: 1.0, cut: 1.0 };
+    let kernel = Kernel { length, beta, stretch: 1.0, cut: 1.0 };
     let moving = MovingRatio::new(kernel, ratio(2 * source, middle_rate), rest * ONE / middle_rate as u128);
-    let mut stages = vec![sharp_up(sharp), Stage::Moving(moving)];
+    let mut stages = vec![sharp_up(sharp, short), Stage::Moving(moving)];
     let mut delay = whole as usize * rise;
     if rise > 1 {
-        stages.push(fixed(OUTER, edge * source as f64 / middle_rate as f64, 1.0, rise, 1));
-        delay += OUTER / 2 * rise;
+        // SOURCE: own | interpolate-notes.md "A shorter edge". Only the final doubling has this image budget.
+        let width = if short && rise == 2 {
+            stages.push(kaiser(SHORT_OUTER, OUTER_BETA, 1, rise, 1));
+            SHORT_OUTER
+        } else {
+            stages.push(fixed(OUTER, edge * source as f64 / middle_rate as f64, 1.0, rise, 1));
+            OUTER
+        };
+        delay += width / 2 * rise;
     }
     FreeRatio::from(stages, delay, tail(delay, source, output))
 }
 
-fn lower(sharp: Sharp, source: u64, output: u64) -> FreeRatio {
+fn lower(sharp: Sharp, source: u64, output: u64, short: bool) -> FreeRatio {
     let edge = band_edge(sharp);
     let mut stages = Vec::new();
     // `rate`: what the moving stage reads; `reach`: half lengths so far, in samples of that rate.
-    let (rate, mut reach);
+    let (rate, clock, mut reach);
     if source < 2 * output {
         // Too close for a short kernel: its images would fold back. Give it a stream of twice the rate.
-        stages.push(sharp_up(sharp));
-        (rate, reach) = (2 * source, sharp.length as u64);
+        stages.push(sharp_up(sharp, short));
+        (rate, clock, reach) = (2 * source, output, sharp.length as u64);
     } else {
-        let (slow, fall) = step_rate(output, source);
-        (rate, reach) = (slow, if fall > 1 { OUTER as u64 / 2 } else { 0 });
+        // SOURCE: own | interpolate-notes.md "Close and large ratios". Express both clocks in units of 1/fall Hz.
+        let mut fall = 1;
+        while source >= 16 * output * fall {
+            fall *= 2;
+        }
+        (rate, clock, reach) = (source, output * fall, if fall > 1 { OUTER as u64 / 2 } else { 0 });
         if fall > 1 {
-            stages.push(fixed(OUTER, edge * output as f64 / slow as f64, fall as f64, 1, fall));
+            stages.push(fixed(OUTER, edge * clock as f64 / rate as f64, fall as f64, 1, fall as usize));
         }
     }
-    let stretch = rate as f64 / (2 * output) as f64;
+    let stretch = (rate as f64 / (2 * clock) as f64).max(1.0);
     let kernel = Kernel { length: MIDDLE, beta: best_beta(MIDDLE, edge / 2.0), stretch, cut: 1.0 };
     reach += kernel.span() as u64 / 2;
     // SOURCE: own | as in `raise`
-    let whole = reach * output / rate;
-    let rest = (reach * output - whole * rate) as u128;
-    stages.push(Stage::Moving(MovingRatio::new(kernel, ratio(rate, 2 * output), rest * ONE / output as u128)));
-    stages.push(sharp_down(sharp));
+    let whole = reach * clock / rate;
+    let rest = (reach * clock - whole * rate) as u128;
+    stages.push(Stage::Moving(MovingRatio::new(kernel, ratio(rate, 2 * clock), rest * ONE / clock as u128)));
+    stages.push(sharp_down(sharp, short));
     let delay = whole as usize + sharp.length / 2;
-    FreeRatio::from(stages, delay, tail(delay, source, output))
+    // SOURCE: own | interpolate-notes.md "Clock faults". The final fixed stage needs its full span even at positive drift.
+    let extra = (sharp.length as f64 * crate::MOST_DRIFT).ceil() as u64;
+    FreeRatio::from(stages, delay, tail(delay, source, output) + (extra * source).div_ceil(output) as usize)
 }
 
 /// a / b in 64.64 fixed point, rounded.
@@ -184,18 +218,33 @@ impl Clone for FreeRatio {
 impl FreeRatio {
     /// Whether [`FreeRatio::new`] has an answer: unless a rate is 0, or one is more than 16,384 times the other, which
     /// would need tables of hundreds of megabytes.
+    // SOURCE: own | interpolate-notes.md "Close and large ratios". Compare without truncation or u32 overflow.
     pub fn offers(source_hz: u32, output_hz: u32) -> bool {
         let (low, high) = (source_hz.min(output_hz), source_hz.max(output_hz));
-        low > 0 && high / low <= 1 << 14
+        low > 0 && u64::from(high) <= (u64::from(low) << 14)
     }
 
     /// None if the two rates are not offered.
     pub fn new(sharp: Sharp, source_hz: u32, output_hz: u32) -> Option<FreeRatio> {
-        if !FreeRatio::offers(source_hz, output_hz) {
+        Self::make(sharp, source_hz, output_hz, false)
+    }
+
+    /// A shorter Kaiser edge with the same clock control and rate range.
+    pub fn short(source_hz: u32, output_hz: u32) -> Option<FreeRatio> {
+        Self::make(SHORT, source_hz, output_hz, true)
+    }
+
+    fn make(sharp: Sharp, source_hz: u32, output_hz: u32, short: bool) -> Option<FreeRatio> {
+        // SOURCE: own | interpolate-notes.md "Plan inputs". Reject invalid kernels before building tables.
+        if !FreeRatio::offers(source_hz, output_hz) || !(4..=1 << 20).contains(&sharp.length) || !sharp.length.is_multiple_of(4)
+            || !(sharp.beta > 0.0 && sharp.beta.is_finite() && band_edge(sharp) < 1.0)
+            || !(sharp.cut > 0.0 && sharp.cut <= 1.0) {
             return None;
         }
-        let make = if output_hz >= source_hz { raise } else { lower };
-        Some(make(sharp, source_hz.into(), output_hz.into()))
+        // SOURCE: own | interpolate-notes.md "Clock faults". The output can become the lower clock.
+        let guard = sharp.cut < 1.0 && (output_hz as f64) < source_hz as f64 * (1.0 + crate::MOST_DRIFT);
+        let make = if output_hz >= source_hz && !guard { raise } else { lower };
+        Some(make(sharp, source_hz.into(), output_hz.into(), short))
     }
 
     fn from(stages: Vec<Stage>, delay: usize, tail: usize) -> FreeRatio {

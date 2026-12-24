@@ -18,6 +18,13 @@ impl Random {
     }
 }
 
+struct Over<'a>(&'a AtomicBool);
+impl Drop for Over<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 #[test]
 fn any_command_at_any_moment() {
     let mut b = Bench::on(PLAIN);
@@ -38,6 +45,8 @@ fn any_command_at_any_moment() {
                 std::thread::sleep(Duration::from_millis(1));
             }
         });
+        // Also when a step fails: the clock's thread would hold the test for ever.
+        let _over = Over(&done);
         let mut r = Random(42);
         let mut before = b.status();
         for step in 0..6_000 {
@@ -72,9 +81,16 @@ fn any_command_at_any_moment() {
                 18 if r.below(6) == 0 => b.activate(if r.below(2) == 0 { PLAIN } else { FULL }),
                 19 | 20 => drop(b.engine.set_volume(outputs()[1].limits.level(-3.0 - r.below(50) as f64).unwrap())),
                 21 | 22 => {
-                    let filter = ["kaiser", "kaiser-long", "none"][r.below(3) as usize];
-                    let when = if r.below(3) == 0 { Apply::Now } else { Apply::NextTrack };
-                    b.engine.set_dsp(Output(r.below(2) as u8), &[(DspKind::Filter1x, id(filter)), (DspKind::Shaper, id("tpdf"))], when).unwrap();
+                    let filter = ["kaiser", "kaiser-long", "between", "none"][r.below(4) as usize];
+                    let rule = ["own-family", "as-needed", "all-48k"][r.below(3) as usize];
+                    let when = if r.below(3) > 0 { Apply::Now } else { Apply::NextTrack };
+                    let choose = [(DspKind::Filter1x, id(filter)), (DspKind::FilterHires, id(filter)), (DspKind::Shaper, id("tpdf")), (DspKind::Rate, id(rule))];
+                    match b.engine.set_dsp(Output(r.below(2) as u8), &choose, when) {
+                        Ok(()) => {}
+                        // It goes up by whole numbers only: not for music of 96 kHz on an output that ends there, nor from 44.1 to 96.
+                        Err(EngineError::OptionRefused(_)) if filter.starts_with("kaiser") => {}
+                        Err(e) => panic!("step {step}: {e:?}"),
+                    }
                 }
                 _ => std::thread::sleep(Duration::from_micros(r.below(3000))),
             }
@@ -84,12 +100,11 @@ fn any_command_at_any_moment() {
             assert!((0.0..=1.2 + 1e-9).contains(&s.position_s), "step {step}: {s:?}");
             before = s;
         }
-        done.store(true, Ordering::Relaxed);
     });
 
     b.engine.stop();
     b.activate(PLAIN);
-    b.engine.set_dsp(PLAIN, &[(DspKind::Filter1x, id("none")), (DspKind::Shaper, id("none"))], Apply::Now).unwrap();
+    b.engine.set_dsp(PLAIN, &[(DspKind::Filter1x, id("none")), (DspKind::FilterHires, id("none")), (DspKind::Shaper, id("none"))], Apply::Now).unwrap();
     let opened = b.calls().iter().filter(|c| c.starts_with("open")).count() as u32;
     b.play(&["a", "b"]);
     b.play_out();

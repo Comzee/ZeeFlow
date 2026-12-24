@@ -28,7 +28,7 @@ pub struct Gain {
 
 /// Rises smoothly from 0 at `a` to 1 at `b`, with all derivatives.
 // SOURCE: common | smooth partition of unity made of exp(-1/x)
-fn smooth_step(x: f64, a: f64, b: f64) -> f64 {
+pub(crate) fn smooth_step(x: f64, a: f64, b: f64) -> f64 {
     let t = (x - a) / (b - a);
     if t <= 0.0 {
         0.0
@@ -46,7 +46,20 @@ const EDGE: f64 = 0.93;
 // SOURCE: own | design/rescale_study.py, docs/dsp/tone-notes.md "Moving an impulse response"
 const HELD: (f64, f64) = (0.88, 0.98);
 
+/// Longest transform for a change of rate.
+// SOURCE: own | a complex array of this size takes 256 MiB: docs/dsp/tone-notes.md "Time origin"
+const LARGEST: usize = 1 << 24;
+
 impl Ir {
+    /// Time zero must lie inside, and no sample may be broken or above +120 dB.
+    // SOURCE: own | docs/dsp/tone-notes.md "Finite levels"
+    pub(crate) fn check(&self) -> Result<()> {
+        if self.rate == 0 || self.lead >= self.taps.len() || self.taps.iter().any(|t| !(t.abs() <= crate::SAMPLE_LIMIT)) {
+            return err("invalid impulse response, time origin or level above +120 dB");
+        }
+        Ok(())
+    }
+
     pub fn unit(rate: u32) -> Ir {
         Ir { rate, taps: vec![1.0], lead: 0 }
     }
@@ -82,19 +95,20 @@ impl Ir {
     // SOURCE: common | rate change by cutting or extending the discrete spectrum
     // SOURCE: own | the treatment of the band edges, design/rescale_study.py, docs/dsp/tone-notes.md "Moving an impulse response"
     pub fn at_rate(&self, rate: u32, expand: bool) -> Result<Ir> {
+        self.check()?;
         if rate == self.rate {
             return Ok(self.clone());
         }
-        if rate == 0 || self.rate == 0 {
+        if rate == 0 {
             return err("a sampling rate of 0 Hz");
         }
         let g = gcd(rate, self.rate);
         let (p, q) = ((self.rate / g) as usize, (rate / g) as usize);
         // Room for the ringing of the band edge on both sides: 4096 samples of the slower rate.
-        let guard = 8192 * p.div_ceil(q).max(1);
+        let guard = (8192 * p).div_ceil(q).max(8192);
         let m = (self.taps.len() + guard).div_ceil(p).next_power_of_two();
         let (n1, n2) = (p * m, q * m);
-        if n1.max(n2) > 1 << 27 {
+        if n1.max(n2) > LARGEST {
             return err(format!("the impulse response is too long to be moved from {} to {rate} Hz", self.rate));
         }
         let mut x = forward(&self.taps, n1);
@@ -131,10 +145,11 @@ impl Ir {
     // SOURCE: common | rate change by cutting or extending the discrete spectrum
     // SOURCE: own | guards, the turn to a real value at the top: docs/dsp/tone-notes.md "Moving an impulse response"
     pub fn at_rate_sharp(&self, rate: u32, expand: bool) -> Result<Ir> {
+        self.check()?;
         if rate == self.rate {
             return Ok(self.clone());
         }
-        if rate == 0 || self.rate == 0 {
+        if rate == 0 {
             return err("a sampling rate of 0 Hz");
         }
         let g = gcd(rate, self.rate);
@@ -143,7 +158,7 @@ impl Ir {
         let body = (self.taps.len() * p).div_ceil(q);
         let m = (body + 2 * guard).div_ceil(p).max(2).next_power_of_two();
         let (n1, n2) = (q * m, p * m);
-        if n1.max(n2) > 1 << 27 {
+        if n1.max(n2) > LARGEST {
             return err(format!("the impulse response is too long to be moved from {} to {rate} Hz", self.rate));
         }
         let mut x = forward(&self.taps, n1);
@@ -159,6 +174,14 @@ impl Ir {
         } else {
             x.truncate(n2 / 2 + 1);
         }
+        // Time zero falls between two samples of the new rate; the spectrum takes up the fraction that `lead` cannot hold.
+        // SOURCE: common | a shift in time is a phase that grows with frequency
+        // SOURCE: own | docs/dsp/tone-notes.md "Time origin"
+        let origin = self.lead as f64 * p as f64 / q as f64;
+        let fraction = origin - origin.round();
+        if fraction != 0.0 {
+            x.iter_mut().enumerate().for_each(|(k, v)| *v *= C::from_polar(1.0, bin(k, n2) * fraction));
+        }
         // A real filter is real at half its rate: the phase left there is turned away over the last few bins.
         let (turn, _) = nearest_real(x[n2 / 2].arg());
         let width = (n2 / (guard / 4)).max(1).min(n2 / 2);
@@ -167,14 +190,14 @@ impl Ir {
         }
         let h = inverse(x, n2);
         let taps = (0..body + 2 * guard).map(|i| h[(i + n2 - guard) % n2] * fade(guard.saturating_sub(i) + i.saturating_sub(guard + body - 1), guard)).collect();
-        Ok(Ir { rate, taps, lead: guard + (self.lead * p + q / 2) / q })
+        Ok(Ir { rate, taps, lead: guard + origin.round() as usize })
     }
 
     /// Both filters in one.
     // SOURCE: common | convolution by multiplication of spectra
     pub fn join(&self, other: &Ir) -> Ir {
         let len = self.taps.len() + other.taps.len() - 1;
-        let n = len.next_power_of_two();
+        let n = len.next_power_of_two().max(2);
         let b = forward(&other.taps, n);
         let x = forward(&self.taps, n).into_iter().zip(b).map(|(a, b)| a * b).collect();
         let mut taps = inverse(x, n);

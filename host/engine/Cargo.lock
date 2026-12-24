@@ -34,6 +34,7 @@ name = "dsp-cascade"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
+ "dsp-classic-sinc",
  "dsp-convolver",
  "dsp-fir-tools",
  "rustfft",
@@ -119,6 +120,7 @@ dependencies = [
  "dsp-dsd-meter",
  "dsp-from-dsd",
  "dsp-level",
+ "dsp-seam",
  "num-complex",
 ]
 
@@ -136,6 +138,7 @@ name = "dsp-edge-sinc"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
+ "dsp-convolver",
  "dsp-fir-tools",
 ]
 
@@ -177,9 +180,9 @@ dependencies = [
  "dsp-api",
  "dsp-basic",
  "dsp-convolver",
+ "dsp-edge-sinc",
  "dsp-fir-tools",
  "realfft",
- "rustfft",
 ]
 
 [[package]]
@@ -189,6 +192,7 @@ dependencies = [
  "dsp-api",
  "dsp-convolver",
  "dsp-fir-tools",
+ "realfft",
 ]
 
 [[package]]
@@ -204,6 +208,8 @@ name = "dsp-long-sinc"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
+ "dsp-convolver",
+ "dsp-edge-sinc",
  "dsp-fir-tools",
 ]
 
@@ -212,6 +218,7 @@ name = "dsp-plateau"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
+ "dsp-classic-sinc",
  "dsp-convolver",
  "dsp-fir-tools",
 ]
@@ -234,6 +241,7 @@ name = "dsp-short"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
+ "dsp-classic-sinc",
  "dsp-convolver",
  "dsp-fir-tools",
  "rustfft",
@@ -273,6 +281,8 @@ dependencies = [
  "dsp-api",
  "dsp-basic",
  "dsp-dsd-compensated",
+ "dsp-dsd-to-dsd",
+ "dsp-from-dsd",
  "dsp-level",
  "dsp-seam",
  "engine-control",
@@ -392,6 +402,7 @@ dependencies = [
  "dsp-plateau",
  "dsp-seam",
  "dsp-short",
+ "dsp-source-care",
  "dsp-tone",
  "engine-control",
  "engine-core",

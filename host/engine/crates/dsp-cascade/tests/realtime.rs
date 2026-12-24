@@ -26,7 +26,7 @@ static ALLOCATOR: Counting = Counting;
 fn nothing_allocates_while_music_runs() {
     let mut registry = Registry::new();
     dsp_cascade::register(&mut registry, &(Arc::new(dsp_convolver::resamplers) as Convolver));
-    for name in ["recursive-steep", "recursive-smooth", "plain-leaning", "cascade-512"] {
+    for name in ["recursive-steep", "recursive-smooth-throughout", "plain-leaning", "cascade-512"] {
         for (source, output) in [(44_100, 88_200), (44_100, 768_000), (192_000, 44_100), (96_000, 48_000)] {
             let mut channel = registry.filter(name).unwrap()(source, output, 1).unwrap().remove(0);
             for block in [1, 441, 1024, 5000] {

@@ -28,7 +28,7 @@ fn the_limiters_can_be_chosen_by_name() {
             assert!((0.004..0.0055).contains(&(delay as f64 / rate_hz as f64)), "{name}: {delay} at {rate_hz}");
             assert!(l[..delay].iter().chain(&r[..delay]).all(|x| *x == 0.0) && l[delay..].iter().all(|x| (0.999..=1.0).contains(x)));
             // One gain keeps the right channel a quarter of the left; apart, the right one stays as it was.
-            let want = if name == "limiter-patient" { 0.25 } else { 0.5 };
+            let want = if registry.linked_process(&name).is_some() { 0.25 } else { 0.5 };
             assert!(r[delay..].iter().zip(&l[delay..]).all(|(r, l)| (r - if want == 0.25 { 0.25 * l } else { want }).abs() < 1e-12), "{name}");
         }
     }

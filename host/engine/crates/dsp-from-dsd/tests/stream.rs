@@ -4,9 +4,9 @@ mod common;
 
 use common::{Random, sine_dsd};
 use dsp_api::Resampler;
-use dsp_from_dsd::bits::byte_stage_taps;
+use dsp_from_dsd::bits::front_taps;
 use dsp_from_dsd::recipes::{self, CONVERSIONS, NOISE_FILTERS, Recipe, conversion, noise_filter};
-use dsp_from_dsd::{DsdToPcm, Settings};
+use dsp_from_dsd::{DsdToPcm, FADE_SECONDS, Settings, design};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::f64::consts::TAU;
@@ -59,7 +59,7 @@ fn exact(products: impl Iterator<Item = (f64, f64)>) -> f64 {
 fn error_against_direct(c: Option<Recipe>, n: Option<Recipe>, dsd: &[u8], outputs: impl Iterator<Item = usize>) -> f64 {
     let pcm = whole(&mut DsdToPcm::new(&Settings { dsd_hz: 2_822_400, output_hz: None, conversion: c, noise: n, gain_6db: false }).unwrap(), dsd);
     let fir = recipes::fir(c, n);
-    let (first, step) = if c.is_some() { (byte_stage_taps(), 8) } else { (vec![1.0], 1) };
+    let (first, step) = if let Some(r) = c { (front_taps(r), 8) } else { (vec![1.0], 1) };
     assert_eq!(pcm.len(), 8 * dsd.len() / (step * fir.down as usize));
     let middle = if c.is_some() { 119 } else { 0 };
     // The samples between the two filters, each at bit 8 k, rounded to one double.
@@ -169,6 +169,64 @@ fn streaming_does_not_allocate() {
     }
 }
 
+/// What `with_fades` promises for sample `at` of `count`.
+fn fade(at: usize, count: usize, output_hz: u32) -> f64 {
+    let gain = |k: usize| { let u = (k as f64 / (FADE_SECONDS * output_hz as f64).floor()).min(1.0); u * u * (3.0 - 2.0 * u) };
+    gain(at) * gain(count - 1 - at)
+}
+
+#[test]
+fn fades_touch_the_two_ends_and_nothing_else() {
+    let mut sizes = Random(6);
+    // the shortest stream is over before the first fade is
+    for (c, n, rate, hz, bytes) in [("gentle-lin", "matched", None, 176_400, 9000), ("deep", "wall", Some(192_000), 192_000, 9000), ("none", "matched-deep", None, 2_822_400, 9000), ("gentle-min", "fast-min", None, 176_400, 700)] {
+        let dsd = Random(7).bytes(bytes);
+        let mut plain = DsdToPcm::new(&settings(c, n, 2_822_400, rate, false)).unwrap();
+        // a clone keeps the fades
+        let mut soft = plain.clone().with_fades().clone();
+        let expected = whole(&mut plain, &dsd);
+        for _ in 0..2 {
+            let mut out = Vec::with_capacity(soft.max_output(8 * bytes) + 2000 * soft.max_output(8) + soft.max_flush());
+            let (mut at, before) = (0, CALLS.with(Cell::get));
+            while at < bytes {
+                let count = [0, 1, 5, 512, 3000][(sizes.next() % 5) as usize].min(bytes - at);
+                soft.process(&dsd[at..at + count], &mut out);
+                at += count;
+            }
+            soft.flush(&mut out);
+            assert_eq!(CALLS.with(Cell::get), before, "{c}/{n}");
+            let late = (FADE_SECONDS * hz as f64) as usize;
+            assert_eq!(soft.delay(), plain.delay() + late as f64);
+            assert_eq!(out.len(), late + expected.len());
+            assert!(out[..late].iter().all(|x| *x == 0.0), "{c}/{n}");
+            let out = &out[late..];
+            assert!(out.iter().zip(&expected).enumerate().all(|(i, (a, b))| (a - b * fade(i, out.len(), hz)).abs() < 1e-15), "{c}/{n}");
+        }
+    }
+}
+
+/// A piece of a running stream, as every track of an album is, against the same music in the whole stream.
+#[test]
+fn a_piece_cut_out_of_a_stream_does_not_click() {
+    let dsd = sine_dsd(7, 0.44 / 2822.4, 0.3, 60_000);
+    let ear = design::windowed_sinc(20.0 / 176.4, 28.0 / 176.4, 120.0, design::Window::Kaiser);
+    let click = |c: &mut DsdToPcm, of: &dyn Fn(usize, usize) -> f64, all: &[f64], from: usize| {
+        let piece = whole(c, &dsd[from..from + 20_000]).split_off(c.delay().round() as usize);
+        let mut rest = vec![0.0; ear.len()];
+        rest.extend(piece.iter().enumerate().map(|(i, y)| y - all[from / 2 + i] * of(i, piece.len())));
+        rest.resize(rest.len() + ear.len(), 0.0);
+        rest.windows(ear.len()).map(|w| w.iter().zip(&ear).map(|(a, b)| a * b).sum::<f64>().abs()).fold(0.0, f64::max)
+    };
+    for (c, n) in [("gentle-lin", "matched"), ("clean-lin", "even-floor"), ("recursive", "sacd-average"), ("steep", "")] {
+        let mut plain = DsdToPcm::new(&settings(c, n, 2_822_400, None, false)).unwrap();
+        let mut soft = plain.clone().with_fades();
+        let all = whole(&mut plain, &dsd);
+        let worst = |c: &mut DsdToPcm, of: &dyn Fn(usize, usize) -> f64| 20.0 * (0..12).map(|k| click(c, of, &all, 10_000 + 1222 * k)).fold(0.0, f64::max).log10();
+        let (cut, faded) = (worst(&mut plain, &|_, _| 1.0), worst(&mut soft, &|i, count| fade(i, count, 176_400)));
+        assert!(cut > -50.0 && faded < -110.0, "{c}/{n}: cut {cut:.1} dBFS, faded {faded:.1}");
+    }
+}
+
 #[test]
 fn extreme_streams_stay_exact() {
     for (gain, level) in [(false, 1.0), (true, 2.0)] {
@@ -218,7 +276,7 @@ fn impossible_rates_are_refused() {
 #[test]
 fn every_dsd_rate_to_every_output_rate() {
     for base in [44_100, 48_000] {
-        for multiple in [1, 2, 4, 8, 16] {
+        for multiple in [1, 2, 4, 8, 16, 32] {
             let dsd_hz = base * 64 * multiple;
             for output_hz in [44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000, 1_411_200, 1_536_000, dsd_hz / 16] {
                 let mut c = DsdToPcm::new(&settings("gentle-lin", "matched", dsd_hz, Some(output_hz), false)).unwrap();

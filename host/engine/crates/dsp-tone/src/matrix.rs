@@ -3,17 +3,19 @@
 //! loudness on the outputs.
 
 use dsp_api::Process;
-use crate::biquad::{Biquad, Cascade};
+use crate::biquad::{Biquad, Cascade, Point};
 use crate::crossfeed::Crossfeed;
 use crate::delay::{split, Delay};
 use crate::fft::{bin, forward};
 use crate::ir::Ir;
 use crate::loudness::Loudness;
-use crate::phase::to_fir;
-use crate::section::{Curve, Section, Shape, remainder};
+use crate::phase::{Band, convert};
+use crate::section::{Curve, Kind, Section, Shape, remainder};
 use crate::setup::{Mix, Setup, Stage};
 use crate::{Result, clean, convolver, ease, err, from_db, to_db, trim_for};
 use num_complex::Complex64 as C;
+use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::f64::consts::TAU;
 
 /// One pipe, designed for a rate: everything that happens between its mixes.
@@ -32,8 +34,9 @@ impl PipeDesign {
     /// Complex gain at `f` Hz, without the delay that all pipes share.
     pub fn response(&self, f: f64, rate: u32) -> C {
         let w = TAU * f / rate as f64;
+        let point = Point::new(w);
         let fir = self.fir.as_ref().map_or(C::new(1.0, 0.0), |h| h.response(f));
-        self.sections.iter().map(|s| s.response(w)).product::<C>() * fir * C::from_polar(self.gain, -w * self.delay as f64)
+        self.sections.iter().map(|s| s.at(&point)).product::<C>() * fir * C::from_polar(self.gain, -w * self.delay as f64)
     }
 }
 
@@ -42,7 +45,16 @@ pub fn design(setup: &Setup, rate: u32) -> Result<Vec<PipeDesign>> {
     if !(1000..=100_000_000).contains(&rate) {
         return err(format!("{rate} Hz is not a rate this engine runs at"));
     }
-    setup.pipes.iter().enumerate().map(|(i, p)| pipe(setup, p, rate).or_else(|e| err(format!("pipe {}: {e}", i + 1)))).collect()
+    let mut designs: Vec<PipeDesign> = Vec::with_capacity(setup.pipes.len());
+    for (i, p) in setup.pipes.iter().enumerate() {
+        // Left and right mostly have the same stages; a long FIR filter is worth designing once only.
+        let made = match setup.pipes[..i].iter().position(|other| other.stages == p.stages) {
+            Some(same) => PipeDesign { from: p.from.clone(), to: p.to.clone(), ..designs[same].clone() },
+            None => pipe(setup, p, rate).or_else(|e| err(format!("pipe {}: {e}", i + 1)))?,
+        };
+        designs.push(made);
+    }
+    Ok(designs)
 }
 
 fn pipe(setup: &Setup, pipe: &crate::setup::Pipe, rate: u32) -> Result<PipeDesign> {
@@ -61,26 +73,49 @@ fn pipe(setup: &Setup, pipe: &crate::setup::Pipe, rate: u32) -> Result<PipeDesig
             Stage::Seconds(t) => delay += t * rate as f64,
         }
     }
+    // SOURCE: own | the ceiling of +120 dB that samples have too: docs/dsp/tone-notes.md "Finite levels"
+    let usable = |mix: &Mix| !mix.is_empty() && mix.iter().all(|(_, g)| g.abs() <= crate::SAMPLE_LIMIT);
+    if !(gain.abs() <= crate::SAMPLE_LIMIT && usable(&pipe.from) && usable(&pipe.to)) {
+        return err("a route is empty or a gain exceeds +120 dB");
+    }
+    let is_all_pass = |s: &Section| matches!(s.shape, Shape::Standard { kind: Kind::AllPass, .. });
     let mut sections = Vec::new();
+    let mut bands = Vec::new();
     for (s, keep) in &eq {
         // RIAA has no single frequency to be exact at; it always follows its analog curve.
         let plain = setup.curve == Curve::Bilinear && matches!(s.shape, Shape::Analog { .. });
         let curve = if plain { Curve::Analog } else { setup.curve };
-        sections.extend(s.design(rate as f64, curve)?.map(|b| (b, *keep)));
+        let pair = s.design(rate as f64, curve)?;
+        // SOURCE: own | docs/dsp/tone-notes.md "Finite levels"
+        if pair.iter().any(|b| !b.is_stable() || ![b.b0, b.b1, b.b2].iter().all(|v| v.is_finite())) {
+            return err("a frequency or width is outside the numerical range");
+        }
+        if setup.fir.is_some() {
+            bands.push(Band { pair, exact: (curve == Curve::Exact && !is_all_pass(s)).then_some(*s), keep: *keep });
+        } else {
+            sections.extend(pair.into_iter().filter(|b| *b != Biquad::IDENTITY));
+        }
+    }
+    if let Some(phase) = setup.fir && bands.iter().any(|b| b.exact.is_some() || b.pair != [Biquad::IDENTITY; 2]) {
+        filters.push(convert(&bands, phase, rate)?);
     }
     if setup.curve == Curve::Exact {
-        filters.extend(remainder(&eq.iter().map(|(s, _)| *s).collect::<Vec<_>>(), rate));
+        // With FIR filters all but the all-passes have what they lack already.
+        let rest: Vec<Section> = eq.iter().map(|(s, _)| *s).filter(|s| setup.fir.is_none() || is_all_pass(s)).collect();
+        filters.extend(remainder(&rest, rate));
     }
-    sections.retain(|(b, _)| *b != Biquad::IDENTITY);
-    if let (Some(phase), false) = (setup.fir, sections.is_empty()) {
-        filters.push(to_fir(&sections, phase, rate)?);
-        sections.clear();
+    // SOURCE: own | docs/dsp/tone-notes.md "Finite levels": looked at before it becomes a count of samples
+    if !(delay >= 0.0 && delay <= usize::MAX as f64 / 4.0) {
+        return err("the delays of a pipe add up to nothing usable");
     }
     let (whole, part) = split(delay, rate);
     filters.extend(part);
     // Everything that is a FIR filter becomes one.
     let fir = filters.into_iter().reduce(|a, b| a.join(&b));
-    Ok(PipeDesign { from: pipe.from.clone(), to: pipe.to.clone(), gain, sections: sections.into_iter().map(|(b, _)| b).collect(), fir, delay: whole })
+    if let Some(h) = &fir {
+        h.check()?;
+    }
+    Ok(PipeDesign { from: pipe.from.clone(), to: pipe.to.clone(), gain, sections, fir, delay: whole })
 }
 
 /// Gain from each input to one output at `f` Hz, before cross-feed and loudness.
@@ -89,56 +124,92 @@ pub fn response(designs: &[PipeDesign], rate: u32, input: usize, output: usize, 
     designs.iter().map(|d| d.response(f, rate) * factor(&d.from, input) * factor(&d.to, output)).sum()
 }
 
+/// Most frequencies looked at for the teeth of combs, times the number of pipes.
+// SOURCE: own | 0.02 dB at most is missed with the cases of docs/dsp/tone-notes.md "The matrix and its headroom"
+const MOST_COMB_POINTS: usize = 1 << 18;
+
 /// The highest level each output can reach with steady tones at full scale in all inputs, in dB, over all frequencies.
 /// Cross-feed counts, loudness does not (it stays below what the volume takes away).
 // SOURCE: common | search on a grid, then ternary search around the maxima
 // SOURCE: own | where to look: docs/dsp/tone-notes.md "The matrix and its headroom"
 pub fn peak_gain_db(designs: &[PipeDesign], rate: u32, inputs: usize, outputs: usize) -> Vec<f64> {
-    let factor = |mix: &Mix, ch: usize| mix.iter().filter(|(c, _)| *c == ch).map(|(_, g)| g).sum::<f64>();
-    let from: Vec<Vec<f64>> = designs.iter().map(|d| (0..inputs).map(|c| factor(&d.from, c)).collect()).collect();
-    let to: Vec<Vec<f64>> = designs.iter().map(|d| (0..outputs).map(|c| factor(&d.to, c)).collect()).collect();
+    // For every output the inputs that reach it, each with its pipes and their factors. Most of a large matrix is empty.
+    let mut paths: Vec<BTreeMap<usize, Vec<(usize, f64)>>> = vec![BTreeMap::new(); outputs];
+    for (p, d) in designs.iter().enumerate() {
+        for (o, b) in d.to.iter().filter(|(o, _)| *o < outputs) {
+            for (i, a) in d.from.iter().filter(|(i, _)| *i < inputs) {
+                paths[*o].entry(*i).or_default().push((p, a * b));
+            }
+        }
+    }
     let mut peak = vec![1e-15f64; outputs];
-    // The level of all outputs, given each pipe's own response.
-    let levels = |pipes: &[C], out: usize| -> f64 {
-        (0..inputs).map(|i| pipes.iter().enumerate().map(|(p, h)| h * from[p][i] * to[p][out]).sum::<C>().norm()).sum()
+    // The level of one output, given each pipe's own response.
+    let level = |pipes: &[C], out: usize| -> f64 {
+        let sum: f64 = paths[out].values().map(|parts| parts.iter().map(|(p, g)| pipes[*p] * g).sum::<C>().norm()).sum();
+        // The largest of several values passes over one that is not a number; infinity stands out.
+        // SOURCE: own | docs/dsp/tone-notes.md "Finite levels"
+        if sum.is_finite() { sum } else { f64::INFINITY }
     };
     let half = 0.5 * rate as f64;
     let at = |f: f64| -> Vec<C> { designs.iter().map(|d| d.response(f, rate)).collect() };
 
-    // 1. Where sections resonate, however narrow they are.
-    for w in designs.iter().flat_map(|d| &d.sections).filter_map(|s| s.resonance()) {
-        let h = at(w / TAU * rate as f64);
-        peak.iter_mut().enumerate().for_each(|(o, p)| *p = p.max(levels(&h, o)));
+    // 1. Where sections resonate, however narrow they are, and the two ends of the band.
+    let resonances = designs.iter().flat_map(|d| &d.sections).filter_map(|s| s.resonance()).map(|w| w / TAU * rate as f64);
+    for f in resonances.chain([0.0, half]) {
+        let h = at(f);
+        peak.iter_mut().enumerate().for_each(|(o, p)| *p = p.max(level(&h, o)));
     }
     let longest = designs.iter().filter_map(|d| d.fir.as_ref()).map(|h| h.taps.len()).max().unwrap_or(0);
+    let delays = || designs.iter().map(|d| d.delay);
+    let spread = delays().max().unwrap_or(0) - delays().min().unwrap_or(0);
     if longest > 4096 {
-        // 2a. Long responses have fine structure at all frequencies: look at every bin of twice their length.
-        let n = (2 * longest).next_power_of_two().max(1 << 16);
-        let spectra: Vec<Option<Vec<C>>> = designs.iter().map(|d| d.fir.as_ref().map(|h| forward(&h.taps, n))).collect();
+        // 2a. Long responses have fine structure at all frequencies: look at every bin of four times their length, and at the top of
+        // a parabola through the three bins round a maximum.
+        // SOURCE: own | twice the length missed 0.9 dB of a file that ends while it still rings: docs/dsp/tone-notes.md "The matrix and its headroom"
+        let n = (4 * longest).max(2 * spread.min(MOST_COMB_POINTS)).next_power_of_two().max(1 << 16);
+        let mut spectra: Vec<Option<Rc<Vec<C>>>> = Vec::with_capacity(designs.len());
+        for (i, d) in designs.iter().enumerate() {
+            let same = designs[..i].iter().position(|other| other.fir == d.fir);
+            spectra.push(same.map_or_else(|| d.fir.as_ref().map(|h| Rc::new(forward(&h.taps, n))), |j| spectra[j].clone()));
+        }
         let mut h = vec![C::new(0.0, 0.0); designs.len()];
+        let mut last = vec![[0.0; 2]; outputs];
         for k in 0..=n / 2 {
-            let w = bin(k, n);
+            let point = Point::new(bin(k, n));
             for ((h, d), s) in h.iter_mut().zip(designs).zip(&spectra) {
-                let own = s.as_ref().zip(d.fir.as_ref()).map_or(C::new(1.0, 0.0), |(s, f)| s[k] * C::from_polar(1.0, w * f.lead as f64));
-                *h = d.sections.iter().map(|s| s.response(w)).product::<C>() * own * C::from_polar(d.gain, -w * d.delay as f64);
+                let own = s.as_ref().zip(d.fir.as_ref()).map_or(C::new(1.0, 0.0), |(s, f)| s[k] * C::from_polar(1.0, bin(k * f.lead % n, n)));
+                *h = d.sections.iter().map(|s| s.at(&point)).product::<C>() * own * C::from_polar(d.gain, -bin(k * d.delay % n, n));
             }
-            peak.iter_mut().enumerate().for_each(|(o, p)| *p = p.max(levels(&h, o)));
+            for (o, p) in peak.iter_mut().enumerate() {
+                let ([before, middle], after) = (last[o], level(&h, o));
+                let bend = 2.0 * middle - before - after;
+                // The first bin has no neighbour below it; it counts as it is.
+                // On a level stretch the bend is lost in rounding, and there is no top to look for.
+                let top = if k > 1 && bend > 0.0 && middle > before && middle >= after { middle + (after - before).powi(2) / (8.0 * bend) } else { after };
+                *p = p.max(top);
+                last[o] = [middle, after];
+            }
         }
     } else {
-        // 2b. Otherwise a grid of 1/48 octave from 0.5 Hz up, narrowed in around every maximum within 3 dB of the highest.
+        // 2b. Otherwise a grid of 1/48 octave from 0.5 Hz up and, where pipes differ in delay, one of eight points for each
+        // tooth of their comb, narrowed in around every maximum within 3 dB of the highest.
         let steps = ((half / 0.5).log2() * 48.0) as usize;
-        let hz = |i: f64| (0.5 * (i / 48.0).exp2()).min(half);
-        let all: Vec<Vec<C>> = (0..=steps).map(|i| at(hz(i as f64))).collect();
+        let teeth = (4 * spread).min(MOST_COMB_POINTS / designs.len().max(4));
+        let mut hz: Vec<f64> = (0..=steps).map(|i| 0.5 * (i as f64 / 48.0).exp2()).chain((1..=teeth).map(|i| half * i as f64 / teeth as f64)).collect();
+        hz.sort_by(f64::total_cmp);
+        let all: Vec<Vec<C>> = hz.iter().map(|f| at(*f)).collect();
         for (o, p) in peak.iter_mut().enumerate() {
-            let grid: Vec<f64> = all.iter().map(|h| levels(h, o)).collect();
+            let grid: Vec<f64> = all.iter().map(|h| level(h, o)).collect();
             *p = grid.iter().copied().fold(*p, f64::max);
             let near = 0.7 * *p;
-            for i in 1..steps {
-                if grid[i] > near && grid[i] >= grid[i - 1] && grid[i] >= grid[i + 1] {
-                    let (mut a, mut b) = (i as f64 - 1.0, i as f64 + 1.0);
+            for i in 1..grid.len() - 1 {
+                // A level part of the curve has no maximum to look for.
+                let above = grid[i] - grid[i - 1].min(grid[i + 1]) > 1e-7 * grid[i];
+                if grid[i] > near && above && grid[i] >= grid[i - 1] && grid[i] >= grid[i + 1] {
+                    let (mut a, mut b) = (hz[i - 1], hz[i + 1]);
                     for _ in 0..12 {
                         let (c, d) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
-                        let (at_c, at_d) = (levels(&at(hz(c)), o), levels(&at(hz(d)), o));
+                        let (at_c, at_d) = (level(&at(c), o), level(&at(d), o));
                         *p = p.max(at_c).max(at_d);
                         if at_c < at_d { a = c } else { b = d }
                     }
@@ -146,18 +217,14 @@ pub fn peak_gain_db(designs: &[PipeDesign], rate: u32, inputs: usize, outputs: u
             }
         }
     }
-    // 3. The two ends of the band.
-    for f in [0.0, half] {
-        let h = at(f);
-        peak.iter_mut().enumerate().for_each(|(o, p)| *p = p.max(levels(&h, o)));
-    }
     peak.into_iter().map(to_db).collect()
 }
 
 /// What a setup does to the level, for the user to see.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Headroom {
-    /// The highest level each output would reach with steady tones, dB re full scale, if nothing were taken off.
+    /// The highest level each output would reach, dB re full scale, if nothing were taken off: with steady tones, or with any
+    /// signal if the setup says so ([`Setup::trim_peaks`]).
     pub reach_db: Vec<f64>,
     /// What is taken off all outputs, 0 dB or less.
     pub trim_db: f64,
@@ -183,7 +250,13 @@ impl Headroom {
             all
         };
         let most = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
-        let reach_db = reach(designs);
+        let reach_db = if setup.trim_peaks {
+            let plain = Setup { trim_peaks: false, no_trim: true, loudness: Vec::new(), ..setup.clone() };
+            let longest = designs.iter().map(|d| d.delay + d.fir.as_ref().map_or(0, |h| h.taps.len())).max().unwrap_or(0);
+            Matrix::new(&plain, rate, inputs, outputs, 0.0)?.bounds_db(longest)
+        } else {
+            reach(designs)
+        };
         if reach_db.iter().any(|r| !r.is_finite()) {
             return err("the filters have no finite level");
         }
@@ -192,7 +265,10 @@ impl Headroom {
             (0.0, 0.0)
         } else {
             let trim = trim_for(most(&reach_db))?;
-            (trim, trim_for((most(&reach(&bare)) + trim).min(crate::MOST_TRIM_DB))?)
+            // All that is still over full scale without the filters, however much; under a thousandth of a dB a copy stays a copy.
+            // SOURCE: own | docs/dsp/tone-notes.md "Finite levels"
+            let over = most(&reach(&bare)) + trim;
+            (trim, if over < 1e-3 { 0.0 } else { -over })
         };
         Ok(Headroom { reach_db, trim_db, bypass_trim_db })
     }
@@ -217,8 +293,9 @@ pub struct Matrix {
     delay: usize,
     headroom: Headroom,
     bypass_gain: f64,
-    filters_on: bool,
-    faded: usize, // `fade` = filters on, 0 = off, between = under way
+    filters_on: bool, // as asked for
+    rising: bool,     // the way the fade goes that runs or ran last
+    faded: usize,     // `fade` = filters on, 0 = off, between = under way
     fade: usize,
     work: Vec<f64>,
     dry: Vec<f64>,
@@ -263,6 +340,7 @@ impl Matrix {
                 convolver: c,
             })
             .collect();
+        setup.one_loudness_each()?;
         let mut loudness = Vec::new();
         for (outs, spec) in &setup.loudness {
             for ch in outs {
@@ -281,12 +359,42 @@ impl Matrix {
             bypass_gain: from_db(headroom.bypass_trim_db),
             headroom,
             filters_on: true,
+            rising: true,
             faded: fade,
             fade,
             work: vec![0.0; CHUNK],
             dry: vec![0.0; CHUNK],
             out: vec![vec![0.0; CHUNK]; outputs],
         })
+    }
+
+    /// For each output the most that any signal within full scale can reach, in dB: every input's response is run to its end,
+    /// which is not before `longest` samples behind the common delay.
+    // SOURCE: common | a filter's largest output for inputs between -1 and 1 is the sum of the absolute values of its response
+    fn bounds_db(mut self, longest: usize) -> Vec<f64> {
+        let mut sum = vec![0.0; self.outputs];
+        // SOURCE: own | pieces of 0.1 s; what follows a piece that adds less than a millionth is left out
+        let piece = 10 * self.fade;
+        for i in 0..self.inputs {
+            self.reset();
+            let (mut all, mut at) = (0.0, 0);
+            loop {
+                let mut x = vec![vec![0.0; piece]; self.inputs.max(self.outputs)];
+                x[i][0] = (at == 0) as u8 as f64;
+                self.process_in_place(&mut x.iter_mut().map(|x| &mut x[..]).collect::<Vec<_>>());
+                let part: Vec<f64> = x[..self.outputs].iter().map(|y| y.iter().map(|v| v.abs()).sum()).collect();
+                sum.iter_mut().zip(&part).for_each(|(s, p)| *s += p);
+                let part: f64 = part.iter().sum();
+                if !part.is_finite() {
+                    return vec![f64::INFINITY; self.outputs];
+                }
+                (all, at) = (all + part, at + piece);
+                if at > self.delay + longest && part <= 1e-6 * all {
+                    break;
+                }
+            }
+        }
+        sum.into_iter().map(|s| to_db(s.max(1e-15))).collect()
     }
 
     /// Delay in samples that every pipe has in common.
@@ -300,7 +408,8 @@ impl Matrix {
     }
 
     /// Switches all filters of the pipes on or off for comparison, by a fade of 10 ms. Routing, gains and delays stay, so
-    /// the two are in step; no louder than full scale either way.
+    /// the two are in step; no louder than full scale either way. A fade that runs is finished first: turned around half-way,
+    /// it would have a corner that clicks.
     pub fn set_filters(&mut self, on: bool) {
         self.filters_on = on;
     }
@@ -350,12 +459,14 @@ impl Matrix {
     /// Works in place: the first channels are the inputs, and all outputs are written over them.
     pub fn process_in_place(&mut self, audio: &mut [&mut [f64]]) {
         let len = audio.iter().map(|x| x.len()).min().unwrap_or(0);
-        for at in (0..len).step_by(CHUNK) {
-            let n = CHUNK.min(len - at);
+        let mut at = 0;
+        while at < len {
+            let n = self.next_chunk(len - at);
             self.chunk(audio, at, n);
             for (x, y) in audio.iter_mut().zip(&self.out) {
                 x[at..at + n].copy_from_slice(&y[..n]);
             }
+            at += n;
         }
     }
 
@@ -364,7 +475,7 @@ impl Matrix {
         let len = output.iter().map(|o| o.len()).chain(input.iter().map(|i| i.len())).min().unwrap_or(0);
         let mut at = 0;
         while at < len {
-            let n = CHUNK.min(len - at);
+            let n = self.next_chunk(len - at);
             self.chunk(input, at, n);
             for (o, x) in output.iter_mut().zip(&self.out) {
                 o[at..at + n].copy_from_slice(&x[..n]);
@@ -373,9 +484,19 @@ impl Matrix {
         }
     }
 
+    /// How many of `left` samples come next: no more than the fade that runs has left, because only at its end the other
+    /// direction may begin.
+    fn next_chunk(&mut self, left: usize) -> usize {
+        if self.faded == 0 || self.faded == self.fade {
+            self.rising = self.filters_on;
+        }
+        let ahead = if self.rising { self.fade - self.faded } else { self.faded };
+        left.min(if ahead == 0 { CHUNK } else { ahead.min(CHUNK) })
+    }
+
     fn chunk<T: std::ops::Deref<Target = [f64]>>(&mut self, input: &[T], at: usize, n: usize) {
         self.out.iter_mut().for_each(|o| o[..n].fill(0.0));
-        let (on, start, fade, bypass) = (self.filters_on, self.faded, self.fade, self.bypass_gain);
+        let (on, start, fade, bypass) = (self.rising, self.faded, self.fade, self.bypass_gain);
         let faded = |i: usize| if on { (start + i + 1).min(fade) } else { start.saturating_sub(i + 1) };
         for p in &mut self.pipes {
             let (work, dry) = (&mut self.work[..n], &mut self.dry[..n]);
@@ -424,7 +545,8 @@ impl Matrix {
         }
         self.crossfeed.iter_mut().for_each(|(_, _, c)| c.reset());
         self.loudness.iter_mut().for_each(|(_, l)| l.reset());
-        self.faded = if self.filters_on { self.fade } else { 0 };
+        self.rising = self.filters_on;
+        self.faded = if self.rising { self.fade } else { 0 };
     }
 
     pub fn channels(&self) -> (usize, usize) {

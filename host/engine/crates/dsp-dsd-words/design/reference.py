@@ -21,7 +21,10 @@ def table(text):
     return eval(text.replace("&", ""), {"FIFTH": FIFTH, "SEVENTH": SEVENTH})
 
 def spec(name):
-    kind, args = re.search(r'\n    (double|long)\("%s", (.*)\),' % name, CATALOG).groups()
+    kind, args = re.search(r'\n    (deep_double|double|long)\("%s", (.*)\),' % name, CATALOG).groups()
+    # SOURCE: own | src/lib.rs, deep_double uses the same writer with DOUBLE_7_DEEP
+    if kind == "deep_double":
+        kind, args = "double", args + ", DOUBLE_7_DEEP"
     *writing, dither, shape = args.split(", ")
     writing = {"double": lambda: "Steady" if writing[0] == "true" else "Double", "long": lambda: writing[0].split("::")[1]}[kind]()
     quiet, bends = re.search(r"const %s: Shape = shape\((&\[.*?\]), (&\[.*\])\);" % shape, CATALOG).groups()
@@ -94,6 +97,7 @@ def run(name):
             gains.append(k/(t*flat[i])*(1 if i == 0 else 2))
         rungs.append((gains, 1-sum((g*f).real for g, f in zip(gains, flat))))
     stay = int(ceil(mpf(ladder["stay"])*fw/min(b[0] for b in bends))); trip = 1+mpf(1)/N+mpf(ladder["margin"]); step = mpf(2)/N
+    resting, previous = mpf(1), mpf(0)
     x = [mpc(0)]*len(turn); rng = Random(1); rung = 0; left = 0; out = ""
     for at in range(0, BITS, N):
         u = [signal(at+n) for n in range(N)]; mean = sum(u)/N
@@ -108,13 +112,22 @@ def run(name):
                 rung += 1; left = stay; want = level(rung)
                 if abs(want) <= trip: break
             assert abs(want) <= 5
-        word = write(want+mpf(dither)*step*rng.uniform(), rung >= ladder["free"])
+        # SOURCE: own | docs/dsp/dsd-words-notes.md "Quiet two-bit words", detector at byte boundaries
+        width = mpf(dither)
+        if name in ("seven-double", "seven-steady"):
+            if at % 8 == 0:
+                peak = max(abs(signal(at+n)) for n in range(8))
+                slow = abs(signal(at+7)-previous) < mpf(1)/2**24
+                previous = signal(at+7)
+                resting = min(1, resting + mpf(1)/2048) if slow and peak < mpf(1)/256 else 0
+            width += (1-width)*resting
+        word = write(want+width*step*rng.uniform(), rung >= ladder["free"])
         x = [a-sum((1 if b == "1" else -1)*w for b, w in zip(word, ws)) for a, ws in zip(x, weight)]
         out += word
     return f"{name} {int(out, 2):0{BITS//4}x}"
 
 if __name__ == "__main__":
-    names = re.findall(r'\n    (?:double|long)\("([\w-]+)"', CATALOG)
+    names = re.findall(r'\n    (?:deep_double|double|long)\("([\w-]+)"', CATALOG)
     with Pool(2) as pool: lines = pool.map(run, names, chunksize=1)
     (CRATE/"tests/reference.txt").write_text("\n".join(lines)+"\n")
     for line in lines: print(line[:60], "...")

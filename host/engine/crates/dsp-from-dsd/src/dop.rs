@@ -14,7 +14,7 @@ pub enum DopFrame {
 
 /// Recognises DSD over PCM and takes the bits out. Samples are 24-bit words, left-justified in `i32`.
 #[derive(Clone, Debug, Default)]
-pub struct DopReader { last: u8, run: u32 }
+pub struct DopReader { last: u8, run: u32, channels: usize }
 
 impl DopReader {
     /// Offer one PCM frame, a sample per channel. `out` has one byte vector per channel, or per pair for dual wire.
@@ -22,7 +22,13 @@ impl DopReader {
         let marker = frame.first().map_or(0, |s| (s >> 24) as u8);
         let dual = matches!(marker, 0x06 | 0xF9);
         let known = matches!(marker, 0x05 | 0xFA) || dual && frame.len() % 2 == 0;
-        if !known || frame.iter().any(|s| (s >> 24) as u8 != marker) {
+        // SOURCE: public | DoP Open Standard 1.1, 2012, §4, markers must hold across all channels, https://dsd-guide.com/sites/default/files/white-papers/DoP_openStandard_1v1.pdf
+        if self.channels != frame.len() {
+            self.reset();
+            self.channels = frame.len();
+        }
+        let needed = if dual { frame.len() / 2 } else { frame.len() };
+        if !known || out.len() < needed || frame.iter().any(|s| (s >> 24) as u8 != marker) {
             self.reset();
             return DopFrame::Pcm;
         }

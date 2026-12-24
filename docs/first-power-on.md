@@ -32,7 +32,7 @@ max_step_up_db = 3          # a larger raise must be confirmed
 | **`volume_max_db`** | everything that asks for more, from any player: refused, not lowered to fit. **The only firm limit on loudness.** Never above 0 | it scales samples. It cannot help when the samples are misread, see [below](#what-can-go-wrong-at-full-level) |
 | **`volume_start_db`** | a loud level left over from yesterday: the host never keeps a level over a restart. Default -30 | while the host keeps running, last night's level stays |
 | **`max_step_up_db`** | a slip of the finger: our player asks "Much louder: ...?" first. Default 6 | many small steps still reach the ceiling, and a program can confirm by itself |
-| **`max_rate_hz`** | a rate the DAC does not take. A file above it is refused | the receiver has no such limit: it takes what the card takes |
+| **`max_rate_hz`** | a rate the DAC does not take. A file above it is brought down by the filter, or refused if no filter is chosen that can do it | the receiver has no such limit: it takes what the card takes |
 | **`processes = ["limiter"]`** | clipping of peaks after upsampling | **it does not protect ears.** It works after the volume and acts only at full scale. [Which limiter](dsp/level.md#the-limiter) |
 
 Without these lines the defaults are 0 dB as the ceiling, -30 dB at the start, 6 dB a step, and no limiter. A setting with a typing error stops the host with a message; it is never ignored.
@@ -121,7 +121,7 @@ In the second row the host's volume does not help either: with the tone at -90 d
 | **Wrong word length or format** | Yes with our receiver and `--alsa`: it opens the card with exactly the rate, 32-bit words and two channels, all conversion off, and refuses the stream otherwise. **No** with `aplay`, `nc` or your own program, where you state the format by hand, nor against a fault in the DAC's driver |
 | **Native DSD to a DAC without it** | Yes with `--alsa`: refused unless the card lists a DSD format. The host sends no DSD unless the output has `dsd = ` in its config |
 | **DoP to a DAC that does not know it** | **No.** Nobody can ask a DAC. You hear little, but the tone at 88.2 kHz goes to amplifier and tweeter. Try DoP with the amplifier off: the display must say DSD |
-| **PCM and DSD at different loudness** | **No.** With many DACs the same volume differs by [up to 6 dB](dsp/level.md) between the two, and the host does not even it out. Turn down before you change the format |
+| **PCM and DSD at different loudness** | **No.** With many DACs the same volume differs by [up to 6 dB](dsp/level.md) between the two. The host takes the difference off PCM only when you name it: [`pcm_trim_db`](sound-settings.md#pcm-louder-than-dsd). Turn down before you change the format |
 | **A DAC without a volume control** | Only by the host. The receiver has none and never touches a mixer; ZeeFlow carries no volume on purpose |
 | **A DAC with a volume control over USB** | **No.** It stays as it was, and nothing here reads it back. Set it by hand (`alsamixer`), and look again after the DAC was unplugged |
 | **A second player on the same host** | Yes: one player is in control, and all are under the same ceiling |

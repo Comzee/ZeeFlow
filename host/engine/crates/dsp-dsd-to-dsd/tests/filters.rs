@@ -95,6 +95,43 @@ fn every_filter_is_registered_with_its_text() {
         let offers = r.about(Kind::Filter, &name).unwrap().offers.clone().unwrap();
         assert!(!offers(44_100, 705_600) && !offers(DSD64, 176_400) && offers(DSD64, 4 * DSD64), "{name}");
         assert_eq!(r.filter(&name).unwrap()(DSD64, 12_288_000, 2).unwrap().len(), 2);
+        // a steady level that begins and ends softly, in blocks of any size, and its middle as loud as ever
+        let mut f = r.filter(&name).unwrap()(DSD64, 2 * DSD64, 1).unwrap().remove(0);
+        let mut run = |block: usize| { let mut out = Vec::new(); vec![0.5; 60_000].chunks(block).for_each(|b| f.process(b, &mut out)); f.flush(&mut out); f.reset(); out };
+        let out = run(60_000);
+        let late = 2 * DSD64 as usize / 200;
+        assert_eq!(out.len(), late + 120_000);
+        assert!(out[..late].iter().all(|x| *x == 0.0), "{name}");
+        assert!(run(777) == out, "{name}");
+        let out = &out[late..];
+        assert!(out[0] == 0.0 && out[1] < 1e-6 && *out.last().unwrap() == 0.0 && (out[60_000] - 1.0).abs() < 1e-9, "{name}");
         assert!(r.filter(&name).unwrap()(44_100, DSD64, 2).is_none());
+    }
+}
+
+/// A player drops the first `delay()` samples. What follows must be the music from its first bit on, and none of it may come later than that.
+// SOURCE: own | docs/dsp/from-dsd-notes.md "Starts and ends"
+#[test]
+fn registered_filters_are_as_late_as_they_say() {
+    let mut r = Registry::new();
+    dsp_dsd_to_dsd::register(&mut r);
+    let bits: Vec<f64> = recording("seven-pair", DSD64, 25_000, sine(997.0, 0.5)).iter().flat_map(|b| (0..8).map(move |i| if b >> (7 - i) & 1 == 1 { 1.0 } else { -1.0 })).collect();
+    for filter in &FILTERS {
+        for to in [DSD64, 4 * DSD64] {
+            let mut plain = plan(filter, Width::Medium, DSD64, to, None).unwrap().channel();
+            let mut listed = r.filter(&format!("dsd-dsd-{}", filter.name)).unwrap()(DSD64, to, 1).unwrap().remove(0);
+            let (mut expected, mut out) = (vec![], vec![]);
+            for block in bits.chunks(9000) {
+                plain.process(block, &mut expected);
+                listed.process(block, &mut out);
+                assert_eq!(out.len(), expected.len(), "{}: samples are held back", filter.name);
+            }
+            plain.flush(&mut expected);
+            listed.flush(&mut out);
+            let (late, fade) = (listed.delay().round() as usize, to as usize / 200);
+            assert_eq!(late, fade + plain.delay().round() as usize, "{}", filter.name);
+            assert_eq!(out.len(), fade + expected.len(), "{}", filter.name);
+            assert!(out[fade..][fade..expected.len() - fade] == expected[fade..expected.len() - fade], "{}: moved in time", filter.name);
+        }
     }
 }

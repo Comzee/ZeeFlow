@@ -23,7 +23,7 @@ fn block_tables_equal_the_one_sample_loop() {
     for name in ALL {
         let shape = shape(name, DSD256).unwrap();
         let chain = Chain::new(shape.zeros);
-        let (n, w, advance) = (chain.order, chain.weights(&shape.steps[0].1), Advance::new(&chain));
+        let (n, w, advance) = (chain.order, chain.weights(&shape.poles), Advance::new(&chain));
         let reach = Reach::new(&chain, &advance, &w);
         let start: Vec8 = std::array::from_fn(|i| if i < n { 0.3 / (i + 1) as f64 / w[i].abs() } else { 0.0 });
         let errors: Vec8 = std::array::from_fn(|j| (j as f64 * 1.7).sin());
@@ -45,9 +45,9 @@ fn block_tables_equal_the_one_sample_loop() {
 fn weights_give_the_intended_noise_transfer_function() {
     for name in ALL {
         let shape = shape(name, DSD256).unwrap();
-        for (_, p) in shape.steps {
+        for (p, _) in shape.loops() {
             let chain = Chain::new(shape.zeros);
-            let w = chain.weights(p);
+            let w = chain.weights(&p);
             let quadratic = |re: f64, im: f64| [1.0, -2.0 * re, re * re + im * im];
             // a unit quantiser error through the loop, and through second-order sections made from the zeros and poles
             let mut sections: Vec<([f64; 3], [f64; 3], [f64; 2])> = vec![([1.0, -1.0, 0.0], [1.0, -p.real, 0.0], [0.0; 2])];
@@ -77,7 +77,7 @@ impl Double {
 /// The same loop without dither, one sample at a time in 32 digits, from the same start as the running code.
 fn precise(shape: &Shape, input: &[f64]) -> Vec<u8> {
     let chain = Chain::new(shape.zeros);
-    let (w, advance) = (chain.weights(&shape.steps[0].1), Advance::new(&chain));
+    let (w, advance) = (chain.weights(&shape.poles), Advance::new(&chain));
     // the filter's coefficients, read off its answer to unit states
     let step: Vec<Vec8> = (0..8).map(|i| chain.advance(&std::array::from_fn(|j| (i == j) as u8 as f64), 0.0)).collect();
     let mut x: [Double; 8] = std::array::from_fn(|i| Double::of(advance.output_of(0b0110_1001)[i] - (0..2).map(|h| advance.output[h][[0b0110, 0b1001][h]][i]).sum::<f64>()));
@@ -102,9 +102,8 @@ fn precise(shape: &Shape, input: &[f64]) -> Vec<u8> {
 fn double_precision_is_enough() {
     for name in ["five-follow", "seven-follow-deep"] {
         let mut shape = shape(name, DSD256).unwrap();
-        shape.dither = 0.0;
-        let loop_at_rest = [shape.steps[0]];
-        shape.steps = Box::leak(Box::new([loop_at_rest[0], (0.8, loop_at_rest[0].1)])); // one loop for all levels
+        shape.dither = [0.0; 2];
+        shape.calm = &[1.0]; // one loop for all levels
         let input: Vec<f64> = tone(0.5, 997.0, 1 << 20).iter().map(|u| u + 2e-3).collect(); // no tie at the first decision
         let (fast, exact) = (run(&mut Follow::new(Arc::new(Tables::new(&shape, false)), 1), &input), precise(&shape, &input));
         let same = fast.iter().zip(&exact).take_while(|(a, b)| a == b).count();
@@ -143,5 +142,43 @@ fn bad_input_does_no_lasting_harm() {
         run(&mut m, &vec![0.0; 1 << 17]);
         let after = error(&run(&mut m, &silence), &silence);
         assert!(after < clean + 3.0, "{name}: {clean} {after}");
+    }
+}
+
+/// The vector maximum can lose a clipped sample beside a NaN; whatever the lanes, the clip is counted and the NaN is silence.
+// SOURCE: own | docs/dsp/dsd-follow-notes.md "Small inputs"
+#[test]
+fn nan_cannot_hide_a_clipped_sample() {
+    let mut m = make("seven-follow", 2);
+    for (i, j) in (0..8).flat_map(|i| (0..8).map(move |j| (i, j))).filter(|(i, j)| i != j) {
+        let mut input = [f64::from_bits(1); 8];
+        (input[i], input[j]) = (f64::INFINITY, f64::NAN);
+        m.reset();
+        let output = run(&mut m, &input);
+        assert_eq!(m.overloads(), 1, "infinity at {i}, NaN at {j}");
+        input = [0.0; 8];
+        input[i] = INPUT_LIMIT / FULL_SCALE;
+        m.reset();
+        assert_eq!(output, run(&mut m, &input));
+    }
+    m.reset();
+    run(&mut m, &[f64::NAN; 8]);
+    assert_eq!(m.overloads(), 0);
+}
+
+/// Subnormal samples are silence, bit for bit, and take the time of silence: multiplied, they would take more than ten times as long.
+// SOURCE: own | docs/dsp/dsd-follow-notes.md "Small inputs"
+#[test]
+fn tiny_inputs_are_silence_and_cost_no_more() {
+    for name in ["five-follow", "seven-follow"] {
+        let mut m = make(name, 2);
+        let mut best = |x: f64| {
+            let input = vec![x; 1 << 18];
+            let runs = (0..9).map(|_| { m.reset(); let start = std::time::Instant::now(); let bits = run(&mut m, &input); (start.elapsed(), bits) });
+            runs.min().unwrap()
+        };
+        let (silence, tiny) = (best(0.0), best(1e-310));
+        assert!(silence.1 == tiny.1, "{name}");
+        assert!(tiny.0 < 5 * silence.0, "{name}: {:?}, silence {:?}", tiny.0, silence.0);
     }
 }

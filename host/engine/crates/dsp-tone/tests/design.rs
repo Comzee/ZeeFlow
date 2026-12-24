@@ -106,6 +106,30 @@ fn bilinear_equals_the_cookbook_formulas() {
 }
 
 #[test]
+fn a_bandwidth_is_the_cookbooks_with_the_bilinear_curve() {
+    // The cookbook: alpha = sin(w) sinh(ln(2)/2 BW w/sin(w)), which keeps the width at the half-gain points.
+    let (hz, bw, g) = (12_000.0, 1.0, 8.0f64);
+    let (a, w) = (10f64.powf(g / 40.0), omega(hz, 48_000));
+    let al = w.sin() * (0.5 * 2f64.ln() * bw * w / w.sin()).sinh();
+    let want = dsp_tone::biquad::Biquad::from_z([1.0 + al * a, -2.0 * w.cos(), 1.0 - al * a], [1.0 + al / a, -2.0 * w.cos(), 1.0 - al / a]);
+    let have = Section::new(Kind::Peak, hz, Width::Octaves(bw), g).unwrap().design(48_000.0, Curve::Bilinear).unwrap()[0];
+    for f in sweep(20.0, 23_900.0, 100) {
+        assert!((have.response(omega(f, 48_000)) - want.response(omega(f, 48_000))).norm() < 1e-12);
+    }
+}
+
+/// `s=1` is the Butterworth filter for the passes, and less is less steep at the corner: Q^2 = S / 2.
+#[test]
+fn passes_take_a_slope() {
+    for kind in [Kind::LowPass, Kind::HighPass] {
+        for (s, q) in [(1.0, 0.5f64.sqrt()), (0.5, 0.5), (2.0, 1.0)] {
+            let level = |w| db(Section::new(kind, 100.0, w, 0.0).unwrap().analog(100.0).norm());
+            assert!((level(Width::Slope(s)) - level(Width::Q(q))).abs() < 1e-12 && (level(Width::Slope(s)) - db(q)).abs() < 1e-12);
+        }
+    }
+}
+
+#[test]
 fn riaa_is_exact_at_every_rate() {
     // Table values of the curve re 1 kHz, computed from 3180/318/75 us .
     let curve = |f: f64| Section::riaa(false).iter().map(|s| db(s.analog(f).norm())).sum::<f64>();
@@ -136,6 +160,23 @@ fn all_pass_turns_the_phase_and_nothing_else() {
             let h = d.response(omega(f, rate));
             assert!((h.norm() - 1.0).abs() < 1e-12);
             assert!((h * s.analog(f).conj()).arg().to_degrees().abs() < 0.6, "{f}");
+        }
+    }
+}
+
+/// A digital all-pass has turned by a whole circle at half the rate, an analog one has not: up to 45 degrees apart at 20 kHz.
+/// The exact curve has the analog phase, for a short delay.
+#[test]
+fn an_exact_all_pass_has_the_analog_phase() {
+    for rate in [44_100, 96_000, 768_000] {
+        for (hz, q) in [(80.0, 0.7), (2000.0, 5.0), (9384.0, 0.3), (18_000.0, 1.0)] {
+            let s = Section::new(Kind::AllPass, hz, Width::Q(q), 0.0).unwrap();
+            let h = remainder(&[s], rate);
+            assert!(h.as_ref().is_none_or(|h| h.lead < 500));
+            for f in sweep(10.0, 20_000.0, 200) {
+                let have = s.design(rate as f64, Curve::Exact).unwrap()[0].response(omega(f, rate)) * h.as_ref().map_or(1.0.into(), |h| h.response(f));
+                assert!((have / s.analog(f) - 1.0).norm() < 2e-4, "{hz} Hz, {rate}, at {f}: {}", (have / s.analog(f) - 1.0).norm());
+            }
         }
     }
 }

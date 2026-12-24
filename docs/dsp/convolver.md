@@ -7,7 +7,7 @@ A filter is a list of numbers, the taps. Every output sample is a sum over all o
 The engine has two parts for this. **For every day take [the resampling engine](resampling.md)** (`dsp-convolver`): it needs no choices and is always part of the chain. This one is for three wishes that it cannot fulfil:
 
 - a **long filter that must answer at once**: a room correction for a live source, a film, a turntable;
-- **exact sums**: every sample the true sum, rounded once, with nothing left to wonder about;
+- **extra precision** using double-double arithmetic;
 - **setting the lengths by hand**: transform, block, overlap-add or -save, blocks per cycle, threads.
 
 **None of these settings changes the sound.** Every plan gives the exact sum to about −313 dB of full scale (rms); the last step of a 32-bit file is at −187 dB. What changes is the wait, the load and the memory.
@@ -70,13 +70,19 @@ In words:
 - **Blocks per cycle** reads the filter from memory once for several blocks. With many short partitions that saves up to three quarters of the time, with few long ones nothing, and it multiplies the wait. A graded plan does better.
 - **Overlap-add or overlap-save** is the same sum in another order. Equal at one rate; going up, `add` is 10 to 40 % dearer, because it must add the overhang at the high rate.
 
+The automatic choice tries 1, 2, 4, 8 and 16 blocks at a time with overlap-save. One can be useful with a short wait. For an exact count or overlap-add set the plan, for example `add:512:256:3` for a 512-point transform, a hop of 256 and three blocks at a time. A hop counts frames of the **reduced** ratio in the aligned interface. One such frame takes as many input samples as the denominator.
+
+With `threads: 1` the engine makes no system calls while it runs. Each further thread is a helper of one channel. It looks for work for some tens of microseconds after a block and then sleeps until the next one, so a pause costs no processor time and each block costs one wake-up call per helper. Make the channels before playback and dispose of them off the audio thread.
+
 ## How it works
 
 **The transform** is our own: no crate, every number type through one source. It treats K real samples as K/2 complex ones and evaluates them at points that have no special first or last bin, and it leaves the bins unsorted, since a convolver multiplies bin by bin and does not care which is where. From 2¹⁴ points on it is 1.1 to 1.6 times faster than the crate `realfft`, below about equal; its rounding error is 1.2 to 1.8 times smaller.
 
 **Branches.** To go up 16 times, the usual way is one long transform at the high rate. Here the filter is taken apart into 16 filters at the low rate, with one short transform in and 16 short ones out. The products are the same in number; the short transforms stay in the cache, which makes them 1.2 to 1.6 times faster. For 160/147 there are 23,520 branches, each output needs 147 products, and this turns into the weak side.
 
-**Exact sums.** In double-double a number is the unevaluated sum of two 64-bit ones, about 32 digits. All steps run in it, and the result is rounded once. Of all samples compared with sums made without any rounding, every one was equal to the last bit.
+**Exact sums.** In double-double a number is the unevaluated sum of two 64-bit ones, about 32 digits. All steps run in it, and the result is rounded once. Of all samples compared with sums made without any rounding, every one was equal to the last bit. This is a measurement. Finite precision can still miss a tie or a sum with extreme cancellation.
+
+**Alignment.** The player interface reduces common factors after moving the centre onto the output grid. At the end it stops once the last required block has arrived. The raw `FastFir::converter` keeps the original factors and the complete response. See [dimensions and tails](convolver-notes.md#dimensions) for the limits.
 
 **Bad input.** Not-a-number, infinity, anything above +385 dB and below −2408 dB counts as silence.
 
@@ -100,25 +106,6 @@ Derivations, tuning values and everything tried: [notes](convolver-notes.md).
 | Which settings to offer | HQPlayer Desktop [manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, pp. 38 to 43: overlap-add and -save, blocks per cycle, partitioned and not |
 
 **Patents.** We made no legal search. A US application, 2010/0293214, is described on a mailing list as covering equal partitions that keep past spectra; the paper by Torger and Farina, and one by B. D. Kulp from 1988, are earlier. Torger and Farina say that growing blocks were "patented by Lake Technology"; a patent from the early 1990s has run out, but we did not look up its number.
-
-## Two versions, and why this one
-
-We made two versions of the same thing: a transform of our own, in double and double-double, both overlap methods, free lengths, blocks per cycle, a helper thread, a choice by stopwatch. Measured by one program, at their own best plans:
-
-| | Kept | Left out |
-| --- | --- | --- |
-| a million taps, ×16 | 14 to 20 ns, wait 4.5 s | 29 ns, wait 1.5 s |
-| 65,536 taps, ×16 | 5 to 6.5 ns | 14 ns |
-| 65,536 taps, 1:1 | 18 ns | 27 ns |
-| the same in double-double | 130 ns | 378 ns |
-| a million taps, 160/147 | 0.1 µs (a third of the taps) | 10.6 µs |
-| Growing blocks | yes | no |
-| Worst single error, double | −295 dB | −297 dB |
-| Double-double | correctly rounded wherever checked | the same, but for exact ties |
-
-The only thing lost is transforms of any length (say 4093 points), which a convolver has no use for. What the version left out taught us is in the [notes](convolver-notes.md).
-
-Mended here: ending a stream with a filter shorter than the ratio took back samples that had already been given out, and could stop the program.
 
 ## What is not known
 

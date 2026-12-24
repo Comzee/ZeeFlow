@@ -20,53 +20,55 @@ pub const INPUT_LIMIT: f64 = std::f64::consts::FRAC_1_SQRT_2;
 // SOURCE: own | docs/dsp/dsd-follow-notes.md "Following the level": anything from 1/2^9 to 1/2^15 does as well; 1/2^7 is too fast for bass at the limit
 const RELEASE: f64 = 1.0 - 1.0 / 2048.0;
 
-/// While the input is below `SILENCE`, one sample in 4096 gets dither of this half-width. In digital silence a loop can
-/// fall into the pattern 1010.. for good: there the quantiser input keeps 0.25 to 0.35 away from zero, out of reach of the
-/// steady dither. Any signal prevents that by itself.
-// SOURCE: own | docs/dsp/dsd-follow-notes.md "Dither"
+/// In digital silence a loop can fall into a short pattern, 1010.. or 01101001.., for good: there the quantiser input keeps 0.25 and more away from zero,
+/// out of reach of the steady dither. After so many equal bytes in a row, one sample in 256 gets dither of this half-width until the pattern ends. A change of the signal ends it too.
+// SOURCE: own | docs/dsp/dsd-follow-notes.md "Dither": the push itself throws the bolder loops now and then, so it must not come while they are awake
 const KICK: f64 = 0.4;
-/// Modulation, -94 dB re 0 dBFS.
-// SOURCE: own | docs/dsp/dsd-follow-notes.md "Dither"
-const SILENCE: f64 = 1e-5;
+const ASLEEP: u32 = 32;
+
+/// Inputs smaller than this, 2^-256 or -1,541 dBFS, count as silence, and the envelope does not fall below it: arithmetic on subnormal numbers takes many times as long.
+// SOURCE: own | docs/dsp/dsd-follow-notes.md "Small inputs"
+const TINY: f64 = f64::from_bits((1023 - 256) << 52);
+
+/// The modulation of one input sample: half of it, made by taking 1 from the exponent. A multiplication would be slow on a subnormal number even where its result is thrown away.
+/// NaN becomes 0 here, before the peak is taken: the vector maximum can lose a clipped sample beside a NaN. Infinities become finite numbers far beyond the limit.
+// SOURCE: common | IEEE 754 binary64: 52 bits of fraction below the exponent
+// SOURCE: own | docs/dsp/dsd-follow-notes.md "Small inputs"
+#[inline(always)]
+fn modulation(x: f64) -> f64 {
+    const { assert!(FULL_SCALE == 0.5) };
+    if (TINY.to_bits()..=f64::INFINITY.to_bits()).contains(&x.abs().to_bits()) { f64::from_bits(x.to_bits() - (1 << 52)) } else { 0.0 }
+}
 
 /// The bits taken to come before the first sample: four ones, four zeros.
 // SOURCE: common | 0x69, the usual byte for DSD silence
 const IDLE: usize = 0b0110_1001;
 
-/// Everything that is worked out before the music starts. Takes some 35 ms and 100 kB; all channels of a stream share one.
+/// Everything that is worked out before the music starts. Takes some 15 ms and 70 kB; all channels of a stream share one.
 pub struct Tables {
     order: usize,
-    /// Half-width of the steady dither, and of the rare one in silence.
-    dither: [f64; 2],
     advance: Advance,
     /// By input level, quiet to loud.
     loops: Vec<Loop>,
-    /// The modulation up to which the first loop serves, and loops per unit of modulation above it.
-    first_level: f64,
-    per_level: f64,
 }
 
-/// One set of weights as the running code uses it, the limits of the states under it, and the bend that keeps its decision straight.
-struct Loop { reach: Reach, limit: Vec8, curve: Curve }
+/// One set of weights as the running code uses it, the limits of the states under it, the bend that keeps its decision straight, and half-widths of the dither:
+/// the steady one, and the rare one that wakes the loop up.
+struct Loop { reach: Reach, limit: Vec8, curve: Curve, dither: [f64; 2] }
 
 impl Tables {
     /// `compensated`: off only for studies.
     pub fn new(shape: &Shape, compensated: bool) -> Tables {
         let chain = Chain::new(shape.zeros);
         let advance = Advance::new(&chain);
-        let (first_level, last_level) = shape.levels();
-        let sets = shape.loops();
-        let steps = (sets.len() - 1).max(1) as f64;
-        let make = |(k, (poles, limit)): (usize, &(_, Vec8))| {
-            let weights = chain.weights(poles);
-            // this loop serves music up to the level of the next one
-            let level = first_level + (last_level - first_level) * (k + 1) as f64 / steps;
-            let curve = if compensated { fit(&chain, &weights, level.min(INPUT_LIMIT), shape.dither) } else { [0.0; 4] };
-            Loop { reach: Reach::new(&chain, &advance, &weights), limit: *limit, curve }
+        let make = |(k, (poles, limit)): (usize, (_, Vec8))| {
+            let weights = chain.weights(&poles);
+            let dither = shape.dither[(k > 0) as usize];
+            let curve = if compensated { fit(&chain, &weights, Shape::served(k), dither) } else { [0.0; 4] };
+            Loop { reach: Reach::new(&chain, &advance, &weights), limit, curve, dither: [dither, if dither > 0.0 { KICK } else { 0.0 }] }
         };
-        let loops: Vec<Loop> = sets.iter().enumerate().map(make).collect();
-        let per_level = if loops.len() > 1 { steps / (last_level - first_level) } else { 0.0 };
-        Tables { order: chain.order, dither: [shape.dither, if shape.dither > 0.0 { KICK } else { 0.0 }], advance, loops, first_level, per_level }
+        let loops = shape.loops().into_iter().enumerate().map(make).collect();
+        Tables { order: chain.order, advance, loops }
     }
 }
 
@@ -84,13 +86,15 @@ struct State {
     free: Vec8,
     noise: Noise,
     envelope: f64,
+    /// Bytes in a row that were like the one before.
+    repeated: u32,
     overloaded: bool,
     /// Stretches in which the input was clipped or the states had to be held.
     overloads: u64,
 }
 
 impl State {
-    fn new(seed: u64, advance: &Advance) -> Self { State { bits: IDLE, free: advance.output_of(IDLE), noise: Noise::new(seed), envelope: 0.0, overloaded: false, overloads: 0 } }
+    fn new(seed: u64, advance: &Advance) -> Self { State { bits: IDLE, free: advance.output_of(IDLE), noise: Noise::new(seed), envelope: 0.0, repeated: 0, overloaded: false, overloads: 0 } }
 }
 
 impl Follow {
@@ -103,7 +107,7 @@ impl Follow {
         let mut st = self.state.clone();
         for (block, out) in input.chunks_exact(BLOCK).zip(output) {
             let Some(block) = block.first_chunk() else { break };
-            let raw = W::load(&[0.0; 8]).plus_scaled(block, FULL_SCALE);
+            let raw = W::load(&block.map(modulation));
             let input = raw.cleaned(INPUT_LIMIT);
             // NaN is no clipping: it counts as silence
             let clipped = raw.peak() > INPUT_LIMIT;
@@ -111,17 +115,16 @@ impl Follow {
 
             // the loop for the present level
             // SOURCE: public | Yu 1992 in A. J. Magrath, "Algorithms and architectures for high resolution sigma-delta converters", PhD thesis, King's College London, 1996, 2.5.1: poles adapted to the input level from a table
-            st.envelope = (st.envelope * RELEASE).max(input.peak());
-            let index = ((st.envelope - t.first_level) * t.per_level) as usize; // a negative number becomes 0
-            let Loop { reach, limit, curve } = &t.loops[index.min(t.loops.len() - 1)];
+            st.envelope = (st.envelope * RELEASE).max(input.peak()).max(TINY);
+            let Loop { reach, limit, curve, dither } = &t.loops[Shape::index(st.envelope).min(t.loops.len() - 1)];
 
             // quantiser inputs of the eight samples, as if their outputs were 0
             let (hi, lo) = (st.bits >> 4, st.bits & 15);
-            let rare = t.dither[(st.envelope < SILENCE) as usize];
+            let rare = dither[(st.repeated >= ASLEEP) as usize];
             // SOURCE: own | docs/dsp/dsd-compensated.md "The compensation"
             let (square, term) = (input.times(input), |k: usize| W::load(&[curve[k]; 8]));
             let bend = input.times(term(0).plus(square.times(term(1).plus(square.times(term(2).plus(square.times(term(3))))))));
-            let v = input.plus(bend).plus(W::load(&st.noise.next(t.dither[0], rare))).plus(combine(&reach.error, &u, BLOCK - 1));
+            let v = input.plus(bend).plus(W::load(&st.noise.next(dither[0], rare))).plus(combine(&reach.error, &u, BLOCK - 1));
             let mut v = v.plus(combine(&reach.state, &st.free, ORDER)).minus(W::load(&reach.output[0][hi]).plus(W::load(&reach.output[1][lo])));
             let mut x = W::load(&st.free).minus(W::load(&t.advance.output[0][hi]).plus(W::load(&t.advance.output[1][lo])));
 
@@ -139,8 +142,10 @@ impl Follow {
             st.overloaded = overloaded;
 
             // eight decisions in turn; each one moves the quantiser inputs after it
-            st.bits = v.decide(&reach.error);
-            *out = st.bits as u8;
+            let bits = v.decide(&reach.error);
+            st.repeated = if bits == st.bits { st.repeated.saturating_add(1) } else { 0 };
+            st.bits = bits;
+            *out = bits as u8;
 
             // the states after them, still without the outputs
             let free: W = combine(&t.advance.input, &u, BLOCK);
@@ -194,16 +199,31 @@ impl Noise {
             (z ^ z >> 31) | 1
         }))
     }
-    /// Uniform in ±`size`, one number in 4096 in ±`rare`.
+    /// Uniform in ±`size`, one number in 256 in ±`rare`.
     // SOURCE: common | xorshift64 with shifts 13, 7, 17 (G. Marsaglia, "Xorshift RNGs", 2003); the top 52 bits become the fraction of a number in 1..2
     #[inline(always)]
     pub(crate) fn next(&mut self, size: f64, rare: f64) -> Vec8 {
         let mut noise = [0.0; 8];
         for (s, n) in self.0.iter_mut().zip(&mut noise) {
             *s ^= *s << 13; *s ^= *s >> 7; *s ^= *s << 17;
-            let size = if *s & 0xFFF == 0 { rare } else { size }; // these twelve bits do not enter the fraction
+            let size = if *s & 0xFF == 0 { rare } else { size }; // these eight bits do not enter the fraction
             *n = 2.0 * size * f64::from_bits(*s >> 12 | 0x3FF0_0000_0000_0000) - 3.0 * size;
         }
         noise
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// After the last sound the envelope falls for 12 million samples before its numbers would become subnormal, and slow. It stops well above.
+    #[test]
+    fn the_envelope_stays_a_normal_number() {
+        let mut m = Follow::new(crate::tables("five-follow", 2_822_400).unwrap(), 1);
+        let (silence, mut out) = (vec![0.0; 1 << 20], vec![0; 1 << 17]);
+        m.process(&[1.0; 64], &mut out);
+        for _ in 0..16 { m.process(&silence, &mut out); }
+        assert_eq!(m.state.envelope, TINY);
     }
 }

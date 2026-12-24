@@ -17,5 +17,5 @@ declip)
   s declip ROUNDS 1 2 3 5
   s declip RUN 2 3 4
   s declip PROOF 1 3 6
-  s declip STEP "4.0 * SAME" "8.0 * SAME" "16.0 * SAME" ;;
+  s declip STEP "4.0 * SAME" "8.0 * SAME" "12.0 * SAME" "16.0 * SAME" ;;
 esac

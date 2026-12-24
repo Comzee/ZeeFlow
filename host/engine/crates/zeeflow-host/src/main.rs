@@ -17,7 +17,7 @@ use engine_core::{Config, CoreEngine};
 use engine_sender::{LINKED_FAKE, Sender};
 use std::sync::{Arc, Mutex};
 use zeeflow_host::config::Settings;
-use zeeflow_host::{add_tone, measure, parts, place};
+use zeeflow_host::{add_tone, measure, parts, place, set_dsd_step};
 
 fn die(code: i32, why: impl std::fmt::Display) -> ! {
     eprintln!("zeeflow-host: {why}");
@@ -71,6 +71,10 @@ fn main() {
         loader.ram_budget_bytes = mib << 20;
     }
     let mut registry = parts();
+    if let Some(way) = s.dsd_step {
+        set_dsd_step(&mut registry, way);
+    }
+    let measured = registry.clone();
     let folder = std::path::Path::new(path).parent().unwrap_or(std::path::Path::new(""));
     for line in add_tone(&mut registry, &s.tone, folder).unwrap_or_else(|e| die(3, format!("{path}: {e}"))) {
         eprintln!("zeeflow-host: {line}");
@@ -116,7 +120,7 @@ fn main() {
     eprintln!("zeeflow-host: listening on {}{}", addresses.join(", "), if LINKED_FAKE { "; built with the FAKE sender: nothing will be sent" } else { "" });
 
     if s.measure {
-        measure::in_the_background(engine.clone(), parts(), speeds_file, place.dsp.first().copied());
+        measure::in_the_background(engine.clone(), measured, speeds_file, s.dsd_step, place.dsp.first().copied());
     }
 
     let mut signal = 0;

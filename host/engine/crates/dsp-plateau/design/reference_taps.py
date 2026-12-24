@@ -7,7 +7,7 @@ import mpmath as mp
 
 mp.mp.dps = 40
 #            name: length, beta, spread (None: the parabola), cut
-FILTERS = {'plateau-sharp': (576, '35.1963', '3.73925', '0.9533719'), 'plateau-gentle': (136, '25.3292', '3.27635', '0.9532969'), 'tidy-steep': (180, '25.4533', '1.22736', '0.8800381'), 'ramp-gentle': (144, '32', None, '0.9535')}
+FILTERS = {'plateau-sharp': (559, '32.61755', '3.74496', '0.95349'), 'plateau-gentle': (134, '24.44998', '3.26849', '0.95349'), 'tidy-steep': (173, '24.33432', '1.02549', '0.88003'), 'ramp-gentle': (144, '32', None, '0.9535')}
 
 print('filter,source,output,distance,tap')
 for name, (length, *numbers) in FILTERS.items():
@@ -20,13 +20,18 @@ for name, (length, *numbers) in FILTERS.items():
         g = gcd(source, output)
         up, down = output // g, source // g
         steps = max(up, down)
-        last = length * steps // 2
+        taps = length * steps
+        last, middle = taps - 1, taps // 2
+
+        def window(n):
+            if not 0 <= n <= last:
+                return mp.mpf(0)
+            return top(mp.mpf(2 * n - last) / last) * mp.besseli(0, beta * 2 * mp.sqrt(mp.mpf(n) * (last - n)) / last)
 
         def tap(n):
-            t = mp.mpf(n) / steps
-            return mp.sincpi(cut * t) * top(2 * t / length) * mp.besseli(0, beta * mp.sqrt(max(0, 1 - (2 * t / length) ** 2)))
+            return mp.sincpi(cut * n / steps) * (window(middle + n) + window(middle - n)) / 2
 
-        total = tap(0) + 2 * mp.fsum(tap(n) for n in range(1, last + 1))
+        total = tap(0) + 2 * mp.fsum(tap(n) for n in range(1, middle + 1))
         for i in range(12):
-            n = last * i // 13 + (i % 3)
+            n = middle * i // 13 + (i % 3)
             print(f'{name},{source},{output},{n},{mp.nstr(tap(n) * up / total, 25)}')

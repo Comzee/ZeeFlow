@@ -18,6 +18,9 @@ pub enum Stage {
     Filter1x,
     /// From 88.2 kHz.
     FilterHires,
+    /// From 48 to 705.6 kHz: into the other family every sample costs about the same at any rate, and more than one of a whole ratio.
+    // SOURCE: own | docs/dsp/resampling.md, the figures for whole and broken ratios
+    FilterOther,
     Process,
     Shaper,
     /// From 705.6 kHz to the DSD rate.
@@ -26,11 +29,12 @@ pub enum Stage {
 }
 
 impl Stage {
-    const ALL: [Stage; 6] = [Stage::Filter1x, Stage::FilterHires, Stage::Process, Stage::Shaper, Stage::DsdStep, Stage::Modulator];
+    const ALL: [Stage; 7] = [Stage::Filter1x, Stage::FilterHires, Stage::FilterOther, Stage::Process, Stage::Shaper, Stage::DsdStep, Stage::Modulator];
     pub fn name(self) -> &'static str {
         match self {
             Stage::Filter1x => "filter_1x",
             Stage::FilterHires => "filter_hires",
+            Stage::FilterOther => "filter_other_family",
             Stage::Process => "process",
             Stage::Shaper => "shaper",
             Stage::DsdStep => "dsd_step",
@@ -42,6 +46,7 @@ impl Stage {
         match self {
             Stage::Filter1x => &[2, 4, 8, 16],
             Stage::FilterHires => &[4, 8, 16],
+            Stage::FilterOther => &[16],
             Stage::Process | Stage::Shaper => &[1, 2, 4, 8, 16],
             Stage::DsdStep | Stage::Modulator => &[64, 128, 256, 512, 1024],
         }
@@ -81,6 +86,7 @@ pub fn jobs(registry: &Registry) -> Vec<Job> {
         let (kind, class): (_, fn(&dsp_api::About) -> bool) = match stage {
             Stage::Filter1x => (Kind::Filter, |a| a.for_1x),
             Stage::FilterHires => (Kind::Filter, |a| a.for_hires),
+            Stage::FilterOther => (Kind::Filter, |_| true),
             Stage::Process => (Kind::Process, |_| true),
             Stage::Shaper => (Kind::Quantiser, |_| true),
             Stage::Modulator => (Kind::Modulator, |_| true),
@@ -133,11 +139,15 @@ pub fn measure(registry: &Registry, job: &Job, clock: Clock) -> Option<f32> {
             .collect()
     };
     match job.stage {
-        Stage::Filter1x | Stage::FilterHires | Stage::DsdStep => {
+        Stage::Filter1x | Stage::FilterHires | Stage::FilterOther | Stage::DsdStep => {
             let (from_hz, made) = match job.stage {
                 Stage::DsdStep => (705_600, registry.dsd_step()?(44_100, 705_600, rate_hz, 1)),
                 stage => {
-                    let from_hz = if stage == Stage::Filter1x { 44_100 } else { 88_200 };
+                    let from_hz = match stage {
+                        Stage::Filter1x => 44_100,
+                        Stage::FilterHires => 88_200,
+                        _ => 48_000,
+                    };
                     let offers = registry.about(Kind::Filter, &job.name).and_then(|a| a.offers.as_ref());
                     if offers.is_some_and(|o| !o(from_hz, rate_hz)) {
                         return None;
@@ -207,7 +217,8 @@ impl Speeds {
     }
     /// The share of one processor that one channel takes at this rate.
     pub(crate) fn share(&self, stage: Stage, name: &str, rate_hz: u32) -> Option<f32> {
-        Some(self.ns(stage, name, multiple(rate_hz))? * 1e-9 * rate_hz as f32)
+        let rate = if stage == Stage::FilterOther { 16 } else { multiple(rate_hz) };
+        Some(self.ns(stage, name, rate)? * 1e-9 * rate_hz as f32)
     }
 
     /// One line for each result: stage, name, rate, nanoseconds or `-`.
@@ -261,6 +272,7 @@ mod tests {
             s.insert(job, ns);
         }
         assert_eq!(s.ns(Stage::Shaper, "shaped", 2), None, "not offered there");
+        assert!(s.has(&Job { stage: Stage::FilterOther, name: "kaiser".into(), rate: 16 }) && s.ns(Stage::FilterOther, "kaiser", 16).is_none(), "whole ratios only");
         for (stage, name, rate) in [(Stage::Filter1x, "kaiser", 16), (Stage::FilterHires, "kaiser", 4), (Stage::Process, "limiter", 8), (Stage::Shaper, "tpdf", 1), (Stage::DsdStep, DSD_STEP, 256), (Stage::Modulator, "simple-2", 64)] {
             let ns = s.ns(stage, name, rate).unwrap();
             assert!(ns > 0.05 && ns < 10_000.0, "{stage:?} {name}: {ns} ns");

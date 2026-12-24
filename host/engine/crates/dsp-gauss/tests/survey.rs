@@ -2,7 +2,7 @@
 //! The survey: what moves the edge of `bell-clean` and what does not.
 
 use dsp_api::{FirDesign, Registry};
-use dsp_gauss::{Survey, find};
+use dsp_gauss::{Follow, Survey, find};
 use std::f64::consts::TAU;
 use std::sync::Arc;
 
@@ -22,6 +22,11 @@ fn rising_noise_moves_the_edge_and_music_does_not() {
     };
     let tone: Vec<f64> = (0..20_480).map(|i| (3.0 * i as f64).sin()).collect();
     assert_eq!(heard(&tone), 0.0, "one loud line at the top");
+    // One broken sample in every frame counts as silence, not as a loud click that hides the rise.
+    // SOURCE: own | docs/dsp/gauss-notes.md "Extreme inputs"
+    let mut broken = comb(903, 0.01, 16);
+    broken.iter_mut().step_by(1024).for_each(|x| *x = 1e99);
+    assert_eq!(heard(&broken), 1.0, "rising noise with broken samples in it");
     assert_eq!(heard(&comb(10, 0.01, 16)), 0.0, "a flat spectrum");
     assert_eq!(heard(&vec![0.0; 40_000]), 0.0);
     assert_eq!(heard(&comb(903, 0.01, 7)), 0.0, "too short to tell");
@@ -49,7 +54,7 @@ fn the_edge_moves_down_by_one_width_at_most() {
     assert_eq!(s.filter(), rest);
     s.observe(&comb(903, 0.01, 16));
     for source in [44_100, 96_000] {
-        let (low, high) = (s.filter().bell(source), rest.bell(source));
+        let (low, high) = (s.filter().bell(source, 16 * source), rest.bell(source, 16 * source));
         assert!((high.cut_nyquists() - low.cut_nyquists() - high.width()).abs() < 1e-6);
         assert_eq!(s.filter().design(source, 2 * source).unwrap().taps.len(), rest.design(source, 2 * source).unwrap().taps.len());
     }
@@ -78,5 +83,15 @@ fn descriptions_are_complete_and_offers_are_true() {
             let made = registry.filter(&name).unwrap()(source, output, 1).is_some();
             assert_eq!(offers(source, output), made, "{name} from {source} to {output} Hz");
         }
+    }
+}
+
+#[test]
+fn the_list_offers_what_the_filter_makes() {
+    let mut r = dsp_api::Registry::new();
+    dsp_gauss::register(&mut r, &(std::sync::Arc::new(|_: &dsp_api::Fir, _| None) as dsp_api::registry::Convolver));
+    let offers = r.about(dsp_api::Kind::Filter, "bell-clean-follow").unwrap().offers.clone().unwrap();
+    for (source, output, can) in [(44_100, 44_101, false), (44_100, 768_000, true), (48_000, 44_100, false), (96_000, 96_000, true), (192_000, 705_600, true)] {
+        assert_eq!((offers(source, output), Follow::new(source, output, 1).is_some()), (can, can), "{source} to {output}");
     }
 }

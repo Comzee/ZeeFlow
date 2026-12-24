@@ -100,7 +100,10 @@ struct GainRider {
     hold: (f64, f64),    // steps
     weights: Vec<f64>,
     over: Recent,
+    held: f64,
     turn_down: Recent,
+    constant: usize,
+    smoothed: f64,
     now_db: f64,
     busy: f64,           // steps the level has been down lately
     patience: f64,       // steps the level stays down, and time constant of its return
@@ -119,14 +122,22 @@ impl GainRider {
             hold: (steps(s.hold_ms.0).max(1.0), steps(s.hold_ms.1).max(1.0)),
             weights: slope_weights(smooth),
             over: Recent::new(smooth + 3),
-            turn_down: Recent::new(smooth),
+            held: 0.0, turn_down: Recent::new(smooth), constant: smooth, smoothed: 0.0,
             now_db: 0.0, busy: 0.0, patience: 1.0, wait: 0.0, points: [1.0; 4], deepest_db: 0.0,
         }
     }
 
     fn step(&mut self, over_db: f64) {
+        // SOURCE: common | sliding maximum with rescan only on eviction of a possible maximum
+        let oldest = self.over.all()[0];
         self.over.push(over_db);
-        let held = largest(self.over.all());
+        self.held = if oldest == self.held && over_db < oldest {
+            largest(self.over.all())
+        } else {
+            self.held.max(over_db)
+        };
+        let held = self.held;
+        let previous = self.now_db;
 
         let down = self.now_db > 0.0 || held > 0.0;
         self.busy = (self.busy + if down { 1.0 } else { -FORGET }).clamp(0.0, self.hold.1);
@@ -139,15 +150,22 @@ impl GainRider {
             self.now_db += (held - self.now_db) * self.grace;
         } else if self.wait > 0.0 {
             self.wait -= 1.0;
-        } else {
+        } else if self.now_db > 0.0 {
             self.now_db = ((self.now_db + RELEASE_PAST_DB) * (-1.0 / self.patience).exp() - RELEASE_PAST_DB).max(held).max(0.0);
         }
         self.now_db = self.now_db.max(held - self.margin_db);
 
         self.turn_down.push(self.now_db);
-        let smooth = dot(&self.weights, self.turn_down.all());
-        self.deepest_db = self.deepest_db.max(smooth);
-        self.points = [self.points[1], self.points[2], self.points[3], db_to_gain(-smooth)];
+        // SOURCE: own | docs/dsp/level-notes.md "Constant windows". Reuse only identical input windows.
+        let gain = if self.now_db == previous && self.constant == self.weights.len() {
+            self.points[3]
+        } else {
+            self.constant = if self.now_db == previous { self.constant + 1 } else { 1 };
+            self.smoothed = dot(&self.weights, self.turn_down.all());
+            db_to_gain(-self.smoothed)
+        };
+        self.deepest_db = self.deepest_db.max(self.smoothed);
+        self.points = [self.points[1], self.points[2], self.points[3], gain];
     }
 
     /// The gain over one step as a cubic in 0..1.
@@ -159,6 +177,7 @@ impl GainRider {
     fn reset(&mut self) {
         self.over.clear();
         self.turn_down.clear();
+        (self.held, self.constant, self.smoothed, self.patience) = (0.0, self.weights.len(), 0.0, 1.0);
         (self.now_db, self.busy, self.wait, self.points) = (0.0, 0.0, 0.0, [1.0; 4]);
     }
 }
@@ -209,11 +228,20 @@ impl LinkedLimiter {
         while done < len {
             let phase = self.at % self.step;
             let n = (self.step - phase).min(len - done);
+            // SOURCE: own | docs/dsp/level-notes.md "Missing lanes". Every delay line advances with the shared clock.
+            for line in self.delayed.iter_mut().skip(channels.len()) {
+                line[self.at..self.at + n].fill(0.0);
+            }
+            let already_over = self.peak > self.settings.threshold;
             for (channel, delayed) in channels.iter_mut().zip(&mut self.delayed) {
                 let block = &mut channel[done..done + n];
                 let delayed = &mut delayed[self.at..self.at + n];
                 self.peak = self.peak.max(swap_in(block, delayed));
                 apply(block, &self.gain, phase, self.step, self.settings.ceiling);
+            }
+            // SOURCE: own | docs/dsp/level-notes.md "Missing lanes". Report even the last partial step immediately.
+            if !already_over && self.peak > self.settings.threshold && self.quiet >= self.apart {
+                self.events = self.events.saturating_add(1);
             }
             done += n;
             self.at += n;
@@ -225,7 +253,6 @@ impl LinkedLimiter {
         let is_over = self.peak > self.settings.threshold;
         let over_db = if is_over { gain_to_db((self.peak / self.settings.threshold).min(f64::MAX)) } else { 0.0 };
         if is_over {
-            if self.quiet >= self.apart { self.events += 1; }
             self.quiet = 0;
         } else {
             self.quiet = self.quiet.saturating_add(1);

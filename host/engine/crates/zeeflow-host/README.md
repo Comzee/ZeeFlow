@@ -30,19 +30,44 @@ A [service file](../../../bare-metal.md) starts it with the PC: put this program
 
 | Section | For |
 | --- | --- |
-| `[output.<id>]`, one or more | the target's address, highest rate, word length, filter, dither, limiter, lowest, highest and first volume |
+| `[output.<id>]`, one or more | the target's address, highest rate, word length, filter, dither, corrections, limiter, lowest, highest and first volume; what else its DAC needs, below |
 | `[control]` | where the player reaches it. As soon as other machines can, a token is required |
 | `[source]` | which addresses tracks may come from, and how much RAM they may take |
 | `[threads]` | real-time priority, locked memory, processors. All off by default |
-| `[host]` | name, the first output, the buffer, the state file |
+| `[host]` | name, the first output, the buffer, the state file, the [step to the DSD rate](../../../../docs/dsp/dsd-oversampling.md) |
 
 Filter and dither in the config are the start. In the player you can choose others for each output from everything in `parts()` in [`lib.rs`](src/lib.rs), and how high to
 upsample. The program keeps that in one small file beside the config, `host.state.json`, or where `state_file` says. If it may not write there, as in the VM, the choice
 lasts until the next start. A changed config wins over an older choice.
 
+**What a DAC needs:**
+
+| Key | When |
+| --- | --- |
+| `rates_hz` | it lacks some rates up to `max_rate_hz` |
+| `rate` | `own-family`, `as-needed`, `all-44k` or `all-48k`: [which rate goes out](../../../../docs/dsp/README.md#which-rate-goes-out). The player can change it |
+| `dsd_48k = false` | it takes DSD at multiples of 44.1 kHz only |
+| `pcm_trim_db` | it plays PCM louder than DSD: [figures](../../../../docs/sound-settings.md#pcm-louder-than-dsd) |
+| `start_silence_ms` | it stays mute until it has found the rate, and swallows the first notes |
+| `dop_input = true` | your library has DSD inside FLAC, below |
+| `dsd_to_pcm`, `dsd_to_dsd` | with `dop_input`: another filter than `dsd-matched` for DSD that becomes [PCM](../../../../docs/dsp/from-dsd.md#the-choices), or than `dsd-dsd-matched` for DSD that becomes [new DSD](../../../../docs/dsp/dsd-to-dsd.md#which-noise-filter) |
+| `quick_pause = true` | the DSP shall rest in a pause. A DAC that goes mute at the fixed pattern of silence may click |
+
 **DSD:** say `dsd = "native"` or `dsd = "dop"` for an output whose DAC takes it, and `max_dsd`. Native needs a target that can hand DSD to the DAC; DoP looks like PCM on the
 way and needs a `max_rate_hz` of at least 192000 for DSD64, 384000 for DSD128, 768000 for DSD256. A DAC that does not know DoP plays it as faint noise. The player then lists the DSD
 formats and modulators, or the config begins with one: `format = "dsd256"`.
+
+**DSD inside FLAC:** some libraries keep DSD64 in 24-bit FLAC files of 176.4 or 192 kHz, with the marks of DoP in every frame. `dop_input = true` finds them by their first 32 frames; without it they are played as the PCM they look like, a faint noise.
+Such a file must be untouched: a changed level or rate destroys the marks. DSF and DSDIFF files are not read.
+
+| Format | What a DoP file becomes | What PCM becomes |
+| --- | --- | --- |
+| `pcm768` and the other PCM formats | PCM: 0 dB of DSD, 50 % modulation, becomes -6 dBFS. Then filter, volume and corrections as for any file | PCM |
+| `dsd64` to `dsd1024` | DSD at that rate, made anew by the modulator, with volume and limiter | DSD |
+| `follow`, with `dsd` set | DSD | PCM |
+
+With `direct_dsd = true` and a DSD format or `follow`, the bits go out as they are, at their own rate. Nothing of the host reaches them then: no volume, fades, corrections or limiter. So the host asks for `volume_min_db = -3` and `volume_max_db = -3`,
+which is the fixed level of PCM beside it, and **you need a volume control behind the DAC**: DSD comes at full level from the first moment. A pause or a seek cuts the bits and can click.
 
 **The longest filter**, `sinh-sinc-16m` with 16 million taps, works on music far ahead. Measured on an i9-12900K, both channels, music of 44.1 kHz:
 
@@ -59,11 +84,11 @@ the stream is over, and the host refuses them or, for a stop, shows how long it 
 stream holds all queued tracks of one rate, so an album is one stream.
 
 **Your own equaliser or room correction:** write a [tone setup](../../../../docs/dsp/tone-setups.md), name it under `[tone]` (`my-room = "room.tone"`) and put `my-room` into the output's
-`processes`, before the limiter. It works behind the volume, at the output's rate. The host says at the start how much level it takes off, and ends with the reason if the file has a mistake. What a setup costs is not
+`processes`, before the limiter: it works behind the volume, at the output's rate. In `source_processes` it works ahead of the filter, at the file's rate, on 1/16 of the samples when 44.1 kHz becomes 705.6. The host says at the start how much level it takes off, and ends with the reason if the file has a mistake. What a setup costs is not
 measured: neither `--bench` nor the "too slow" check counts it.
 
 **What a filter costs here:** `zeeflow-host --bench` prints it for every filter, dither, limiter and modulator at every rate, in less than a minute. On a processor with fast and slow
-cores put `taskset -c 0` in front. The host measures the same by itself, once, while nothing plays: some three minutes with little load, given up at once for a play. The player then shows
+cores put `taskset -c 0` in front. The host measures the same by itself, once, while nothing plays: some four minutes with little load, given up at once for a play. The player then shows
 figures from your computer in place of the author's, and with `dsp_cpus` set, a choice too slow for it is refused with the reason. `measure = false` turns it off.
 
 Set `max_rate_hz` to what the DAC takes and `volume_max_db` to what your ears and speakers take: nothing the player sends gets past them.
@@ -84,7 +109,7 @@ ZF_SENDER_LIB_DIR=/var/tmp/zfsender cargo test -p zeeflow-host --test whole_host
 ```
 
 The second needs python3 and the real sender. It serves FLAC files over HTTP, plays them through the program and compares what the receiver wrote: two tracks bit for bit
-with DSP off, the same with preload, a tone through filter, volume, limiter and dither within 2.5 steps of 24 bits, DSD256 native and as DoP, and another filter chosen during a play, which goes on at the same place and is still
+with DSP off, the same with preload, a tone through filter, volume, limiter and dither within 2.5 steps of 24 bits, DSD256 native and as DoP, DSD inside FLAC bit for bit, a tone setup behind the volume and ahead of the filter, and another filter chosen during a play, which goes on at the same place and is still
 chosen after a restart.
 
 ## Ask your LLM

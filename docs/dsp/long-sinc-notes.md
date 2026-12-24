@@ -63,14 +63,22 @@ The frequency from which a filter is under −100 dB is in the tables of the pag
 - **Normalising** is not needed: the formula sums to the ratio within 10⁻¹⁸.
 - **One table with 134 million taps** (48 kHz to 98.304 MHz) was compared with a separate calculation, tap by tap: largest difference 1.6·10⁻¹⁵.
 
-| | Kept version | Other version |
-| --- | --- | --- |
-| Largest tap error against 40 digits | 1.5·10⁻¹⁶ | 3.1·10⁻¹⁶ |
-| Same bits on every machine | yes | not promised, uses the platform's sine |
-| Single taps on demand; 1:1 | yes | no |
-| Time for 16 million taps | 0.8 s, now 0.3 s by mirroring one half | 0.18 s |
+- **Precision.** The largest tap error against 40 digits is 1.5·10⁻¹⁶ of full scale. Sine and exponential are the engine's own, so the bits are the same on every machine.
+- **Speed.** One half of the taps is computed and mirrored.
 
-**A convolver for symmetric filters.** The other version came with an idea we have not used: in a filter cut into Q equal parts, part Q−1−j is part j backwards, and its spectrum is that of part j conjugated with alternating signs. So half the spectra are enough, which would halve the memory of every linear-phase filter.
+**A convolver for symmetric filters**, not used: in a filter cut into Q equal parts, part Q−1−j is part j backwards, and its spectrum is that of part j conjugated with alternating signs. So half the spectra are enough, which would halve the memory of every linear-phase filter.
+
+## Sampling the prototype
+
+At 48 kHz to 98.304 MHz, the fixed filter spans 512 input samples. Constructing a million taps at the final rate and running them directly costs more than making the same response in two steps. Keep the span from the **final** plan. At 16× use every 128th tap, including the peak. The formula depends on distance in input samples, so this needs just 512 × 16 taps. Simply asking for the fixed design at 16× would put its edge in the wrong place.
+
+The first factor *m* is at most 16. For a constant time it aims at 16 times the base rate, with at least a doubling if another stage is needed. This bounds the longest first table by 2,097,152 taps even from 768 kHz. Up to the chosen rate there is just one filter.
+
+The second sinc is centred on the middle rate's Nyquist. It must pass the original band and reject its images around the middle rate. Each edge has room 1 − 1/m in middle Nyquists. For *n* samples of the middle rate the existing Gaussian window has σ = (n − 1)/16, hence the distance in edge widths is πσ(1 − 1/m). Take the next even *n* that gives at least 8.25 widths. A normal tail there is below 10⁻¹⁶. At 16× that takes 46 samples. `tests/taps.rs` compares the resulting convolution with individual full-rate taps, including the ends and the 768 kHz case.
+
+## Ends of a stream
+
+A single full-scale impulse at the very beginning exercises the whole interpolation step. At 32×, clipping the middle stream to the duration of the input also cuts off part of the signal used by the second stage. We [pad both ends](edge-sinc-notes.md#ends-of-a-stream) before the first conversion. The first 32 outputs agree with the corresponding direct taps within 2·10⁻¹².
 
 ## Open
 

@@ -4,7 +4,7 @@
 
 A DAC that turns DSD straight into voltage switches between two levels. No switch is perfect: it rises a little later than it falls, or a little slower. Every edge then carries a tiny error, always the same one. That would do no harm if edges came at a constant rate. In an ordinary DSD stream they do not: there are fewer in loud passages than in quiet ones, so the error follows the music and becomes distortion.
 
-The modulators on this page keep the number of edges constant. They decide two, four or eight bits at once and choose each group, a **word**, from patterns that all have the same number of edges. Switching amplifiers have long worked this way; here it is done inside a DSD modulator. DSD512 and DSD1024 have bits to spare for it.
+Most choices here keep the number of edges steady through full scale. The two `double` choices aim for the fewest edges. They decide two, four or eight bits at once and choose each group, a **word**, from patterns chosen for their edges. Switching amplifiers have long worked this way; here it is done inside a DSD modulator. DSD512 and DSD1024 have bits to spare for it.
 
 **When you want it.** Your DAC converts DSD directly and runs at DSD512 or DSD1024. Theoretically the gain is large there, because the error of its edges stops following the music.
 **When you do not.** Behind a perfect converter there is no such gain: at DSD1024 the four and eight-bit ones have 3 to 27 dB more noise in the audio band than the [ordinary](dsd-compensated.md) `seven-pair`, and all of them have more above it. Many DAC chips turn DSD into something else first; there the pattern of the bits is lost, and with it this effect.
@@ -15,8 +15,8 @@ The modulators on this page keep the number of edges constant. They decide two, 
 | --- | --- | --- |
 | DSD1024 or DSD2048 | **`seven-pulse`** | −146 dB with edges 100 ps late, 28 % of a core for stereo |
 | DSD512 | **`seven-steady-deep`** | −108 dB with edges 100 ps late, an ordinary modulator −64 |
-| DSD256 | `seven-steady` | the only one here that holds one edge per word at this rate |
-| DSD1024, slow or cheap output stage, or a jittery clock | `seven-edge` | half the edges again, and never a pulse shorter than two bits |
+| DSD256 | `seven-steady` | aims at one edge per word on average |
+| DSD1024, slow or cheap output stage, or a jittery clock | `seven-edge` | half the edges again, and in normal use no pulse shorter than two bits |
 | DSD1024, low audio noise as well | `seven-swing-deep` | −169 dB against −151 for `seven-pulse`; no room above 0 dBFS |
 | a DAC or amplifier with little filtering | `five-pulse` instead of `seven-pulse` | 8 dB less at 200 kHz |
 | fewer edges for the jitter only, with low ultrasound | `seven-double` | half the edges of an ordinary one at DSD512, quiet to 100 kHz |
@@ -67,7 +67,7 @@ dB against a sine of 0 dBFS; "audio" is everything wrong between 20 Hz and 20 kH
 
 `-deep` versions have less noise in the audio band and 25 to 47 dB (two-bit) or 2 to 20 dB (four-bit) more from 50 to 100 kHz.
 
-Every one counts and clips input above +3.1 dBFS. Between "loudest peak" and there the noise rises but nothing clicks. No delay; at most 20 kB of tables per channel; each channel can have its own core.
+Every one counts and clips input above +3.1 dBFS. Above "loudest peak" the noise rises. The loop can give up its edge rule during overload. No delay; at most 20 kB of tables per channel; each channel can have its own core.
 
 **Rates.** Two-bit ones from DSD256 (the deep ones DSD512), the others from DSD1024. Below that there is not enough room above the audio band for the noise.
 
@@ -92,9 +92,9 @@ The running sums are Fourier sums of the error, one at 0 Hz and three (fifth ord
 | `pulse` | `00111100` | one pulse in the middle of each word |
 | `edge` | `00000111`, then `11111000`, … | words rise and fall in turn, one to seven ones |
 
-**Overload.** An ordinary modulator that loses hold is set to zero, which clicks. Here the sums do not depend on how hard the loop works. So when a loud passage drives it too far it switches to a calmer loop, down to 13 steps, and climbs back when it can. The noise rises for that moment; nothing jumps. At the loudest input allowed no modulator had to give up in any of our runs (16.8 million bits each of a steady level, two sines, a square wave and random jumps). That is a test, not a proof.
+**Overload.** An ordinary modulator that loses hold is set to zero, which clicks. Here the sums do not depend on how hard the loop works. So when a loud passage drives it too far it switches to a calmer loop, down to 13 steps, and climbs back when it can. The noise rises for that moment; nothing jumps. At the loudest input allowed none gave up in an earlier test (16.8 million bits each of a steady level, two sines, a square wave and random jumps). That is a test, not a proof.
 
-**Dither.** The four and eight-bit ones add even random noise one step wide before the decision, which for a decision with many levels removes nearly all distortion on average. There is no room for that with two bits, nor with `seven-swing-deep`; these use a third to a half.
+**Dither.** Most four and eight-bit ones add even random noise one step wide before the decision, which for a decision with many levels removes nearly all distortion on average. The two-bit words use 0.3 or 0.5 steps on music. With a very quiet, nearly steady input `seven-double` and `seven-steady` rise to a whole step. At DSD512, with a constant input of 1/1024, the line at 5.5 kHz in `seven-steady` falls by about 19 dB. The cost in digital silence is about 2 to 3 dB. The deep two-bit versions and `seven-swing-deep` keep their narrower dither.
 
 ## Where every idea comes from
 
@@ -109,17 +109,18 @@ The running sums are Fourier sums of the error, one at 0 Hz and three (fifth ord
 | Making the loop calmer when it is loud | Yu 1992, as reported by Magrath 1996, section 2.5.1; that nothing jumps: new here |
 | Shapes without `-deep` | new here: least noise gain under a mask, [`fit_shape.py`](../../host/engine/crates/dsp-dsd-words/design/fit_shape.py). The masks of the two-bit ones are two measured curves of the [Sautium HQPlayer atlas](https://sautium.net/hqplayer/atlas/), CC BY 4.0, lowered by 1.5 dB |
 | Shapes with `-deep`, and of `edge` | new here: Butterworth poles, [`deep_shapes.py`](../../host/engine/crates/dsp-dsd-words/design/deep_shapes.py) |
+| When the two-bit ones take a whole step | [Quiet two-bit words](dsd-words-notes.md#quiet-two-bit-words) |
 | Dither one step wide | Lipshitz, Wannamaker, Vanderkooy, JAES 40(5), 1992 |
 | Highest input, 20/28 of full scale | Scarlet Book part 2, annex D.3.1, by way of [our survey](../research/dsp/07-delta-sigma-dsd/dsd-format-and-processing.md) |
 | Random numbers | SplitMix64: Steele, Lea, Flood, OOPSLA 2014 |
 
-**Patents.** US 8,144,043 (Risbo and others, shaping the error of unequal edges in a loop) is listed as in force until 2030; we have read only its summary. It measures the edges and feeds their error back, we keep their number constant. This is not legal advice. Expired: US 5,784,017, US 7,116,257. If you sell something, look first.
+**Patents.** US 8,144,043 (Risbo and others, shaping the error of unequal edges in a loop) is listed as in force until 2030; we have read only its summary. It measures the edges and feeds their error back, we keep their number constant. This is not legal advice. US 5,784,017 and US 7,116,257 are listed as expired. See also Craven, US 6,232,899, priority 1991, granted 2001, on centred words with feedback. If you sell something, look first.
 
-**The same job** as HQPlayer's publicly documented AMSDM7 "512+fs" (`double`), AMSDM7EC "512+fs" (`steady`), and AHM5EC and AHM7EC with 4B and 8B (`swing`, `pulse`, `edge`). What "hybrid" and "EC" mean inside is not published; this is our reading of the words. At DSD512 `seven-double` and `seven-steady` have 5 to 6 dB less audio-band noise in silence than the [published measurements](../research/hqplayer-public/hqplayer-measurements.md) of the first two and match them above. For the other four no measurement is published.
+**The same job** as HQPlayer's publicly documented AMSDM7 "512+fs" (`double`), AMSDM7EC "512+fs" (`steady`), and AHM5EC and AHM7EC with 4B and 8B (`swing`, `pulse`, `edge`). What "hybrid" and "EC" mean inside is not published; this is our reading of the words. At DSD512 `seven-double` and `seven-steady` have 2.9 and 3.9 dB less audio-band noise in silence than the [published measurements](../research/hqplayer-public/hqplayer-measurements.md) of the first two and a similar rise above the band. No equivalent digital curves are available for the four hybrids.
 
-## Two versions
+## Quiet band or least noise
 
-The options come in two sets. Both decide words, let every bit enter the loop at its own time and keep the edges constant.
+The options come in two sets. Both decide words and let every bit enter the loop at its own time.
 
 | | Without `-deep` | `-deep`, and `edge` |
 | --- | --- | --- |
@@ -131,12 +132,12 @@ The options come in two sets. Both decide words, let every bit enter the loop at
 
 Also tried for the deep set: a loop of shifted integrators, and for four and eight bits two loops, a fine word first and then the pulse. The Fourier sums here measure within 3 dB of it in the audio band, clean and behind the simulated DAC, in 0.5 to 0.7 of the time, and take a calmer loop on overload where the other started afresh. So it is not included. Figures: [notes](dsd-words-notes.md#what-was-left-out).
 
-All twelve agree with a reference in 40-digit arithmetic, 12,000 bits each. `steady` may owe 32 edges, which keeps the count exact at 0 dBFS (with 8 it did not). The highest input is +3.1 dBFS, because `seven-double-deep` lost hold at +3.5. A state that is not a number is thrown away.
+All twelve agree with a reference in 40-digit arithmetic, 12,000 bits each. `steady` may owe 32 edges, which keeps the average close to the target at 0 dBFS. The highest input is +3.1 dBFS, because `seven-double-deep` lost hold at +3.5. A state that is not a number is thrown away.
 
 ## Open
 
 - Measurements on a real DAC. The simulated one has one fault at a time and one output. Real ones have several elements, supplies that sag, and clocks that drift.
 - What the strong tone at 2.8 or 5.6 MHz does to the stages after the DAC.
-- Listening comparisons: open; all versions are there to try.
-- The two-bit ones without `-deep` keep faint tones at some steady inputs in silence, about −170 dB.
+- Listening comparisons: open.
+- Very faint lines on steady inputs. In 172 Hz bins the strongest line above the local noise at 1/1024 input in `seven-steady` measured −186 dBFS at DSD512.
 - ARM: not run.

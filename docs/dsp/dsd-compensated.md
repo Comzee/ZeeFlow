@@ -13,16 +13,19 @@ The modulators here measure that difference once, when a track starts, and add t
 
 ## The choices
 
-**Start: `seven-pair`**, −130 dB in the audio band at DSD64, −162 at DSD256, peaks to +1.6 dBFS, 26 % of a core for stereo at DSD256. With one path and 10 % of a core, [`seven-follow`](dsd-follow.md) has −143 and −162 dB with a full-level tone and peaks to +3 dBFS, and 3 dB more ultrasound at DSD64. Then:
+**Start: `seven-pair`**, −130 dB in the audio band at DSD64, −162 at DSD256, peaks to +1.6 dBFS, 26 % of a core for stereo at DSD256. With one path and 8 % of a core, [`seven-follow`](dsd-follow.md) has −141 and −160 dB with a full-level tone and peaks to +3 dBFS, and 1 dB less ultrasound at DSD64. Then:
 
 | Your case | Take | Because |
 | --- | --- | --- |
 | DSD64, or DSD128 | **`seven-quad`**, `five-quad` | 14 and 8 dB less audio-band noise than the pairs of their order at DSD64 |
+| DSD64, and a limiter or quiet masters | `seven-calm`, `five-hush` | −147 and −125 dB, within 2 dB of the octets for half the computing; peaks only to +0.8 dBFS |
+| noise that stays the same whatever plays | `seven-even`, `five-even`; from DSD256 up their `-deep` versions | within 1.5 dB from silence to full level, no idle tones, and at DSD256 the least noise around 100 kHz (`seven-even`, −156 dB per Hz) |
+| hi-res music at DSD256 and up | `five-flat` | the noise stays below −167 dB per Hz from 20 Hz to 80 kHz at DSD256, twice as far at DSD512 |
 | DSD64 into a DAC or amplifier with little filtering | `five-octet` | 5 dB less from 40 to 100 kHz than `seven-quad` |
 | DSD256 and up | `seven-pair`, `seven-single` | −160 dB and lower in the audio band, 30 dB under the noise of the lowest-noise DACs, at the least computing |
 | loud masters without a limiter | [`seven-follow`](dsd-follow.md), or `seven-roomy`, `five-roomy` | peaks to +2.9 dBFS pass unclipped; the `roomy` ones keep the same noise at every level, for four times the computing |
 | little computing, DSD64 or DSD128 | `seven-strong`, `five-strong` | 7 to 20 dB less audio noise than the plain single path for the same time; headroom only +0.8 dB |
-| least noise in the audio band, DSD256 and up | the `-deep` ones | −162 to −219 dB at DSD256, for 7 to 38 dB more noise at 50 kHz |
+| least noise in the audio band, DSD256 and up | the `-deep` ones | −157 to −219 dB at DSD256, for up to 38 dB more noise at 50 kHz |
 
 **Fifth or seventh order?** Seventh is quieter to 20 kHz. Fifth has 3 to 5 dB less noise from 40 to 100 kHz at DSD64, up to 8 dB at 200 kHz at DSD256, and forgets an error sooner. So up to DSD128 a DAC with a steep filter suits seventh, one with a simple filter fifth.
 
@@ -46,16 +49,22 @@ dB against a sine of 0 dBFS. "Audio" is everything wrong between 20 Hz and 20 kH
 | `seven-roomy` | 4 | +2.9 | −129 | −160 | −163 | −22 | −39 | −66 | 10 % | 41 % | 81 % |
 | `seven-quad` | 4 | +1.6 | −144 | −165 | −168 | −25 | −47 | −76 | 10 % | 42 % | 83 % |
 | `seven-octet` | 8 | +1.6 | −148 | −159 | −160 | −26 | −50 | −79 | 22 % | 90 % | 180 % |
+| `five-even` | 4 | +1.6 | −108 | −119 | −135 | −29 | −47 | −72 | 9 % | 37 % | 75 % |
+| `five-calm` | 4 | +0.8 | −123 | −129 | −152 | −32 | −54 | −82 | 9 % | 37 % | 75 % |
+| `five-hush` | 4 | +0.8 | −125 | −132 | −155 | −32 | −54 | −82 | 9 % | 37 % | 75 % |
+| `five-flat` | 4 | +0.8 | −125 | −132 | −135 | −32 | −54 | −83 | 9 % | 37 % | 75 % |
+| `seven-even` | 4 | +1.6 | −139 | −149 | −156 | −24 | −39 | −67 | 10 % | 42 % | 83 % |
+| `seven-calm` | 4 | +0.8 | −147 | −156 | −163 | −26 | −44 | −74 | 10 % | 42 % | 83 % |
 
-`-deep`, from DSD256 up, all but the quads: the audio figure falls to between −162 and −219 at DSD256 (−186 to −263 at DSD512), and the noise at 50 kHz rises by 7 to 38 dB. Little else changes. All rates and more columns: `cargo run --release -p dsp-dsd-compensated --example table -- noise 256`.
+`-deep`, from DSD256 up, all but the quads, `calm`, `hush` and `flat`: the audio figure falls to between −157 and −219 at DSD256 (−173 to −263 at DSD512), and the noise at 50 kHz rises by up to 38 dB. Little else changes. All rates and more columns: `cargo run --release -p dsp-dsd-compensated --example table -- noise 256`.
 
 **How to read it.**
 
 - **Against the DAC's own noise.** At about −130 dB it covers the differences between figures below −140. At DSD256 what reaches the analogue side is mostly the noise **above** 100 kHz, and there all modulators of one order are within a few dB: 1 bit has a fixed amount of noise, and it must go somewhere.
-- **The rate and the modulator.** From DSD64 to DSD128 the ultrasound falls by 17 to 25 dB, from one path to eight by 3 to 11.
+- **The rate and the modulator.** From DSD64 to DSD128 the ultrasound falls by 15 to 25 dB, from one path to eight by 2 to 11.
 - **More paths buy strength.** A loop that shapes harder is quieter and falls over sooner. The search keeps it standing, which is why the heavier ones are quieter at the same headroom. The `strong` ones buy the same thing with headroom instead of computing.
 - **Headroom is for peaks between samples.** Oversampled music can pass 0 dBFS even when no sample of the file does. What is above the limit is clipped and counted. Lower the volume by 3 dB, or use the [limiter](level.md).
-- **DSD512 and up:** two paths need half a core for stereo; eight do not run in real time in one core per channel above DSD512.
+- **DSD512 and up:** two paths need half a core for stereo. In one core per channel eight paths just run in real time at DSD512 (86 to 99 % of the core), two and four up to DSD1024, one up to DSD2048. At DSD2048 the four-path options need 1.5 to 1.8 cores per channel, the one-path options 0.4 to 0.5.
 
 ### Delay, memory, other machines
 
@@ -70,7 +79,7 @@ The times need AVX2 (Intel since 2013, AMD since 2015). Without it, on ARM too, 
     bit  = +1 if push is positive, else -1
     error for the filter = music - bit
 
-The filter is one integrator and two or three resonators in a chain. Where they resonate, the error is pushed down without limit; those are the notches, spread over the band to be kept clean. The music itself passes with a gain of exactly 1.
+The filter is one integrator and two or three resonators in a chain. Where they resonate, the error is pushed down without limit; those are the notches, spread over the band to be kept clean, or, in `even`, `calm`, `hush` and `flat`, placed where a published curve has them. The music itself passes with a gain of exactly 1.
 
 ### The compensation
 
@@ -98,7 +107,7 @@ With `M` paths, every path tries both bits, and the `M` cheapest of the `2M` liv
 
 ### Safety
 
-Input beyond the limit is clipped; NaN counts as silence. If the loop loses hold all the same, it starts afresh and is normal again within 0.1 ms, a small click. Both are counted. Run at the loudest allowed level with a steady level, two sines, a square wave and random jumps, 134 million bits each, no modulator lost hold, except `seven-strong-pair`: once in 1.3 billion bits, on the square wave.
+Input beyond the limit is clipped; NaN counts as silence. If the loop loses hold all the same (the filter's output passes 3, or 6 in `even`, `calm`, `hush` and `flat`, which come back by themselves from more), it starts afresh and is normal again within 0.1 ms, a small click. Both are counted. Run at the loudest allowed level with a steady level, two sines, a square wave and random jumps, 134 million bits each, no modulator lost hold, except `seven-strong-pair`: once in 1.3 billion bits, on the square wave. How much room each has above its limit: [notes](dsd-compensated-notes.md#placed-shapes).
 That is a test, not a proof.
 
 ## Where every idea comes from
@@ -114,28 +123,47 @@ That is a test, not a proof.
 | Poles drawn towards the real axis | new here: notes |
 | Strengths, bands, ranges, dither | new here: `cargo run --release -p dsp-dsd-compensated --example choose` repeats the experiments; notes |
 | Restart at 3.0 | [our survey](../research/dsp/07-delta-sigma-dsd/one-bit-stability-and-nonidealities.md), section 4 |
+| Of eight paths, two that reach the same filter state count as one, the dearer is put out | the aim: Harpe, Reefman, Janssen, "Efficient trellis-type sigma delta modulator", AES 114, 2003, preprint 5845; by the state: new here, [notes](dsd-compensated-notes.md#search) |
+| Restart at 6.0 for the loops with strong dither | new here: [notes](dsd-compensated-notes.md#restart-limit) |
+| Zeros and poles of `even`, `calm`, `hush`, `flat` | fitted here ([notes](dsd-compensated-notes.md#placed-shapes)) to idle spectra of the [Sautium HQPlayer atlas](https://sautium.net/hqplayer/atlas/), v1, 2026-11-19, CC BY 4.0 |
 | Trading bandwidth for a lower floor at high rates (`-deep`) | Jussi Laako, [2025-07-20](https://community.roonlabs.com/t/292696/10) |
 | Random numbers | SplitMix64: Steele, Lea, Flood, OOPSLA 2014 |
 | Published figures in the tests | [Sautium HQPlayer atlas](https://sautium.net/hqplayer/atlas/), v1, 2026-11-19, CC BY 4.0 |
 
 **Patents.** Choosing bits by looking ahead has been patented several times: US 6,373,416 (McGrath, 1999), US 7,148,830 and US 7,187,312 (Melanson, 2005), US 7,330,142 (Janssen and Reefman, 2004), US 7,868,801; dither against idle tones by US 5,144,308 (Norsworthy). We have read some of them in part; this is not legal advice. If you sell something, look first. One path uses none of this.
 
-**The same job** as HQPlayer's publicly documented DSD5EC, ASDM5EC and ASDM7EC with their -ul, -light, -fast, -super and "512+fs" versions. What "extended compensation" means there is not published; this is our reading of the words. At DSD256 all of ours have less audio-band noise than the [published measurements](../research/hqplayer-public/hqplayer-measurements.md) of the group they stand beside, by 0.3 to 30 dB.
-The published ones are quieter around 100 kHz in seventh order (−157 dB per Hz against −120 to −153).
+## The same job elsewhere
 
-## Two versions
+HQPlayer's publicly documented one-bit modulators with "extended compensation", and its first DSD5, have a counterpart here. What "extended compensation" means there is not published; the compensation above is our reading of the words. The noise curves are published as [measurements](../research/hqplayer-public/hqplayer-measurements.md), and the options in this table were made after them.
 
-The catalogue has two sets of settings, from two aims. They run in the same loop, with the same compensation.
+| There | Here | Silence, 20 Hz to 20 kHz, there / here at DSD128 | DSD256 | DSD512 | DSD512 × 48 kHz |
+| --- | --- | --- | --- | --- | --- |
+| ASDM5EC-ul, -light, -fast, -super | `five-even` | −118.9 / −119.0 | −135.2 / −135.1 | −139.4 / −139.1 | −140.2 / −140.0 |
+| the same, 512+fs | `five-even-deep` | | −157.5 / −157.4 | −173.3 / −173.3 | −175.7 / −175.6 |
+| ASDM7EC-ul, -light, -fast, -super | `seven-even` | −149.2 / −149.4 | −156.0 / −155.4 | −161.1 / −160.6 | −162.0 / −161.5 |
+| the same, 512+fs | `seven-even-deep` | | −191.1 / −190.6 | −222.7 / −222.4 | −226.7 / −226.3 |
+| DSD5EC, ASDM5EC, ASDM5ECv2, ASDM5ECv3 | `five-calm` | −130.1 / −130.3 | −153.9 / −154.0 | −157.2 / −157.6 | −155.9 / −158.5 |
+| ASDM7EC, ASDM7ECv2, ASDM7ECv3 | `seven-calm` | −157.1 / −156.9 | −163.7 / −163.6 | −169.0 / −169.2 | −169.9 / −170.1 |
+| DSD5 | `five-hush` | −133.4 / −133.2 | −156.9 / −156.9 | −159.8 / −160.3 | −160.5 / −161.1 |
+| DSD5v2 | `five-flat` | −126.1 / −133.2 | −136.6 / −137.0 | −144.3 / −144.5 | −145.3 / −145.6 |
 
-| | The plain ones: `single` to `octet` | The `strong` ones |
-| --- | --- | --- |
-| Aim | headroom: hold +1.6 dBFS with any signal, `roomy` +2.9 | least audio-band noise that holds 0 dBFS |
-| Paths | 1, 2, 4, 8 | 1, 2 |
-| Seventh order, one path, DSD64: audio / ultrasound | −122 / −23 dB | −133 / −22 dB |
-| The same, two paths | −130 / −25 | −142 / −22 |
-| Loudest peak, one path / two | +1.6 / +1.6 dBFS | +0.8 / 0 dBFS |
-| Notches from DSD256 up | together | the last ones moved out, to 47 kHz at DSD256 |
-| Time, one path / two, seventh order | 4.9 / 11.6 ns | 4.7 / 11.5 ns |
+Under a tone of −1 dBFS ours lie between 1 dB above and 3 dB below the published noise (further below where that is the floor of the measurement), and in silence at 100, 200 and 500 kHz within 3 dB of it; the test `noise_follows_the_published_curves` holds them to that. The one exception is DSD5v2 at DSD128, which the test leaves out: in silence its published noise is 4 dB higher than under a tone and up to 8 dB higher than here, from the audio band to 200 kHz. Under tones it is that of DSD5, and `five-flat` has the same shape as `five-hush` there. The difference tones of DSD5 (−153 dB at DSD128, 19 + 20 kHz at full level) are not copied: `five-hush` has all of them at −177 or lower.
+The four versions -ul, -light, -fast and -super of a group measure the same within 0.1 dB and differ in computing, so one option stands for all four. At DSD64 and above DSD512 nothing is published.
+
+The older options lead elsewhere. With one or two paths they cost a quarter to two thirds as much, `seven-quad` and the octets have 2 to 13 dB less noise from 40 to 100 kHz at DSD128 and DSD256, and the `-deep` and `strong` ones less in the audio band.
+
+## Three sets
+
+The catalogue has three sets of settings, from three aims. They run in the same loop, with the same compensation.
+
+| | The plain ones: `single` to `octet` | The `strong` ones | `even`, `calm`, `hush`, `flat` |
+| --- | --- | --- | --- |
+| Aim | headroom: hold +1.6 dBFS with any signal, `roomy` +2.9 | least audio-band noise that holds 0 dBFS | the published noise curves |
+| Paths | 1, 2, 4, 8 | 1, 2 | 4 |
+| Seventh order, DSD64: audio / ultrasound | one path −122 / −23 dB, two −130 / −25 | one path −133 / −22, two −142 / −22 | `even` −139 / −24, `calm` −147 / −26 |
+| Loudest peak | +1.6 dBFS | one path +0.8, two 0 | `even` +1.6, the others +0.8 |
+| Notches from DSD256 up | together | the last ones moved out, to 47 kHz at DSD256 | the last one out to 63 to 95 kHz at DSD256, `-deep` 24 to 41 |
+| Time, seventh order | 4.9 ns, 11.6 with two paths | 4.7, 11.5 | 18.4 |
 
 Also tried for the strong ones: a loop with a compensation of two terms, fitted once and written down. It took 7.3 and 14.3 ns and measured within 1 dB of the loop here in every column with one path, so it is not included. Also tried: the strong single path without a taper in the dither, with a linear and with a cubic curve, undamped. All lay within 2 dB of the damped one, so only that is included.
 
@@ -144,7 +172,8 @@ A limit under +1.6 dBFS once made the fit run on clipped tones, which spoiled th
 ## Open
 
 - Measurements behind a real DAC. Chips that turn DSD into something else first will show less of the differences.
-- Listening comparisons: open; all versions are there to try.
-- One path keeps faint tones at some steady inputs in silence, 3 to 7 dB above the noise next to them (−130 dBFS or lower at DSD64). More dither removes them for 1.5 dB of noise.
+- Listening comparisons: open.
+- One path keeps faint tones at some steady inputs in silence, 3 to 7 dB above the noise next to them (−130 dBFS or lower at DSD64). More dither removes them for 1.5 dB of noise. At DSD256 `roomy` has them at 7 to 8 dB and the octets at 3.5 to 5, near −160 dBFS.
 - The compensation is derived for music that is slow compared with the loop. Above 20 kHz we measured no effect.
-- DSD1024 and DSD2048: designed, and tested for stability only briefly. ARM: not run.
+- DSD1024 and DSD2048: no published figures to compare with. `even`, `calm`, `hush` and `flat` ran there without a loss, with tones, square waves, jumps and clipped music. ARM: not run.
+- Why the published DSD5v2 is noisier in silence than under a faint tone at DSD128.

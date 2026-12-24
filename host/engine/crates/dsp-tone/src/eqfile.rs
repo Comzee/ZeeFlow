@@ -2,7 +2,7 @@
 //! Reads equaliser settings from text: the filter list that Room EQ Wizard exports and AutoEq publishes.
 
 use crate::section::{Kind, Section, Width, BUTTERWORTH_Q};
-use crate::{err, Result};
+use crate::{err, read_text, unmarked, Result};
 use std::path::Path;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -14,8 +14,7 @@ pub struct EqFile {
 }
 
 pub fn read(path: &Path) -> Result<EqFile> {
-    let bytes = std::fs::read(path).or_else(|e| err(format!("{}: {e}", path.display())))?;
-    parse(&String::from_utf8_lossy(&bytes)).or_else(|e| err(format!("{}: {e}", path.display())))
+    parse(&read_text(path)?).or_else(|e| err(format!("{}: {e}", path.display())))
 }
 
 /// Lines that are neither a filter nor a pre-amplifier gain are headers and comments, and are skipped.
@@ -27,7 +26,7 @@ pub fn read(path: &Path) -> Result<EqFile> {
 // SOURCE: public | "Preamp:" line and LSC/PK/HSC: J. Pasanen, AutoEq
 pub fn parse(text: &str) -> Result<EqFile> {
     let mut out = EqFile::default();
-    for (n, line) in text.lines().enumerate() {
+    for (n, line) in unmarked(text).lines().enumerate() {
         let Some((head, body)) = line.split_once(':') else { continue };
         let head = head.trim().to_ascii_lowercase();
         let words: Vec<&str> = body.split_whitespace().collect();

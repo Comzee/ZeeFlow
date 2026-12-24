@@ -120,3 +120,17 @@ fn clean_up_filters_do_not_allocate_and_keep_up() {
         watch(filter.name(), rate, &x, |b| c.process(b));
     }
 }
+
+// SOURCE: own | docs/dsp/source-care-notes.md "Spectrum memory". Includes active FFTs.
+#[test]
+fn the_spectrum_has_a_preallocated_workspace() {
+    use dsp_source_care::band::LongSpectrum;
+    let mut spectrum = LongSpectrum::new(96_000, 2);
+    let x = [0.25; 1024];
+    let start = CALLS.get();
+    for _ in 0..200 {
+        spectrum.push(&[&x, &x]);
+    }
+    assert_eq!(CALLS.get(), start);
+    assert!(spectrum.level(0.0, 500.0).is_finite());
+}

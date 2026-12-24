@@ -130,3 +130,15 @@ fn clipping_is_found_and_natural_tops_are_not() {
     println!("{truth} tops of 3 samples or more were cut; found {plain}, after rounding to 16 bits {words}");
     assert!(truth > 20 && plain * 100 >= truth * 90 && words * 100 >= truth * 90 && plain <= truth);
 }
+
+#[test]
+fn flat_places_in_noise_are_no_clipping() {
+    // three samples in a row are equal by chance, but not again and again at one level
+    let mut rng = Rng(9);
+    for rate in [44_100, 192_000, 768_000] {
+        let x: Vec<f64> = sine(rate, 1000.0, 0.1, 6 * rate as usize).iter().map(|v| v + 0.003 * rng.gauss()).collect();
+        let mut c = ClipFinder::new(rate);
+        c.push(&x, |_| {});
+        assert_eq!((c.runs(), c.samples(), c.is_proven()), (0, 0, false), "{rate}");
+    }
+}

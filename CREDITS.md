@@ -8,7 +8,9 @@ Our own code and text are under the [MIT licence](LICENSE); the kernel module in
 
 | Work | Source | Licence | Used in |
 | --- | --- | --- | --- |
-| Sautium HQPlayer atlas: measurements of filters, dithers and modulators | <https://sautium.net/hqplayer/atlas/> | CC BY 4.0; tables adapted | `docs/research/hqplayer-public/`, `docs/dsp/`, and the tests and design scripts of several `host/engine/crates/dsp-*` |
+| Sautium HQPlayer atlas: measurements of filters, dithers and modulators | <https://sautium.net/hqplayer/atlas/> | CC BY 4.0; tables adapted | `docs/research/hqplayer-public/`, `docs/dsp/`, the filter shapes in `host/engine/crates/dsp-source-care/src/clean_edge.rs`, the noise shapes in `host/engine/crates/dsp-dsd-compensated`, and the tests and design scripts of several `host/engine/crates/dsp-*` |
+| Archimago: noise curves of dithers and shapers, 2019 and 2022 | <http://archimago.blogspot.com/2019/02/measurements-look-at-hqplayer-325.html>, <http://archimago.blogspot.com/2022/02/using-mele-mini-pc-for.html> | no licence stated; numbers read from the plots, no picture | `host/engine/crates/dsp-dither/design/published.csv`, `docs/dsp/dither-notes.md` |
+| GoldenSound: noise curve of a shaper, 2024 | <https://www.head-fi.org/posts/17974612/> | no licence stated; numbers read from the plot, no picture | `host/engine/crates/dsp-dither/design/published.csv`, `docs/dsp/dither-notes.md` |
 | A collaborator's work on very precise oversampling | its public repository no longer exists | used with permission | `docs/research/dsp/15-extended-precision-reconstruction/` |
 | A collaborator's decimator for DACs that stop at 48 kHz | private | used with permission, MIT here | `target/upnp-image/decimator/` |
 | Plus Jakarta Sans, the player's typeface (two subsets) | <https://github.com/tokotype/PlusJakartaSans> | SIL OFL 1.1 | `player/app/src/zeeflow_player/static/` |

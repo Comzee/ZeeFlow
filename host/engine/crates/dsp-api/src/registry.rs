@@ -173,12 +173,16 @@ pub struct About {
     pub recommended: bool,
     /// Filters: in which list the recommendation stands.
     pub recommended_for: Sources,
+    /// Processes: it has to see the samples of the file, so it works ahead of the filter only.
+    pub source_only: bool,
+    /// Processes: at a rate it does not offer there is nothing for it to do, and the music passes as it is.
+    pub idle_elsewhere: bool,
 }
 
 impl About {
     /// For all sources, in no group, not measured, rates not known, not recommended.
     pub fn new(title: &str, summary: &str, cost: Cost) -> About {
-        About { title: title.into(), summary: summary.into(), group: Group::Other, cost, ns_per_sample: None, for_1x: true, for_hires: true, offers: None, recommended: false, recommended_for: Sources::All }
+        About { title: title.into(), summary: summary.into(), group: Group::Other, cost, ns_per_sample: None, for_1x: true, for_hires: true, offers: None, recommended: false, recommended_for: Sources::All, source_only: false, idle_elsewhere: false }
     }
     pub fn group(mut self, group: Group) -> About {
         self.group = group;
@@ -204,6 +208,17 @@ impl About {
     }
     pub fn recommended(mut self) -> About {
         self.recommended = true;
+        self
+    }
+    /// A process that has to see the samples of the file, such as one that looks for cut-off peaks.
+    pub fn source_only(mut self) -> About {
+        self.source_only = true;
+        self
+    }
+    /// A process with nothing to do at the rates it does not [`offer`](About::offers), such as a filter whose edge lies above the band. Without this a
+    /// rate it does not offer is a reason to refuse the music.
+    pub fn idle_elsewhere(mut self) -> About {
+        self.idle_elsewhere = true;
         self
     }
     /// A filter recommended for sources of 44.1 and 48 kHz; it stands in the other list without the mark.

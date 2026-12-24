@@ -32,6 +32,10 @@ impl<T: Real> FastFir<T> {
         if fir.up == 0 || fir.down == 0 || fir.taps.is_empty() {
             return Err(format!("filter '{}': needs taps, and rates above zero", fir.name));
         }
+        // SOURCE: own | convolver-notes.md "Dimensions". Bound padded rows and validate delay before making a channel.
+        if !(0.0..fir.taps.len() as f64).contains(&fir.centre) || fir.up > 1 << 24 {
+            return Err("invalid centre or too many phases".into());
+        }
         if !fir.taps.iter().all(|h| h.abs() < 1e100) {
             return Err(format!("filter '{}': a tap is not a usable number", fir.name));
         }
@@ -145,7 +149,7 @@ impl<T: Real> Converter<T> {
     fn total(&self) -> u64 {
         match self.taken {
             0 => 0,
-            n => ((n - 1) * self.up as u64 + self.taps as u64 - 1) / self.down as u64 + 1,
+            n => (((n - 1) as u128 * self.up as u128 + self.taps as u128).div_ceil(self.down as u128)) as u64,
         }
     }
 

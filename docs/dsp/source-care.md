@@ -16,12 +16,14 @@ A digital recording passes through several filters and often a loudness tool bef
 | **counts at the edge** (`incidents`) | moments when a sudden sound reached the very top of the band. Over 10 in a track: play it with a filter that closes early. Clipping is counted too, its splinters reach the edge | in 90 made tracks from converters that fold: over 10 in all that have sharp sounds. In 54 from converters that leave the top empty: none |
 | `top`: Open, Clean, Empty | what the last filter did at 22 kHz: folded, folded nothing, or cut lower | no folding file was called Clean, no Clean one Open, in 162 |
 | `Upsampled { from_hz }` | a 96 or 192 kHz file that holds no more than a lower rate can | sees a cliff of 30 dB. A gentle upsampler leaves none, and then the file passes as genuine |
-| `clipped_runs` | tops that were cut flat | 0 or 1 in files that were never clipped, square waves and saws included. Three at one level are taken as proof |
-| `limiting` | a limiter pressed the peaks to one level, and by how much on average | not in untouched music, loops, saws or tones; a slow sweep fools it; very light limiting is missed |
-| `integrated_lufs`, `range_lu`, `true_peak_db` | loudness and real peak by the broadcast standards | all test cases of the EBU that need no recording: within 0.04 LU, peaks within 0.09 dB |
+| `clipped_runs` | tops that were cut flat | 0 in twelve test tracks that were never clipped, in square waves and in steady noise. Runs count only at a level that was met three times |
+| `limiting` | a limiter pressed the peaks to one level, and by how much on average | no finds in the tested loops, saws, steady tones and sweeps. Light limiting and limited pure tones can be missed |
+| `integrated_lufs`, `range_lu`, `true_peak_db` | loudness and real peak by the broadcast standards | test cases of the EBU that need no recording: integrated loudness within 0.03 LU, the short windows within 0.05, peaks within 0.09 dB |
 | `word_bits`, `dc`, `bad_samples`, `rising_noise` | real word length, offset, broken samples, noise of a DSD or shaped converter | plain counting |
 
 **What no program can tell from the file:** which converter made it; whether a quiet track without counts had a good one (slow strings count 0 through any); how much a limiter took at one moment; whether an empty top was cut or never there. And folded sound cannot be separated from the music it landed on: the file holds one number where there were two.
+
+`Report::incidents` is the largest count of a single channel at one edge. `Scan::channel_incidents()` adds the channels and gives the largest sum at any one edge. One click in both channels gives 1 and 2.
 
 Counts of other programs are not comparable. The rule of ten is HQPlayer's, for its own counter, and fits ours because clean files give 0 here.
 
@@ -29,15 +31,20 @@ Counts of other programs are not comparable. The rule of ten is HQPlayer's, for 
 
 ### A filter that closes early
 
-For recordings with counts. It replaces your upsampling filter. Three of a kind, from a CD:
+For recordings with counts. It replaces your upsampling filter. Six of a kind, from a CD to 705.6 kHz:
 
 | Name | −0.1 / −6 / −100 dB at, kHz | At 20.6 kHz | Rings each side, over −60 dB | |
 | --- | --- | --- | --- | --- |
-| [`bell-clean`](gauss.md) | 18.1 / 19.4 / 21.8 | −36 dB | 0.61 ms | rings least |
+| `clean-edge-bell` | 18.13 / 19.40 / 21.80 | −35.7 dB | 0.61 ms | smooth fall, short quiet tail |
+| `clean-edge-wide` | 18.15 / 19.40 / 21.42 | −35.7 dB | 0.48 ms | shortest ringing above −60 dB |
+| `clean-edge-steep` | 18.47 / 19.40 / 21.04 | −56.3 dB | 0.76 ms | most treble before the fall |
+| [`bell-clean`](gauss.md) | 18.1 / 19.4 / 21.8 | −36 dB | 0.61 ms | nearly the same as `clean-edge-bell`, from another family |
 | `clean-edge-round` | 18.3 / 19.4 / 21.2 | −48 dB | 0.71 ms | the middle |
-| `clean-edge-tight` | 18.4 / 19.4 / 20.9 | −64 dB | 0.81 ms | removes most, keeps most treble |
+| `clean-edge-tight` | 18.4 / 19.4 / 20.9 | −64 dB | 0.81 ms | removes most at 20.6 kHz |
 
-With 88.2 kHz and up they close at 32 kHz and above and ring 0.2 ms. For a CD that somebody upsampled, `CleanEdge::for_edge` puts the edge where the scan found the fault. These filters take the top 2 kHz from every track, clean ones too.
+The bell, wide and steep filters have the edges that were [published](https://sautium.net/hqplayer/concepts/aclean-filters/) for three filters of this purpose, within 15 Hz at 44.1, 48, 88.2 and 96 kHz ([figures](source-care-notes.md#three-measured-falls)).
+
+With 88.2 kHz and up all of them close at 32 kHz and above and ring 0.2 ms. In the 48 kHz family all frequencies are 48/44.1 times as high. For a CD that somebody upsampled, `CleanEdge::for_edge` puts the edge where the scan found the fault. These filters take the top 2 kHz from every track, clean ones too.
 
 ### Clean-up filters
 
@@ -57,7 +64,7 @@ At one rate, before or after upsampling. Each is there only at rates where it ha
 
 ### Repairs
 
-These must see the samples of the file, so they stand in front of the upsampling filter: `ahead(processes, filter)`.
+These must see the samples of the file, so they stand in front of the upsampling filter: [in the player](#in-the-player) under `source_processes`.
 
 | Name | What you gain | What you pay | Take it |
 | --- | --- | --- | --- |
@@ -74,34 +81,45 @@ These must see the samples of the file, so they stand in front of the upsampling
 | chords with dull cymbals | −15.3 → **−15.1** | −15.7 → −21.9 |
 | drums | −19.5 → −19.6 | −16.7 → −17.1 |
 
+On a single clipped sine wave, pairs of uncut samples can determine the missing peaks. At 44.1 kHz with a ceiling of 0.8 a sine of 997 Hz is recovered to within 0.000001. This needs a steady frequency and level across the whole frame. The figures for mixtures above are a better guide to music.
+
 One of the eight, with only 263 samples cut, came out 0.2 dB worse. Files that were never clipped pass bit for bit. A synthesizer pulse that jumps to one level and back looks like a cut-off peak: that is why it is off by default.
 
 ## Cost
 
-ns per sample and channel, one core of an i9-12900K, busy, best of seven (`cargo run --release -p dsp-source-care --example bench`):
+ns per sample and channel, one core of an i9-12900K, busy, lowest of three times seven (`cargo run --release -p dsp-source-care --example bench`):
 
 | | 44.1 kHz | 192 kHz | 705.6 kHz | Delay at 44.1 kHz |
 | --- | --- | --- | --- | --- |
-| clean-up filters | 5 to 10 | 4 to 10 | 7 to 26 | 26 ms, the walls 100 |
-| `declip`, clean / clipped by 6 dB | 5 / 70 | 6 / 87 | 7 / 84 | 46 ms |
-| `edge-repair` | 22 | 21 | 25 | 19 ms |
-| `clean-edge-*`, from a CD | 4 | 20 | 2.7 | |
-| the whole scan | 54 | 116 | 211 | |
+| clean-up filters | 5 to 6 | 4 to 7 | 5 to 9 | 26 ms, the walls 100 |
+| `declip`, clean / clipped by 6 dB | 5 / 79 | 6 / 102 | 6 / 89 | 46 ms |
+| `edge-repair` | 20 | 20 | 21 | 19 ms |
+| `clean-edge-*`, from a CD | 4 | 18 | 2.6 | |
+| the whole scan | 52 | 114 | 181 | |
 
-100 ns at 44.1 kHz is 0.4 % of a core. The scan takes a stereo CD of an hour in about 15 seconds and 4 MB; a 192 kHz file runs at 24 times its playing speed. ARM boards: not measured.
+100 ns at 44.1 kHz is 0.4 % of a core. The scan takes a stereo CD of an hour in about 17 seconds and 4 MB; a 192 kHz file runs at 23 times its playing speed. A stereo scan at 768 kHz holds about 7 MiB. At DSD rates the long clean-up filters are expensive: `wall18-linear` in stereo at 49.152 MHz needs 810 MB. Put clean-up before the upsampling there. ARM boards: not measured.
 
 ## In the player
 
-- `register(&mut registry, &convolver)` adds the two filters, and the clean-up filters as processes. The host does not call it yet: depend on the crate and add the line to `parts()` in [`zeeflow-host`](../../host/engine/crates/zeeflow-host/src/lib.rs).
-- `register_source` fills a second registry with the parts that belong in front of the filter. [`ahead`](../../host/engine/crates/dsp-source-care/src/ahead.rs) joins them to any filter; the core sees an ordinary filter with nothing shifted in time. It needs a key in the host's config, such as `source_processes = ["declip"]`. **Not built.** The channel by channel setups of the [tone part](tone.md) fit there too.
-- `Scan` is for the player's library, `LevelMeter` and `Spectrogram` for its display. Not connected yet.
+The five `clean-edge` filters are in the player's list of filters. Clean-up filters and repairs are named in the host's config:
+
+```toml
+[output.speakers]                            # with its other settings
+source_processes = ["declip", "soft30"]      # ahead of the filter, on the samples of the file
+processes = ["edge20-linear", "limiter-patient"]    # behind it, at the output's rate
+```
+
+- **`declip` and `edge-repair` stand in `source_processes` only**; the host refuses them in `processes`. They run at every rate up to 768 kHz.
+- **A clean-up filter stands in either.** At a rate where it has nothing to remove the music passes untouched.
+- **`PeakLift` and the scan are not in the host yet.** `Scan` is for the player's library, `LevelMeter` and `Spectrogram` for its display.
+- **In a program of your own:** `register` adds the `clean-edge` filters and the clean-up filters, `register_repairs` the two repairs. [`ahead`](../../host/engine/crates/dsp-source-care/src/ahead.rs) joins processes to a filter where the engine has no place in front of it.
 - By hand on raw 64-bit files: `cargo run --release -p dsp-source-care --example source_care`.
 
 ## How it works
 
 - **The counter** watches the last 400 Hz of the band against its own mean of the 70 ms before. A jump of 12 dB that is not much weaker than the treble below counts as one.
 - **The class** comes from the averaged spectrum: a filter that folds nothing leaves a notch at 22.05 kHz, a folding one does not.
-- **Declipping** finds three equal samples or more, entered by a jump, at the same level three times. Then it asks which values make the music around most predictable, knowing that they were at least as large as the ceiling.
+- **Declipping** first tries a single steady tone and keeps it only if it predicts the whole frame. Else it looks for three equal samples or more, entered by a jump, at the same level three times. Only then is the level a ceiling, and the first sample above it ends that. Then it asks which values make the music around most predictable, knowing that they were at least as large as the ceiling.
 - **Loudness** and **true peak** follow the standards; the peak is searched on a grid of 64 points between two samples.
 
 ## Where every idea comes from
@@ -114,6 +132,8 @@ ns per sample and channel, one core of an i9-12900K, busy, best of seven (`cargo
 | How the counter looks, its bands and limits | new here: [notes](source-care-notes.md#the-counter), [`sweep.py`](../../host/engine/crates/dsp-source-care/design/sweep.py), [`detector_study.py`](../../host/engine/crates/dsp-source-care/design/detector_study.py) |
 | Edges of the clean-up filters | new here: [`cleanup_design.py`](../../host/engine/crates/dsp-source-care/design/cleanup_design.py) |
 | −6 dB points of the clean edges | measured by the [Sautium atlas](https://sautium.net/hqplayer/concepts/aclean-filters/) (CC BY 4.0) |
+| Shape of the bell, wide and steep edges | fitted to figures measured by the [Sautium atlas](https://sautium.net/hqplayer/atlas/), 2026 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)); the fits are new here: [notes](source-care-notes.md#three-measured-falls) |
+| Single tones, nearest peak, sweep check, sliding RMS | new here: [notes](source-care-notes.md#reliable-pairs) |
 | Rebuilding by prediction | Janssen, Veldhuis, Vries 1986, as in the [survey](https://arxiv.org/abs/2007.07663) by Záviška and others, 2021 |
 | "At least the ceiling", finding and proving a ceiling | new here: [`declip_study.py`](../../host/engine/crates/dsp-source-care/design/declip_study.py) |
 | The mark of a limiter | new here: [`delimit_study.py`](../../host/engine/crates/dsp-source-care/design/delimit_study.py), [`steady_check.py`](../../host/engine/crates/dsp-source-care/design/steady_check.py) |

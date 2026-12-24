@@ -1,6 +1,6 @@
 # Notes to the adjustable convolver
 
-What we derived, measured and gave up for [the convolver](convolver.md). "Version A" is the one we left out, "version B" the one in the crate. Timings: one thread of a shared i9-12900K; single figures are good to a quarter, some only to a half.
+What we derived, measured and gave up for [the convolver](convolver.md). Timings: one thread of a shared i9-12900K; single figures are good to a quarter, some only to a half.
 
 ## The transform
 
@@ -31,8 +31,6 @@ An exact integer transform was considered and not built: it would be a second en
 
 An inaccurate root spoils a transform more than anything else. So 1024 roots come from the Taylor series in double-double, and every other one is the product of at most four of them, rounded once. Angles are folded into an eighth of a turn; with 15 terms the first one left out is 2⁻¹²⁹ for the cosine and 2⁻¹³⁴ for the sine, far below the 2⁻¹⁰⁶ of
 a double-double; with 13 it would be 2⁻¹⁰⁸, too close (`design/constants.py`).
-
-Version A tabulated √n roots twice (k = √n·a + b) and multiplied once: the same accuracy.
 
 ## Branches
 
@@ -107,6 +105,18 @@ Better in every row but one: an ordinary transform puts a constant into one bin 
 
 **A guarantee** is another matter. Percival's theorem 6.1 bounds a radix-2 transform of this kind; our survey puts such bounds near −200 dBFS for 2²⁰ to 2²⁵ points. The constant for this radix is still to be worked out.
 
+## Dimensions
+
+For U input-to-output numerator and D denominator the largest branch index is floor((L−1+(D−1)U)/(UD)), where L is the tap count. Count in 128 bits, as for the spectra, whose byte count is UD times the sum of transform length times partitions times number size. A cycle also holds at least the larger of U and D times the transform length times the block count in numbers. Apply the existing 4 GiB ceiling separately to that array and the spectra. A fitted plan can still be too expensive for a particular host.
+
+The longest transform has 2²⁸ points. Limit an even cycle to that many transform points per phase, the first graded block to half that, growth to the largest next block (2²⁶), and padded phase counts to 2²⁴ as in the [everyday engine](resampling-notes.md#plan-limits). Check before multiplying. A centre outside [0,L) or any unusable tap fails preparation, even if that tap falls between the selected points.
+
+## Aligned tails
+
+Let c be the centre, u/d the ratio, and l the least nonnegative number that makes round(c)+l a multiple of d. Pad by l on the left. Each term now uses index jd−iu, always a multiple of gcd(u,d). Select just these taps, then divide both factors by that divisor. Retain the fractional delay from the original c. Reducing **before** padding could select the wrong taps.
+
+From n samples the player needs ceil(nu/d) results after dropping (round(c)+l)/d. With m still to deliver or skip, ceil(md/u) zero inputs suffice apart from a partly filled block. Feed up to 1,024 at a time as in the everyday engine and check again. Remove the excess of the last block and restart. This avoids asking the caller to store the rest of a long causal tail.
+
 ## Tuning values
 
 Each was tried by building the crate with other values.
@@ -122,18 +132,12 @@ Each was tried by building the crate with other values.
 
 With the slow path forced (no AVX2, no FMA) six cases in both precisions gave the same bits as the fast one. A trap for whoever changes the code: closures passed to `array::from_fn` or `map` were compiled outside the AVX2 function at first, and one pass became three times slower. Use plain loops and `#[inline(always)]` functions there.
 
-## What version A taught us
+## Not taken
 
-- **Any length.** Its transform takes every length from 64 to 2²⁴, not only powers of two, by Bluestein's identity 2jk = j² + k² − (j − k)² and tiles of half a transform: 4093 points in 175 µs, 2,097,153 in 535 ms, rounding −307 to −308 dBFS. Not kept: a convolver chooses its lengths.
-- **Mirror pairs in reversed order.** For a real transform made from a complex one of half length, bin j > 0 pairs with j XOR (2^⌊log₂ j⌋ − 1) when the bins lie in bit-reversed order: both reads run through memory in one direction each.
-- **Repeating the short spectrum** when `up` divides the transform: 28 → 19 ns for a million taps in one block, 306 → 160 ns in double-double, but 24 → 32 ns with overlap-add. The [resampling engine](resampling.md) uses the same idea for every ratio.
-- **A tree instead of a long sum** over partitions, four at a time: −315.8 dBFS with 1024 partitions, where one long sum gives −304.
-- **Blocks per cycle** brought its single thread nothing (36 → 36 ns for 1 → 16 blocks of 256): its spectra already lay in the cache. The gain above comes from filters that do not fit.
-- **A helper thread** halved the time with many partitions (551 → 240 ns) and slowed a small job (36 → 44 ns). It never slept, which costs a whole core.
-- A transform longer than needed loses: 36 → 58 ns for N = 512 → 1024 at the same block, for 2 dB less rounding.
-- 16 million taps ran in both precisions, up to 1.5 GB in one block.
+- **Transforms of any length**, by Bluestein's identity 2jk = j² + k² − (j − k)². A convolver chooses its lengths, and powers of two are enough.
+- **A transform longer than needed**: more work per block, for a little less rounding.
 
 ## Remarks on public claims
 
-- **"Overlap-add consumes less CPU power"** than overlap-save (HQPlayer's [manual 5.7.3](https://cdn.head-fi.org/a/12503835.pdf), section 6; the [manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, p. 43, also calls it the lighter one). With equal lengths both need the same transforms and products. We found the two equal or overlap-save ahead at most lengths; version A was 1.5 times slower with it at one (4096 taps). A difference can come from an engine that uses different lengths for the two; the methods themselves cost the same.
+- **"Overlap-add consumes less CPU power"** than overlap-save (HQPlayer's [manual 5.7.3](https://cdn.head-fi.org/a/12503835.pdf), section 6; the [manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, p. 43, also calls it the lighter one). With equal lengths both need the same transforms and products. We found the two equal or overlap-save ahead at most lengths. A difference can come from an engine that uses different lengths for the two; the methods themselves cost the same.
 - **"Processing more blocks at once reduces overhead … fewer blocks at once helps keeping most of the data in CPU cache"** (the same manual 6.3.0, p. 39): confirmed, up to 4 times with many short partitions, next to nothing with few long ones.

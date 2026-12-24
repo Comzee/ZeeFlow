@@ -63,11 +63,15 @@ pub struct FixedRatio {
 
 impl FixedRatio {
     pub fn new(kernel: Kernel, up: usize, down: usize) -> Self {
-        let taps = kernel.span();
+        Self::from_fn(kernel.span(), up, down, |t| kernel.at(t))
+    }
+
+    // SOURCE: common | polyphase FIR with unit DC gain per phase
+    pub fn from_fn(taps: usize, up: usize, down: usize, at: impl Fn(f64) -> f64) -> Self {
         let mut rows = Vec::with_capacity(up * taps);
         for phase in 0..up {
             let centre = (taps / 2 - 1) as f64 + phase as f64 / up as f64;
-            let row: Vec<f64> = (0..taps).map(|j| kernel.at(centre - j as f64)).collect();
+            let row: Vec<f64> = (0..taps).map(|j| at(centre - j as f64)).collect();
             let sum: f64 = row.iter().sum();
             rows.extend(row.iter().map(|h| h / sum));
         }

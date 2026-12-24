@@ -53,11 +53,14 @@ impl<R: Read + Seek> DsdFile<R> {
         }
         source.seek(SeekFrom::Start(28u64.checked_add(format_size).ok_or_else(|| bad("DSF: senseless header"))?))?;
         if &bytes::<4>(&mut source)? != b"data" { return Err(bad("DSF: no data chunk")) }
-        source.seek(SeekFrom::Current(8))?;
+        // SOURCE: public | Sony, DSF File Format Specification 1.01, data chunk and annotations 2–3, https://dsd-guide.com/sites/default/files/white-papers/DSFFileFormatSpec_E.pdf
+        let size = u64::from_le_bytes(bytes(&mut source)?);
+        let payload = size.checked_sub(12).ok_or_else(|| bad("DSF: invalid data size"))?;
+        let blocks = payload / (block as u64 * channels as u64);
         // The last block of each channel is padded with zeros, which would be a full-scale click: the sample count, not
         // the chunk size, says where the music ends. Up to 7 last bits that do not fill a byte are left out.
         let layout = Layout::Dsf { block, lowest_first: bits == 1 };
-        Ok(DsdFile { source, layout, dsd_hz, channels: channels as usize, remaining: samples / 8 })
+        Ok(DsdFile { source, layout, dsd_hz, channels: channels as usize, remaining: (samples / 8).min(blocks * block as u64) })
     }
 
     fn open_dsdiff(mut source: R) -> Result<Self> {
@@ -87,7 +90,9 @@ impl<R: Read + Seek> DsdFile<R> {
     /// Read the next block and append it to `out`, one vector per channel. Returns bytes per channel, 0 at the end.
     /// A file cut short ends early, without an error.
     pub fn read(&mut self, out: &mut [Vec<u8>]) -> Result<usize> {
-        let block = match self.layout { Layout::Dsf { block, .. } => block, Layout::Dsdiff => DSDIFF_BLOCK };
+        // SOURCE: own | docs/dsp/from-dsd-notes.md "Checks". Leave any tags after the declared audio alone.
+        if self.remaining == 0 { return Ok(0) }
+        let block = match self.layout { Layout::Dsf { block, .. } => block, Layout::Dsdiff => self.remaining.min(DSDIFF_BLOCK as u64) as usize };
         let mut raw = Vec::new();
         self.source.by_ref().take((block * self.channels) as u64).read_to_end(&mut raw)?;
         let whole = match self.layout {

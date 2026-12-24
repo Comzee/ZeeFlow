@@ -1,32 +1,58 @@
+#!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""The leaning filter: how much of the minimum phase, how much room, and which phase recipe. 2x stage of the plain FIR."""
+"""The leaning filter: how much of the minimum phase to take.   python3 phase_study.py   (needs numpy and scipy)
+
+The 2x filter of src/plain.rs in other phases, run at every doubling from 44.1 to 705.6 kHz. For each share: ringing before and after the main
+lobe, when 20 kHz arrives against 1 kHz, and the miss of the published decay behind the peak (published.csv, see there)."""
+import csv, os, sys
 import numpy as np
-L, SPAN, CUT, A = 2, 133, .9535, 170
-# SOURCE: common | Kaiser-windowed sinc; length, cut and depth as in src/plain.rs
-def lowpass():
-    n = np.arange(SPAN * L + 1) - SPAN * L / 2; h = np.sinc(CUT / L * n) * np.kaiser(len(n), .1102 * (A - 8.7)); return h / h.sum()
-# SOURCE: common | minimum phase from the folded real cepstrum; blend and origins as in src/plain.rs
-def lean(h, share, lead, tail, signed, floor=-200, over=16):
-    half = len(h) // 2; pre = round(lead * half); n = pre + round(tail * half) + 1; M = 1 << int(np.ceil(np.log2(over * n)))
-    a = np.fft.rfft(np.roll(np.pad(h, (0, M - len(h))), -half)).real
-    c = np.fft.irfft(.5 * np.log(a * a + 10 ** (floor / 10)), M); c[1:M // 2] *= 2; c[M // 2 + 1:] = 0
-    w = 2 * np.pi * np.arange(M // 2 + 1) / M
-    y = np.fft.irfft((a if signed else abs(a)) * np.exp(1j * (share * np.fft.rfft(c).imag - w * pre)), M)[:n]; return y / y.sum()
-def look(h):
-    M = 1 << 17; H = np.fft.rfft(h, M); f = np.arange(len(H)) * 88.2 / M; d = 20 * np.log10(abs(H) + 1e-300); p = np.argmax(h); y = h / h[p]
-    b, e = p - np.argmax(y[p::-1] < 0), p + np.argmax(y[p:] < 0); gd = (np.fft.rfft(h * np.arange(len(h)), M) / H).real - p
-    r = lambda q: (lambda i: f'{max(0, b - i[0]) / 88.2:.2f}/{(i[-1] - e) / 88.2:.2f}')(np.nonzero(abs(y) > 10 ** (-q / 20))[0])
-    g = [gd[np.argmin(abs(f - k))] / .0882 for k in (1, 10, 20)]
-    return f'stopband {-d[f > 23.2].max():6.1f} dB | ringing before/after ms at -60 {r(60)}, -100 {r(100)}, -140 {r(140)} | delay at 1/10/20 kHz {g[0]:.1f} {g[1]:.1f} {g[2]:.1f} us'
-h = lowpass()
-# SOURCE: public | Sautium, HQPlayer atlas, dataset hqp-atlas v1, 2026-11-19, https://sautium.net/hqplayer/atlas/
-print('PUBLISHED: images 147.2 dB | 0.6/0.9, 1.0/1.3, 1.4/1.6 | -6.3 -1.4 77.7 us')
-print('1. Share of the minimum phase'); [print(f'  {s:.2f}: {look(lean(h, s, 1.3, 1.5, False))}') for s in (0, .1, .2, .3, .5, .7)]
-print('2. Does the blend need the signed amplitude, which has no corners at the stopband zeros? Hardly: the crate uses the magnitude')
-for share in (.2, .5):
-    for signed in (False, True): print(f"  {share} {'signed   ' if signed else 'magnitude'}: {look(lean(h, share, 1.3, 1.5, signed))}")
-print('3. Room before and after the centre, in halves of the original length')
-for lead, tail in ((.8, 1.2), (1, 1.2), (1.1, 1.3), (1.2, 1.4), (1.3, 1.5), (1.5, 1.7)): print(f'  {lead}/{tail}: {look(lean(h, .2, lead, tail, False))}')
-print('4. Minimum phase, original length: floor of the logarithm and transform length')
-for floor, over in ((-160, 16), (-180, 16), (-200, 4), (-200, 16), (-200, 64), (-220, 16), (-220, 64)):
-    y = lean(h, 1, 0, 2, False, floor, over)[:len(h)]; print(f'  floor {floor} dB, {over:2d} x: {look(y)}')
+FIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../dsp-classic-sinc/design')
+sys.path.insert(0, FIT)
+from fit import even, read, W24
+
+TAPS, CUT = 255, .95352  # as in src/plain.rs
+low = CUT * np.sinc(CUT * (np.arange(TAPS) - TAPS // 2) / 2) * even(TAPS, W24)
+
+
+def turned(share, room=(15 / 16, 21 / 16), per_tap=128):
+    """SOURCE: common | minimum phase from the folded cepstrum; the phase of a mixture is the mixture of the phases"""
+    n = 1 << int(np.ceil(np.log2(TAPS * per_tap)))
+    H = np.abs(np.fft.fft(low, n))
+    c = np.fft.ifft(.5 * np.log((H / H[0]) ** 2 + 1e-30)).real
+    c[1:n // 2] *= 2
+    c[n // 2 + 1:] = 0
+    y = np.fft.ifft(H * np.exp(1j * share * np.fft.fft(c).imag)).real
+    return y[:TAPS] if share == 1 else np.r_[y[-int(room[0] * TAPS):], y[:int(room[1] * TAPS)]]
+
+
+def repeated(h, times=4):
+    out = h
+    for _ in range(times - 1):
+        wide = np.zeros(2 * len(out) - 1)
+        wide[::2] = out
+        out = np.convolve(wide, h)
+    return out
+
+
+def ringing(h):
+    p = np.argmax(np.abs(h))
+    turn = np.flatnonzero(h * h[p] <= 0)
+    a, b = max(turn[turn < p], default=-1) + 1, min(turn[turn > p]) - 1
+    loud = [np.flatnonzero(np.abs(h) > h[p] * 10 ** (-level / 20)) for level in (60, 100, 140)]
+    return ' '.join(f'{max(0, a - k[0]) / 705.6:.2f}/{(k[-1] - b) / 705.6:.2f}' for k in loud)
+
+
+def late(h):
+    n = np.arange(len(h))
+    w = [np.exp(-2j * np.pi * f / 705600 * n) for f in (1000, 20000)]
+    d = [((h * n) @ v / (h @ v)).real for v in w]
+    return (d[1] - d[0]) / .7056
+
+
+with open(os.path.join(FIT, 'published.csv')) as f:
+    row = next(r for r in csv.reader(line for line in f if line[0] != '#') if r[0] == 'plain-leaning')
+row = dict(source=44100, edges=[float(x) for x in row[2:5]], decay=[(k, float(x)) for k, x in enumerate(row[5:]) if x])
+print('published: ringing above -60, -100, -140 dB, before/after, ms: 0.6/0.9 1.0/1.3 1.4/1.6 | 20 kHz late by 84.0 us against 1 kHz')
+for share in (0, .1, .15, .2, .25, .3, .5, .7, 1):
+    h = repeated(turned(share))
+    print(f'share {share:4.2f}: {ringing(h)} | {late(h):6.1f} us | decay after the peak misses by {np.sqrt((np.clip(read(h, row, 16)[1], -40, 40) ** 2).mean()):.2f} dB rms')

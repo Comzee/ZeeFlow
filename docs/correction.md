@@ -62,6 +62,7 @@ We played a sweep at full scale through an invented headphone filter with +5.5 d
 | Where it is set | What it does |
 | --- | --- |
 | in the setup: `options trim=auto`, the default | finds the loudest steady tone the setup can make and takes that much off all channels alike |
+| in the setup: `options trim=peaks` | takes off enough for every signal there can be, not only for steady tones |
 | in AutoEq's file: `Preamp:` | the same, by the file's author. The host counts it and takes off only what is still missing |
 | in the config: the limiter behind the setup | catches what music does beyond steady tones |
 | the volume | leave [3 dB](dsp/level.md#how-much-room-to-leave) for the peaks that upsampling makes real |

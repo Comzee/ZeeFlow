@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! The error filters. Most shapers come from one routine, [`shelf`]; `fir-4` and `slope-5` are a few constants each.
+//! The error filters. Most shapers come from one routine, [`shelf`]; `fir-4`, `slope-5` and those that follow published curves are a few
+//! constants each.
 
 use crate::Mode;
 use std::f64::consts::PI;
@@ -65,7 +66,24 @@ pub fn error_filter(mode: Mode, rate_hz: u32) -> Vec<Section> {
                 Section { b: [-1.0, 0.0], a: [-r, 0.0] },
             ]
         }
-        Mode::Round | Mode::Rect | Mode::Tri | Mode::Tilt | Mode::Bell | Mode::Gaussian => Vec::new(),
+        // SOURCE: own | docs/dsp/dither-notes.md "Fixed shapes", first-order fit with rectangular drive
+        Mode::Rise1 => vec![Section { b: [-0.08, 0.0], a: [0.9, 0.0] }],
+        // SOURCE: own | design/published.py part 2: least-squares fits to published noise curves (Archimago 2019 and 2022, addresses there)
+        Mode::Tilt4 => vec![Section { b: [-1.0618, 0.325], a: [0.0, 0.0] }, Section { b: [0.0697, 0.2346], a: [0.0, 0.0] }],
+        Mode::Step5 => vec![
+            Section { b: [-2.0, 1.0], a: [-1.5008, 0.5971] },
+            Section { b: [-1.9363, 0.9659], a: [-1.5771, 0.7444] },
+            Section { b: [-1.0, 0.0], a: [-0.9625, 0.0] },
+        ],
+        Mode::Step9 => vec![
+            Section { b: [-1.8458, 0.9227], a: [-1.4864, 0.8093] },
+            Section { b: [0.706, 0.3577], a: [0.0, 0.0] },
+            Section { b: [-0.5087, 0.3379], a: [0.0, 0.0] },
+            Section { b: [0.4868, -0.1694], a: [0.0, 0.0] },
+            Section { b: [-1.0, 0.0], a: [0.0, 0.0] },
+        ],
+        Mode::Round | Mode::Rect | Mode::Tri | Mode::Tilt | Mode::Bell | Mode::Gaussian
+        | Mode::WideRect | Mode::Treble | Mode::NarrowBell => Vec::new(),
     }
 }
 
@@ -136,7 +154,7 @@ fn pulled_shelf(order: usize, edge: f64, ripple_db: f64, pull: f64) -> Vec<Secti
 }
 
 /// The predicted noise of a mode at a rate.
-/// For `Round` and `Rect` it is the average over a busy signal; their real noise depends on the signal.
+/// For rounding and signal-dependent modes this assumes independent, uniformly distributed fractional inputs.
 pub struct Noise {
     mode: Mode,
     rate: f64,
@@ -156,6 +174,16 @@ impl Noise {
         match self.mode {
             Mode::Round => 1.0 / 3.0,
             Mode::Rect => 2.0 / 3.0,
+            // SOURCE: own | docs/dsp/dither-notes.md "Dither levels" and "Fixed shapes", mean powers with busy input
+            Mode::WideRect => 5.0 / 3.0,
+            Mode::NarrowBell => 7.0 / 9.0,
+            Mode::Rise1 => self.filter[0].power(f) * (2.0 / 3.0),
+            // SOURCE: own | docs/dsp/dither-notes.md "Alternating dither", sum of the geometric autocovariance
+            Mode::Treble => {
+                let p = 5.0 / 8.0;
+                let colour = (1.0 - p * p) / (1.0 + p * p + 2.0 * p * (2.0 * PI * f).cos());
+                (1.0 + (1.0 + crate::dither::EXTRA.powi(2)) * colour) / 3.0
+            }
             Mode::Tri => 1.0,
             Mode::Bell => 4.0 / 3.0,
             Mode::Gaussian => 4.0 * 0.65 * 0.65 + 1.0 / 3.0,

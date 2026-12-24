@@ -14,6 +14,7 @@
 use dsp_api::{About, Cost, Fir, FirDesign, Group, Kind, Phase, Registry, registry::Convolver};
 use dsp_fir_tools::exact::{ratio, sin_pi, sinc, sum};
 use dsp_fir_tools::stages;
+pub mod playback;
 
 /// How the sinc is faded out.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,7 +75,7 @@ const TEXTS: [(&str, &str, &str, f32); 6] = [
 pub fn register(registry: &mut Registry, convolver: &Convolver) {
     for design in ALL {
         let convolver = convolver.clone();
-        let make = move |source, output, channels| stages::resamplers(&design.stages(source, output)?, &convolver, channels);
+        let make = move |source, output, channels| playback::resamplers(&design.stages(source, output)?, &convolver, channels);
         registry.add_filter(design.name, std::sync::Arc::new(make));
     }
     for (name, title, summary, ns) in TEXTS {

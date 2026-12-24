@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! DSD in, DSD out. What to choose and why: docs/dsp/dsd-to-dsd.md.
 //!
-//! * [`Remodulator`]: a new stream at the same or any other DSD rate, with volume control. [`filters`] has the noise filters, [`convert`] the change of rate.
+//! * [`Remodulator`]: a new stream at the same or any other DSD rate, with volume control and quiet ends. [`filters`] has the noise filters, [`convert`] the change of rate.
 //! * [`DirectPath`]: the original bits, untouched but for the few hundredths of a second in which music starts or stops.
 //! * [`BitDelay`]: a delay by whole bits, for speakers at different distances. It leaves the bits as they are.
 //!
@@ -24,6 +24,7 @@ pub mod delay;
 pub mod direct;
 pub mod filters;
 pub mod remodulator;
+mod sturdy;
 pub mod switch;
 
 pub use convert::Width;
@@ -33,6 +34,8 @@ pub use remodulator::{Remodulator, SILENCE, Settings};
 
 use convert::{is_dsd_rate, plan};
 use dsp_api::{About, Cost, Kind, Registry, Resampler, registry::Group};
+use dsp_convolver::Channel;
+use dsp_from_dsd::Fades;
 use filters::{FILTERS, NoiseFilter};
 use std::sync::Arc;
 
@@ -72,23 +75,48 @@ fn about(filter: &NoiseFilter, width: Width) -> About {
         .offers(move |source_hz, output_hz| is_dsd_rate(source_hz) && is_dsd_rate(output_hz) && (width == Width::Medium || source_hz != output_hz))
 }
 
-/// Puts the noise filters into the registry as filters from one DSD rate to another. In goes +1 or -1 for every bit of the source, out comes what the registry's modulators take. For a host that plays DSD
+/// A filter that lets the first and last 5 ms swell and die away, so that a file which starts or ends in the middle of its noise does not click.
+// SOURCE: own | docs/dsp/from-dsd-notes.md "Starts and ends"
+struct Soft { channel: Channel, fades: Fades }
+
+impl Resampler for Soft {
+    fn process(&mut self, input: &[f64], output: &mut Vec<f64>) {
+        let from = output.len();
+        self.channel.process(input, output);
+        self.fades.pass(output, from);
+    }
+    fn flush(&mut self, output: &mut Vec<f64>) {
+        let from = output.len();
+        self.channel.flush(output);
+        self.fades.pass(output, from);
+        self.fades.finish(output);
+    }
+    fn reset(&mut self) {
+        self.channel.reset();
+        self.fades.reset();
+    }
+    fn max_output(&self, input_len: usize) -> usize { self.channel.max_output(input_len) }
+    fn delay(&self) -> f64 { self.channel.delay() + self.fades.length() as f64 }
+}
+
+/// Puts the noise filters into the registry as filters from one DSD rate to another, with soft ends. In goes +1 or -1 for every bit of the source, out comes what the registry's modulators take. For a host that plays DSD
 /// files: its chain then needs no step up to the DSD rate after the filter. The names begin with `dsd-dsd-` and end in `-narrow` or `-wide` where that differs.
 pub fn register(registry: &mut Registry) {
-    for filter in &FILTERS {
-        for (word, width) in Width::ALL {
-            if width != Width::Medium && !reaches_far(filter) {
-                continue;
-            }
-            let name = if width == Width::Medium { format!("dsd-dsd-{}", filter.name) } else { format!("dsd-dsd-{}-{word}", filter.name) };
-            registry.add_filter(
-                &name,
-                Arc::new(move |source_hz, output_hz, channels| {
-                    let plan = plan(filter, width, source_hz, output_hz, None)?;
-                    Some((0..channels).map(|_| Box::new(plan.channel()) as Box<dyn Resampler>).collect())
-                }),
-            );
-            registry.describe(Kind::Filter, &name, about(filter, width));
-        }
+    for (name, filter, width) in options() {
+        registry.add_filter(
+            &name,
+            Arc::new(move |source_hz, output_hz, channels| {
+                let plan = plan(filter, width, source_hz, output_hz, None)?;
+                Some((0..channels).map(|_| Box::new(Soft { channel: plan.channel(), fades: Fades::new(output_hz) }) as Box<dyn Resampler>).collect())
+            }),
+        );
+        registry.describe(Kind::Filter, &name, about(filter, width));
     }
+}
+
+/// Every filter with every width that makes a difference, under the name that [`register`] gives it: for a host that puts its own chain together.
+pub fn options() -> impl Iterator<Item = (String, &'static NoiseFilter, Width)> {
+    FILTERS.iter().flat_map(|filter| Width::ALL.iter().filter(|(_, width)| *width == Width::Medium || reaches_far(filter)).map(move |(word, width)| {
+        (if *width == Width::Medium { format!("dsd-dsd-{}", filter.name) } else { format!("dsd-dsd-{}-{word}", filter.name) }, filter, *width)
+    }))
 }

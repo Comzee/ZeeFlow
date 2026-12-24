@@ -96,7 +96,9 @@ fn tones_come_out_as_the_same_tones() {
             }
             let tones: Vec<(f64, f64)> = (0..12).map(|k| (20e3 * (k as f64 + 0.37) / 11.4, 1.7 * k as f64)).collect();
             let wave = |t: f64| tones.iter().map(|&(f, p)| ((f * t).fract() * TAU + p).sin()).sum::<f64>() / 12.0;
-            let seconds = if name.starts_with("sinh") { 0.6 } else { 0.1 };
+            // SOURCE: own | interpolate-notes.md "Clock faults". At unity the two closed edges need 393
+            // more samples beyond the last of the 2,000 readings. A 0.1 s record leaves just 206.
+            let seconds = if name.starts_with("sinh") { 0.6 } else if source == output { 0.125 } else { 0.1 };
             let input: Vec<f64> = (0..(source as f64 * seconds) as usize).map(|i| wave(i as f64 / source as f64)).collect();
             let out = run(channel(name, source, output).as_mut(), &input);
             let middle = (output as f64 * seconds / 2.0) as usize;
@@ -183,6 +185,25 @@ fn every_rate_pair_is_served() {
             let mut out = Vec::new();
             FreeRatio::new(sharp, source, output).unwrap().process(&[1.0; 100], &mut out);
             assert!(out.iter().all(|y| y.is_finite()));
+        }
+    }
+}
+/// Music that is cut out of the middle of a recording gives what it gives with silence around it: no stage misses the ringing
+/// of the one before.
+#[test]
+fn loud_from_the_first_sample_to_the_last() {
+    let input = noise(20_000);
+    let around = [vec![0.0; 44_100], input.clone(), vec![0.0; 44_100]].concat();
+    for name in ["sinh-sinc-8k", "sinh-sinc-16k", "sinh-sinc-1m", "free-ratio"] {
+        for output in [88_200, 705_600, 768_000, 2_822_400, 3_072_000] {
+            let mut alone = run(channel(name, 44_100, output).as_mut(), &input);
+            let long = run(channel(name, 44_100, output).as_mut(), &around);
+            let outputs = (input.len() as u64 * output as u64).div_ceil(44_100) as usize;
+            assert!(alone.len() == outputs || name == "free-ratio", "{name}: {} outputs, not {outputs}", alone.len());
+            alone.truncate(outputs);
+            let worst = alone.iter().zip(&long[output as usize..]).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+            println!("{name} 44100 -> {output}: {:.1} dB", db(worst));
+            assert!(db(worst) < -270.0, "{name} 44100 -> {output}: {:.1} dB", db(worst));
         }
     }
 }

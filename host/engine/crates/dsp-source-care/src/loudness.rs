@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Loudness after ITU-R BS.1770 and EBU R 128: momentary, short-term, integrated, loudness range. At any sample
 //! rate, in fixed memory, for live display and for library scans; albums by adding up the statistics of their tracks.
-//! SOURCE: public | ITU-R BS.1770-5 (2023), Annex 1; EBU Tech 3341 and 3342 (2023) ebu_tech3342_loudness-range.pdf)
+//! SOURCE: public | ITU-R BS.1770-5 (2023), Annex 1; EBU Tech 3341 and 3342 (2023), https://tech.ebu.ch/docs/tech/tech3341.pdf and tech3342.pdf
 
 use crate::dsp::{db_power, sane};
 use std::f64::consts::PI;
@@ -28,7 +28,12 @@ fn k_weighting(rate: u32) -> [Biquad; 2] {
     let (f0, q) = (38.13547087602444, 0.5003270373238773);
     let k = (PI * f0 / fs).tan();
     let a0 = 1.0 + k / q + k * k;
-    let high = Biquad { b: [1.0, -2.0, 1.0], a: [2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0] };
+    let a = [2.0 * (k * k - 1.0) / a0, (1.0 - k / q + k * k) / a0];
+    // The standard prints 1, -2, 1 above, which passes the treble at 48 kHz 0.043 dB louder than it came. That is part of
+    // the curve, so it is the same at every rate. SOURCE: own | docs/dsp/source-care-notes.md "Levels and displays"
+    // SOURCE: public | ITU-R BS.1770-5, Annex 1, Table 2 (the coefficients at 48 kHz), https://www.itu.int/rec/R-REC-BS.1770
+    let b = (1.0 - a[0] + a[1]) / (1.0 + 1.99004745483398 + 0.99007225036621);
+    let high = Biquad { b: [b, -2.0 * b, b], a };
     [shelf, high]
 }
 
@@ -91,7 +96,7 @@ pub struct Loudness {
     state: Vec<[[f64; 2]; 2]>,
     step: usize, // samples in 10 ms
     fill: usize,
-    sum: f64,
+    sums: Vec<f64>,
     recent: [f64; SHORT], // energies of the last 3 s
     seen: u64,
     blocks: Levels, // 400 ms blocks, for the integrated loudness
@@ -109,7 +114,7 @@ impl Loudness {
             state: vec![[[0.0; 2]; 2]; weights.len()],
             step: (rate as usize / 100).max(1),
             fill: 0,
-            sum: 0.0,
+            sums: vec![0.0; weights.len()],
             recent: [0.0; SHORT],
             seen: 0,
             blocks: Levels::new(),
@@ -135,9 +140,10 @@ impl Loudness {
         let mut from = 0;
         while from < n {
             let to = n.min(from + self.step - self.fill);
-            for ((x, w), z) in channels.iter().zip(&self.weights).zip(&mut self.state) {
+            // SOURCE: own | docs/dsp/source-care-notes.md "Meter boundaries". No reduction across callback boundaries.
+            for (((x, w), z), sum) in channels.iter().zip(&self.weights).zip(&mut self.state).zip(&mut self.sums) {
                 if *w > 0.0 {
-                    self.sum += w * energy(&self.filters, z, &x[from..to]);
+                    *sum = energy(&self.filters, z, &x[from..to], *sum);
                 }
             }
             self.fill += to - from;
@@ -149,9 +155,17 @@ impl Loudness {
     }
 
     fn tick(&mut self) {
-        self.recent[(self.seen % SHORT as u64) as usize] = self.sum / self.step as f64;
+        // SOURCE: own | docs/dsp/source-care-notes.md "Meter boundaries". Also clear inaudible filter tails on this clock.
+        let mut total = 0.0;
+        for ((w, sum), state) in self.weights.iter().zip(&mut self.sums).zip(&mut self.state) {
+            if *w > 0.0 && w.is_finite() { total += w * std::mem::take(sum); }
+            for z in state.iter_mut().flatten() {
+                if z.abs() < 1e-200 { *z = 0.0; }
+            }
+        }
+        self.recent[(self.seen % SHORT as u64) as usize] = total / self.step as f64;
         self.seen += 1;
-        (self.fill, self.sum) = (0, 0.0);
+        self.fill = 0;
         let gated = self.seen % 10 == 0;
         if self.seen >= MOMENTARY as u64 {
             let e = self.window(MOMENTARY);
@@ -221,8 +235,7 @@ impl Loudness {
 }
 
 /// Energy of a stretch after K-weighting. SOURCE: common | transposed direct form II
-fn energy(filters: &[Biquad; 2], state: &mut [[f64; 2]; 2], x: &[f64]) -> f64 {
-    let mut sum = 0.0;
+fn energy(filters: &[Biquad; 2], state: &mut [[f64; 2]; 2], x: &[f64], mut sum: f64) -> f64 {
     for &v in x {
         let mut v = sane(v);
         for (f, z) in filters.iter().zip(state.iter_mut()) {
@@ -232,12 +245,6 @@ fn energy(filters: &[Biquad; 2], state: &mut [[f64; 2]; 2], x: &[f64]) -> f64 {
             v = y;
         }
         sum += v * v;
-    }
-    // what decays after the music ends must not crawl through denormal numbers
-    for z in state.iter_mut().flatten() {
-        if z.abs() < 1e-200 {
-            *z = 0.0;
-        }
     }
     sum
 }
@@ -251,10 +258,27 @@ mod tests {
         let printed = [
             (shelf.b[0], 1.53512485958697), (shelf.b[1], -2.69169618940638), (shelf.b[2], 1.19839281085285),
             (shelf.a[0], -1.69065929318241), (shelf.a[1], 0.73248077421585),
-            (high.a[0], -1.99004745483398), (high.a[1], 0.99007225036621),
+            (high.a[0], -1.99004745483398), (high.a[1], 0.99007225036621), (high.b[0], 1.0), (high.b[1], -2.0), (high.b[2], 1.0),
         ];
         for (ours, theirs) in printed {
             assert!((ours - theirs).abs() < 1e-12, "{ours} {theirs}");
+        }
+    }
+
+    #[test]
+    fn k_weighting_is_one_curve_at_every_rate() {
+        let gain = |rate: u32, hz: f64| super::k_weighting(rate).iter().map(|f| {
+            let at = |c: [f64; 3]| {
+                let w = std::f64::consts::TAU * hz / rate as f64;
+                (c[0] + c[1] * w.cos() + c[2] * (2.0 * w).cos()).hypot(c[1] * w.sin() + c[2] * (2.0 * w).sin())
+            };
+            20.0 * (at(f.b) / at([1.0, f.a[0], f.a[1]])).log10()
+        }).sum::<f64>();
+        for rate in [44_100, 88_200, 96_000, 192_000, 768_000] {
+            for hz in [40.0, 100.0, 1000.0, 3000.0, 8000.0, 16_000.0] {
+                let off = gain(rate, hz) - gain(48_000, hz);
+                assert!(off.abs() < 0.021, "{rate}: {off:.4} dB at {hz} Hz");
+            }
         }
     }
 }

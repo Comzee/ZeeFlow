@@ -36,6 +36,7 @@ pub fn register(r: &mut dsp_api::Registry) {
         .group(Group::LightOnCpu)                                    // where it stands in the list
         .offers(|source_hz, output_hz| output_hz % source_hz == 0)   // cheap: no filter is designed for it
         .measured_ns(12.0));                                         // measured, never guessed; also .recommended(), .recommended_1x(), .recommended_hires(), .only_1x(), .only_hires()
+                                                                     // a process: .source_only() (ahead of the filter only), .idle_elsewhere() (nothing to do at other rates)
 }
 ```
 

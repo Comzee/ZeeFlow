@@ -26,6 +26,8 @@ pub struct Tuning {
     pub dither_slope: f64,
     /// Largest input passed on, in bits of +-1; beyond it the input is clipped.
     pub range: f64,
+    /// Loop-filter output at which the loop counts as lost and starts again.
+    pub lost: f64,
 }
 
 impl Tuning {
@@ -44,9 +46,10 @@ impl Tuning {
 const BLOCK: usize = 1024;
 /// Cost that puts a path out of the race. SOURCE: public | Janssen 2010 (above), section 9.2: a constant so large that such a path always loses
 const OUT: f64 = 1e9;
-/// Loop-filter output at which the loop counts as lost and starts again. SOURCE: own | the same: the largest seen in a healthy loop at full range is 1.66
-/// SOURCE: public | docs/research/dsp/07-delta-sigma-dsd/one-bit-stability-and-nonidealities.md section 4: a reset at 2 to 5 recovers with the least damage (after A. Magrath, PhD thesis, King's College London 1996, section 2.5.1)
-const LOST: f64 = 3.0;
+/// Two paths are twins if every filter state, weighted as in the filter output, differs by less than this. Looked for every [`TWINS_EVERY`] bits.
+/// SOURCE: own | docs/dsp/dsd-compensated-notes.md "Search", twins
+const TWIN: f64 = 0.003;
+const TWINS_EVERY: usize = 64;
 /// Two silent bytes: the 16-bit Thue-Morse word, whose sum and first three moments are zero, so that it starts and stops without a click.
 /// SOURCE: common | Prouhet-Tarry-Escott property of the Thue-Morse sequence
 const SILENCE: [u8; 2] = [0b0110_1001, 0b1001_0110];
@@ -71,6 +74,21 @@ impl<L: Lanes, const N: usize> Paths<L, N> {
         self.x = [L::splat(0.0); N];
         self.w = L::splat(0.0);
         self.cost = L::from_fn(|i| if i == L::M - 1 { 0.0 } else { OUT * (L::M - i) as f64 });
+    }
+
+    /// Puts out the dearer of two paths that reached practically the same state by different bits: from here on they would only repeat each other.
+    /// SOURCE: public | the aim, paths that differ: P. Harpe, D. Reefman, E. Janssen, "Efficient trellis-type sigma delta modulator", AES 114, 2003, preprint 5845 (there by their newest bits); docs/research/dsp/07-delta-sigma-dsd/look-ahead-and-trellis-modulators.md section 2
+    /// SOURCE: own | docs/dsp/dsd-compensated-notes.md "Search", twins: by the filter states
+    #[inline(always)]
+    fn part_twins(&mut self, weights: &[L; N]) {
+        for j in 1..L::M {
+            for i in 0..j {
+                if self.x.iter().zip(weights).rev().all(|(x, c)| ((x.get(i) - x.get(j)) * c.get(0)).abs() < TWIN) {
+                    let dearer = if self.cost.get(j) > self.cost.get(i) { j } else { i };
+                    self.cost = L::from_fn(|l| self.cost.get(l) + if l == dearer { OUT } else { 0.0 });
+                }
+            }
+        }
     }
 
     /// One sample: `u` drives the loop filter, `push` (input, compensation and dither) the quantiser. Returns the history word.
@@ -193,10 +211,12 @@ impl<L: Lanes, const N: usize> Search<L, N> {
                     self.history[1][self.filled + i] = paths.step(&weights, &gains, u, push);
                 }
                 self.filled += 8;
+                // fewer paths hold their gentler loops without this
+                if L::M == 8 && self.filled % TWINS_EVERY == 0 { paths.part_twins(&weights); }
                 if self.filled == BLOCK { self.filled = 0; self.decide(&mut paths); }
             }
             // looked at once per byte: a loop that falls over takes longer than that
-            if !(paths.w.get(L::M - 1).abs() < LOST) { self.overloads += 1; paths.restart(); }
+            if !(paths.w.get(L::M - 1).abs() < self.t.lost) { self.overloads += 1; paths.restart(); }
         }
         self.paths = paths;
     }
@@ -283,7 +303,7 @@ mod tests {
         let input: Vec<f64> = (0..1 << 17).map(wave).collect();
         let mut losses = 0;
         for order in [5, 7] {
-            let t = Tuning { filter: Loop::design(&zero_angles(order, 0.0058), 2.4, 0.5), curve: [-0.1, 0.3, -0.2, 0.1], dither: 0.1, dither_slope: -0.05, range: 0.95 };
+            let t = Tuning { filter: Loop::design(&zero_angles(order, 0.0058), 2.4, 0.5), curve: [-0.1, 0.3, -0.2, 0.1], dither: 0.1, dither_slope: -0.05, range: 0.95, lost: 3.0 };
             for paths in [2, 4, 8] {
                 let (mut a, mut b) = (vec![0u8; input.len() / 8], vec![0u8; input.len() / 8]);
                 let mut fast = modulator(&t, paths, 5);

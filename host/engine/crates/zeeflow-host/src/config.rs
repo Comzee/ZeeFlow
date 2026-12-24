@@ -2,7 +2,7 @@
 //! `host.toml`: the program's settings.
 //!
 //! A small part of TOML: `[section]` and `[a.b]` headers, `key = value` with a string, number, `true`, `false` or a list of
-//! strings on one line, and `#` comments. **A key that is not known here is an error**, never ignored: a config that names
+//! strings or numbers on one line, and `#` comments. **A key that is not known here is an error**, never ignored: a config that names
 //! something the host would not do must not start a host that does not do it. `host.example.toml` explains every key.
 
 use engine_control::engine::{Id, Output, OutputLimits};
@@ -16,7 +16,7 @@ pub enum Value {
     Int(i64),
     Float(f64),
     Bool(bool),
-    List(Vec<String>),
+    List(Vec<Value>),
 }
 
 /// Why a config is refused. The text names the key.
@@ -88,11 +88,18 @@ fn parse_value(text: &str) -> Result<Value, ConfigError> {
             if let Some(after) = rest.strip_prefix(']') {
                 return if after.trim().is_empty() { Ok(Value::List(items)) } else { err("text after an array") };
             }
-            if !rest.starts_with('"') {
-                return err("an array holds strings");
-            }
-            let (s, after) = parse_string(rest)?;
-            items.push(s);
+            let after = if rest.starts_with('"') {
+                let (s, after) = parse_string(rest)?;
+                items.push(Value::Str(s));
+                after
+            } else {
+                let (number, after) = rest.split_at(rest.find([',', ']']).unwrap_or(rest.len()));
+                match parse_value(number)? {
+                    n @ (Value::Int(_) | Value::Float(_)) => items.push(n),
+                    _ => return err("an array holds strings or numbers"),
+                }
+                after
+            };
             rest = after.trim_start();
             if let Some(after) = rest.strip_prefix(',') {
                 rest = after.trim_start();
@@ -200,6 +207,8 @@ pub struct Settings {
     pub name: String,
     pub start: Output,
     pub buffer_ms: u32,
+    /// How the filter's output gets to a DSD rate, by its name in `dsp_dsd_rate`. `None`: the recommended way.
+    pub dsd_step: Option<dsp_dsd_rate::Method>,
     /// `None`: beside the config file.
     pub state_file: Option<String>,
     /// Measures the DSP parts on this computer while nothing plays.
@@ -252,12 +261,16 @@ impl Reader {
         }
     }
     fn list(&mut self, key: &str) -> Result<Vec<String>, ConfigError> {
-        match self.take(key) {
-            None => Ok(Vec::new()),
-            Some(Value::Str(s)) => Ok(vec![s]),
-            Some(Value::List(l)) => Ok(l),
-            Some(_) => err(format!("{key} is a list of texts, such as [\"one\", \"two\"]")),
-        }
+        let items = match self.take(key) {
+            None => Vec::new(),
+            Some(Value::List(l)) => l,
+            Some(one) => vec![one],
+        };
+        let text = |v| match v {
+            Value::Str(s) => Ok(s),
+            _ => err(format!("{key} is a list of texts, such as [\"one\", \"two\"]")),
+        };
+        items.into_iter().map(text).collect()
     }
     fn boolean(&mut self, key: &str, default: bool) -> Result<bool, ConfigError> {
         match self.take(key) {
@@ -305,11 +318,20 @@ impl Reader {
                     Some(Value::Int(n @ (64 | 128 | 256 | 512 | 1024))) => n as u32,
                     Some(_) => return err(format!("{} is 64, 128, 256, 512 or 1024", key("max_dsd"))),
                 },
+                both_families: self.boolean(&key("dsd_48k"), true)?,
                 modulator: self.string(&key("modulator"), "seven-pair")?,
+                direct: self.boolean(&key("direct_dsd"), false)?,
             }),
             _ => return err(format!("{} is \"none\", \"native\" or \"dop\"", key("dsd"))),
         };
         let format = Some(self.string(&key("format"), "")?).filter(|f| !f.is_empty());
+        let rate = Some(self.string(&key("rate"), "")?).filter(|r| !r.is_empty());
+        let rates_hz = match self.take(&key("rates_hz")) {
+            None => Vec::new(),
+            Some(Value::List(l)) => l.into_iter().map(|v| whole(v, "rates_hz")).collect::<Result<_, _>>().map_err(|_| ConfigError(format!("{} is a list of rates, such as [44100, 48000, 96000]", key("rates_hz"))))?,
+            Some(_) => return err(format!("{} is a list of rates, such as [44100, 48000, 96000]", key("rates_hz"))),
+        };
+        let start_silence_ms = self.take(&key("start_silence_ms")).map_or(Ok(0), |v| whole(v, "start_silence_ms"))?;
         let mut db = |k: &str, default: f32| match self.take(&key(k)) {
             None => Ok(default),
             Some(Value::Float(f)) => Ok(f as f32),
@@ -321,6 +343,7 @@ impl Reader {
         let limits = OutputLimits::new(min, max, start)
             .ok_or_else(|| ConfigError(format!("output.{id}: -120 <= volume_min_db <= volume_start_db <= volume_max_db <= 0 must hold; it is {min}, {start}, {max}")))?;
         let max_step_up_db = db("max_step_up_db", 6.0)?;
+        let pcm_trim_db = db("pcm_trim_db", 0.0)?;
         if !(max_step_up_db > 0.0) {
             return err(format!("{} must be above 0", key("max_step_up_db")));
         }
@@ -337,15 +360,24 @@ impl Reader {
                 id: id.into(),
                 endpoint: address,
                 max_rate_hz,
+                rates_hz,
+                rate,
                 bits,
                 filter_hires: self.string(&key("filter_hires"), &filter)?,
                 filter,
                 dither: self.string(&key("dither"), NONE)?,
                 processes: self.list(&key("processes"))?,
+                source_processes: self.list(&key("source_processes"))?,
                 limits,
                 preload: self.boolean(&key("preload"), false)?,
                 dsd,
+                dop_input: self.boolean(&key("dop_input"), false)?,
+                dsd_to_pcm: self.string(&key("dsd_to_pcm"), engine_core::DSD_TO_PCM)?,
+                dsd_to_dsd: self.string(&key("dsd_to_dsd"), engine_core::DSD_TO_DSD)?,
                 format,
+                pcm_trim_db,
+                start_silence_ms,
+                quick_pause: self.boolean(&key("quick_pause"), false)?,
             },
         })
     }
@@ -403,6 +435,14 @@ impl Settings {
                 Some(_) => return err("host.buffer_ms is 100 to 500"),
             },
             measure: r.boolean("host.measure", true)?,
+            dsd_step: match r.string("host.dsd_step", "")? {
+                n if n.is_empty() => None,
+                n => {
+                    let ways = dsp_dsd_rate::options();
+                    let known = || ways.iter().map(|w| w.0).collect::<Vec<_>>().join("\" or \"");
+                    Some(ways.iter().find(|w| w.0 == n).map(|w| w.1).ok_or_else(|| ConfigError(format!("host.dsd_step is \"{}\"", known())))?)
+                }
+            },
             state_file: match r.string("host.state_file", "")? {
                 f if f.is_empty() => None,
                 f => Some(f),
@@ -465,6 +505,7 @@ mod tests {
         assert_eq!(ok(&format!("{MIN}[tone]\nmy-room = \"room.tone\"")).tone, [("my-room".to_string(), "room.tone".to_string())]);
         assert_eq!(ok(&format!("{MIN}filter = \"x\"")).outputs[0].engine.filter_hires, "x", "one filter for all music unless another is named");
         assert_eq!((o.filter.as_str(), o.dither.as_str(), o.processes.len(), o.preload), ("none", "none", 0, false));
+        assert_eq!((o.rates_hz.len(), &o.rate, o.pcm_trim_db, o.start_silence_ms, o.quick_pause), (0, &None, 0.0, 0, false));
         assert_eq!((o.limits.min_db(), o.limits.start_db(), o.limits.max_db()), (-60.0, -30.0, 0.0));
     }
 
@@ -487,6 +528,59 @@ mod tests {
             };
             engine_core::CoreEngine::new(config, engine_sender::Sender::new().unwrap()).unwrap();
         }
+    }
+
+    /// The clean-up filters have nothing to do in a CD, and the repairs want the samples of the file.
+    #[test]
+    fn repairs_and_clean_up_have_their_places() {
+        let takes = |lines: &str| {
+            let s = ok(&format!("{MIN}{lines}"));
+            let config = engine_core::Config {
+                outputs: s.outputs.iter().map(|o| o.engine.clone()).collect(),
+                registry: crate::parts(),
+                loader: engine_loader::Config::new(&["http://192.168.1.10:8878"]).unwrap(),
+                realtime: false,
+                output_cpu: None,
+                event_cpu: None,
+                two_threads: true,
+                buffer_ms: s.buffer_ms,
+            };
+            engine_core::CoreEngine::new(config, engine_sender::Sender::new().unwrap()).map(|_| ())
+        };
+        takes("source_processes = [\"declip\", \"edge-repair\", \"soft30\", \"band8x\"]\nprocesses = [\"edge20-linear\", \"limiter-patient\"]").unwrap();
+        assert!(takes("processes = [\"declip\"]").unwrap_err().contains("source_processes"));
+        assert!(takes("dop_input = true\ndsd_to_pcm = \"matched\"").unwrap_err().contains("dsd-matched, dsd-matched-6db"));
+    }
+
+    #[test]
+    fn what_a_dac_needs() {
+        let o = ok(&format!(
+            "{MIN}rates_hz = [44_100, 48000,96000 ,192000]\nrate = \"as-needed\"\ndsd = \"dop\"\ndsd_48k = false\npcm_trim_db = -3.5\nstart_silence_ms = 1000\nquick_pause = true"
+        ));
+        let o = &o.outputs[0].engine;
+        assert_eq!((&o.rates_hz[..], o.rate.as_deref()), (&[44_100, 48_000, 96_000, 192_000][..], Some("as-needed")));
+        assert_eq!((o.dsd.as_ref().map(|d| d.both_families), o.pcm_trim_db, o.start_silence_ms, o.quick_pause), (Some(false), -3.5, 1000, true));
+        assert_eq!((o.source_processes.len(), o.dop_input, o.dsd.as_ref().map(|d| d.direct)), (0, false, Some(false)), "nothing of this without being asked");
+    }
+
+    #[test]
+    fn corrections_ahead_of_the_filter_and_dsd_inside_flac() {
+        let o = ok(&format!("{MIN}source_processes = [\"room\", \"head\"]\nprocesses = [\"limiter\"]\ndop_input = true\ndsd = \"native\"\ndirect_dsd = true\nformat = \"follow\""));
+        let o = &o.outputs[0].engine;
+        assert_eq!((&o.source_processes[..], &o.processes[..]), (&["room".to_string(), "head".to_string()][..], &["limiter".to_string()][..]));
+        assert_eq!((o.dop_input, o.dsd.as_ref().map(|d| d.direct), o.format.as_deref()), (true, Some(true), Some("follow")));
+        assert!(ok(&format!("{MIN}dop_input = true")).outputs[0].engine.dop_input, "for a DAC that takes PCM only");
+    }
+
+    #[test]
+    fn the_filters_for_dsd() {
+        let s = ok(MIN);
+        let o = &s.outputs[0].engine;
+        assert_eq!((s.dsd_step, o.dsd_to_pcm.as_str(), o.dsd_to_dsd.as_str()), (None, "dsd-matched", "dsd-dsd-matched"));
+        let s = ok(&format!("{MIN}dsd_to_pcm = \"dsd-wall\"\ndsd_to_dsd = \"dsd-dsd-gentle-wide\"\n[host]\ndsd_step = \"polynomial\""));
+        let o = &s.outputs[0].engine;
+        assert_eq!((s.dsd_step, o.dsd_to_pcm.as_str(), o.dsd_to_dsd.as_str()), (Some(dsp_dsd_rate::Method::Polynomial), "dsd-wall", "dsd-dsd-gentle-wide"));
+        bad(&format!("{MIN}[host]\ndsd_step = \"comb\""), "\"spread-comb\" or \"polynomial\"");
     }
 
     #[test]
@@ -515,6 +609,18 @@ mod tests {
             ("[tone]\nx = 1", "tone.x is a text"),
             ("dsd = \"yes\"", "\"native\" or \"dop\""),
             ("max_dsd = 256", "output.dac.max_dsd is not a setting"),
+            ("dsd_48k = false", "output.dac.dsd_48k is not a setting"),
+            ("direct_dsd = true", "output.dac.direct_dsd is not a setting"),
+            ("dsd = \"dop\"\ndirect_dsd = 1", "true or false"),
+            ("dop_input = \"yes\"", "true or false"),
+            ("source_processes = [1]", "a list of texts"),
+            ("rates_hz = 96000", "a list of rates"),
+            ("rates_hz = [\"96000\"]", "a list of rates"),
+            ("rates_hz = [96000", "separated by commas"),
+            ("rates_hz = [true]", "strings or numbers"),
+            ("processes = [1]", "a list of texts"),
+            ("start_silence_ms = 0.5", "a whole number"),
+            ("pcm_trim_db = \"-3\"", "a number of dB"),
             ("dsd = \"dop\"\nmax_dsd = 100", "64, 128"),
             ("[threads]\ndsp_cpus = \"1-3\"", "threads.dsp_cpus"),
             ("[threads]\noutput_cpu = \"x\"", "threads.output_cpu"),

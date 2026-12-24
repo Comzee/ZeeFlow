@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use dsp_dsd_meter::Transform;
-use dsp_dsd_to_dsd::{Remodulator, Settings, filters::by_name};
+use dsp_dsd_to_dsd::{Remodulator, SILENCE, Settings, filters::by_name};
 use dsp_level::limiter::{Limiter, LimiterSettings};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -102,4 +102,46 @@ fn a_limiter_holds_the_peaks_of_a_loud_disc() {
     };
     assert!(run(false) > 0);
     assert_eq!(run(true), 0);
+}
+
+/// The music fades out, and then the bits have to stop as well.
+#[test]
+fn the_end_of_a_stream_does_not_click() {
+    // the fade, and 2 ms of silence behind it
+    let fade = (0.007 * DSD64 as f64 / 8.0).ceil() as usize;
+    for (to, name, worst_allowed) in [(DSD64, "seven-pair", -58.0), (DSD64, "seven-follow", -58.0), (4 * DSD64, "seven-pair", -78.0)] {
+        let (m, late) = modulator(name, to, 5);
+        let mut r = Remodulator::new(&Settings::new(DSD64, to, by_name("matched").unwrap()), m, late).unwrap();
+        let (mut quiet, mut cut) = (f64::MIN, f64::MIN);
+        for k in 0..8 {
+            let track = recording("seven-pair", DSD64, 9000 + 137 * k, sine(440.0, 0.5));
+            let mut play = |ending: fn(&mut Remodulator, &mut Vec<u8>)| {
+                r.reset();
+                let mut out = Vec::with_capacity(r.max_output(track.len()) + 2 * r.max_output(1) + r.max_end());
+                let before = ALLOCATIONS.with(Cell::get);
+                r.play();
+                r.process(&track[..track.len() - fade], &mut out);
+                r.pause();
+                r.process(&track[track.len() - fade..], &mut out);
+                ending(&mut r, &mut out);
+                assert_eq!(ALLOCATIONS.with(Cell::get), before);
+                // the last millisecond of the track and everything after it, with the pattern behind that
+                let mut rest = out.split_off(((track.len() * (to / DSD64) as usize) - to as usize / 8000).min(out.len()));
+                rest.resize(rest.len() + to as usize / 8 / 300, SILENCE);
+                db(loudest_heard(&samples(&rest), to).0 / HALF)
+            };
+            quiet = quiet.max(play(|r, out| r.end(out)));
+            cut = cut.max(play(|r, out| r.finish(out)));
+        }
+        assert!(quiet < worst_allowed && quiet < cut - 10.0, "{name} at {to}: {quiet:.1} dB, plainly cut {cut:.1}");
+    }
+}
+
+#[test]
+fn a_stream_after_the_end_is_like_the_first() {
+    let track = recording("seven-pair", DSD64, 20_000, sine(3000.0, 0.8));
+    let mut r = remodulator(DSD64, 2 * DSD64, 0.0).with_limiter(Box::new(Limiter::new(2 * DSD64, LimiterSettings::MODULATOR)));
+    let mut run = || { let mut out = Vec::new(); r.play(); r.process(&track, &mut out); r.end(&mut out); out };
+    let first = run();
+    assert!(first.len() > 2 * track.len() && first == run());
 }

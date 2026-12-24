@@ -4,58 +4,65 @@ The long version of [classic-sinc.md](classic-sinc.md): where the numbers come f
 
 ## Two sets of numbers
 
-With three free numbers a Kaiser window passes through the published −0.1, −3 and −100 dB points within 1 Hz, for all seven responses. That shows that a Kaiser window can do the job, not that the published filters are made with one.
+**What the plain names have** was read from the published decay curves, not only from three points of the response. [`fit.py`](../../host/engine/crates/dsp-classic-sinc/design/fit.py) holds a sinc under any taper against every bin of the published decay (sixteen per decade of time, down to −150 dB) and the three edges. Each filter then shows its taper:
 
-- **Shortest length.** Fix the depth first: 200 dB, and 246 dB for `steep-` and `deep-`, because HQPlayer's author gives "> −192 dB" for the ordinary filters of this kind and "over −240 dB" for the extreme ones ([Roon forum, 2017-05-23](https://community.roonlabs.com/t/25687/18)). For `crisp-` and `gentle-` the published images set it: 122 and 114 dB. Beta follows from the depth by a known rule. Then take the shortest length at which one cut meets all published points at once, and among
-  the near ones that with the best ringing times. The cuts as shares of the lower rate: 0.4767 (balanced, crisp), 0.4652 (quick, closed), 0.4941 (steep), 0.4700 (deep), 0.4310 (gentle).
-- **Best fit.** Solve for all three numbers, then round the length to a convenient one and move beta so that the points stay.
+| Response | In the code | Decay misses by, dB rms / largest | Edges by, Hz | Best of the other tapers, same figures |
+| --- | --- | --- | --- | --- |
+| `balanced-` | 117 samples, Dolph-Chebyshev 192.66 dB | 0.04 / 0.07 | 0.5 | Kaiser, 119.5 samples: 0.04 / 0.14, 1.4 |
+| `quick-` | 71, Dolph-Chebyshev 192.66 dB | 0.04 / 0.07 | 0.4 | Kaiser, 72.3: 0.10 / 0.37, 2.6 |
+| `closed-` | 207, Dolph-Chebyshev 192.66 dB | 0.04 / 0.07 | 0.5 | Kaiser, 211.4: 0.05 / 0.20, 0.9 |
+| `crisp-` | 117, four cosines | 0.04 / 0.07 | 0.2 | Kaiser, 109.7: 0.82 / 5.8, 167 |
+| `gentle-` | 47, four cosines | 0.04 / 0.07 | 0.7 | Dolph-Chebyshev, 46.8: 3.5 / 21 |
+| `steep-` | 577, Kaiser 27.48 | 0.04 / 0.18 | 0.5 | Dolph-Chebyshev, 566.8: 0.04 / 0.18, 1.2 |
+| `deep-` | 255, Kaiser 27.46 | 0.06 / 0.25 | 0.6 | Dolph-Chebyshev, 251.3: 0.05 / 0.19, 1.6 |
 
-| Response | Solved: cut, length, beta | Shortest length: length, beta | Best fit: length, beta |
-| --- | --- | --- | --- |
-| balanced | 21,026 Hz, 119.9, 22.99 | 116, 21.27 (`-trim-`) | **120, 23.0** |
-| quick | 20,513 Hz, 72.8, 23.04 | 70, 21.27 (`-trim-`) | **72, 22.55** |
-| closed | 20,512 Hz, 214.5, 23.42 | **203, 21.27** | 212, 22.9 (`-long-`) |
-| crisp | 21,024 Hz, 118.6, 12.41 | **120, 12.55** | 130, 14.58 (`-long-`) |
-| steep | 21,792 Hz, 563.7, 26.41 | 570, 26.46 (`-trim-`) | **584, 28.1** |
-| deep | 20,723 Hz, 258.1, 28.08 | 252, 26.46 (`-trim-`) | **256, 27.6** |
-| gentle | 18,998 Hz, 47.6, 12.40 | **46, 11.67** | 52, 14.15 (`-long-`) |
+The curves are printed in steps of 0.13 dB, so 0.04 dB rms is as close as they can be read. A table like this shows that a formula gives the measured curve. It does not show how the measured filter is made.
 
-Bold ships under the plain name.
+- **The four cosines settle `crisp-` and `gentle-`.** Their published stopband begins at −112 dB and falls by 18 dB per octave. No Kaiser window does that: one that meets the ringing of `crisp-` misses the depth, and the other way round.
+- **192.66 dB is 20·log₁₀ 2³²**, the step of a 32-bit word, and all three lengths then come out as whole samples. For the first three filters Kaiser and Dolph-Chebyshev lie within 0.1 dB of each other where the curves can be seen; whole lengths and the round depth decided it.
+- **`steep-` and `deep-`** fit both tapers equally well down to −150 dB. Kaiser gives them 250 dB of depth.
 
-**One filter, two depths.** The published `crisp-` filter is 114 dB down at the images from 44.1 kHz, but 145 dB from 88.2. No Kaiser window does both. With 120 samples the images are at −129 and −141 dB, with 130 at −146 dB and lower; 123 samples would meet the deeper value but miss 14 published figures instead of 6. So there are two:
-`crisp-linear` for the ringing, `crisp-long-linear` for the depth. `gentle-` is the same story, with −116 and −137 dB. For the other five the two sets differ below −146 dB.
+**The second lengths** are Kaiser windows from the edges alone. "Trim" fixes the depth first: 200 dB, and 246 dB for `steep-` and `deep-`, because HQPlayer's author gives "> −192 dB" for the ordinary filters of this kind and "over −240 dB" for the extreme ones ([Roon forum, 2017-05-23](https://community.roonlabs.com/t/25687/18)). It then takes the shortest length at which one cut meets
+the edges. "Long" goes deeper: `crisp-long-` 141 and `gentle-long-` 137 dB, `closed-long-` 216 dB.
+
+| Response | Second length: samples, beta |
+| --- | --- |
+| balanced | 116, 21.27 (`-trim-`) |
+| quick | 70, 21.27 (`-trim-`) |
+| closed | 212, 22.9 (`-long-`) |
+| crisp | 130, 14.58 (`-long-`) |
+| steep | 570, 26.46 (`-trim-`) |
+| deep | 252, 26.46 (`-trim-`) |
+| gentle | 52, 14.15 (`-long-`) |
+
+## The taper between two taps
+
+The published linear filters are not quite even. Their decay before and after the peak differs by a hair, and the delay at 20 kHz of the shorter ones is printed as −0.1 to −0.3 µs instead of 0. A taper of exactly length × ratio taps explains both. That is an even number, so its middle lies between two taps, and it stands half a tap early against the sinc: 0.7 µs at 705.6 kHz.
+
+The filters here take the mean of such a kernel and its mirror image. That has the same loudness at every frequency, is even to the last bit, and delays all frequencies alike. It is the one published figure left out on purpose.
+
+**The window by a sum.** Dolph-Chebyshev windows are usually made by transforming a Chebyshev polynomial. At −193 dB nearly all digits cancel in that, and the ends of the window become rounding noise. The sum used here has positive terms only:
+
+    w(n) = M c · Σ C(n−1, m) · C(M−n−1, m) · cᵐ / (m+1),   c = tanh²(acosh(10^(dB/20)) / M),   M = taps − 1
+
+with 1 at both ends. [`reference_taps.py`](../../host/engine/crates/dsp-classic-sinc/design/reference_taps.py) compares it with the definition in 60 digits: the taps agree within 8·10⁻¹⁶ of the peak.
 
 ## Other designs we looked at
 
-- **Another window.** The ultraspherical family at its best saves 1.2 % of the length for `balanced-` (113.1 against 114.5 samples). It takes a fourth number per filter; we stayed with three.
+- **Another window.** The ultraspherical family at its best saves 1.2 % of the length for `balanced-` (113.1 against 114.5 samples of a Kaiser window). It takes a fourth number per filter.
 - **Minimax designs** (Remez) are about 3 % shorter at 200 dB and 5 % at 120 dB with equal errors in both bands. They save more only if the passband may be less exact, and that puts [a faint pair of echoes](../research/dsp/02-fir-design-long-filters/optimal-design-methods.md) at both ends of the ringing. We took the formula, because anyone can check it.
 
-## The change of phase
+## Other phases
 
-**What goes wrong.** We compared taps, not loudness, and that made the difference: in ordinary 64-bit arithmetic the loudness of a converted filter looks perfect while its taps are wrong by −120 to −160 dB.
+The new phase follows from the logarithm of the loudness ([how](classic-sinc.md#the-change-of-phase)). Three choices decide how right it is:
 
-| Way | Loudness error | Taps against a wider calculation |
-| --- | --- | --- |
-| 64 bits, lift 20 dB under the stopband | below −225 dB, `gentle-` −146 | −163 dB at 200 dB of depth, −127 at 246 |
-| 64 bits, lift, and the logarithm smoothed by a 97-tap filter along the frequencies | below −280 dB | not known: it was checked by loudness and by counting zeros |
-| **first transform in 106 bits, lift 6 dB under the stopband** | −205 dB or better (`gentle-` −120), below 20 kHz −214 (`gentle-` −135) | −314 dB |
+- **At the output rate.** The conversion sees the taps as they run, 16 per sample from 44.1 to 705.6 kHz. A shorter grid leaves out part of the stopband, and the delay of a minimum-phase filter depends on all of it. With 4 taps per sample the treble of `balanced-minimum` at 20 kHz comes 2.7 µs less late than with 16.
+- **128 transform points per tap**, up to 2²⁰. With 16 the taps were wrong by −80 to −93 dB of the peak; every doubling takes 28 dB off the error of the loudness. The test `a_longer_transform_changes_nothing` holds the result against one eight times as long.
+- **106 bits for the first transform.** At −250 dB the rounding noise of 64 bits is as large as the signal, and the logarithm turns it into phase. A transform of 2²⁰ points in 106 bits would be slow, so it is cut into many short ones, each for its own set of frequencies.
 
-**The lift.** Largest sample outside the taps that the filter should fill, `balanced-minimum` on a grid of 8 per sample:
+**The floor.** At a zero of the stopband the logarithm is infinite, so a constant −300 dB is added in power. Its size shows in the delay: the deeper a stopband counts, the later the treble. At −300 dB five of the seven published spreads of delay from 44.1 kHz, 216 to 834 µs, are met within 0.7 µs, `closed-minimum` within 1.3 and `plateau-early-minimum` within 29 (of 979). The last would prefer −290 dB, `steep-minimum` −300; at that depth the rounding of 64-bit taps decides, and public figures cannot say more.
 
-| Lift under the stopband | 2¹⁶ points | 2¹⁸ | 2²⁰ |
-| --- | --- | --- | --- |
-| none | −73 dB | −88 | −102 |
-| 0 dB | −118 | −200 | −209 |
-| 6 dB | −139 | −175 | −203 |
-| 20 dB | −84 | −126 | −174 |
-
-Too high a lift fills the stopband, too low a one needs an endless transform. Smoothing works too, if the smoother is long enough: 63 taps damaged the passband (−177 dB), 97 did not (−290 dB).
-
-A lift can also be put into the filter itself: raise the middle tap a little, and the whole spectrum moves up until it has no zeros left. That is exact and needs no added power, but costs depth: 222 become 201 dB for `balanced-`.
-
-**The grid.** The curve is computed on 4 points per sample. For `gentle-minimum`, 2 points let sound at −94 dB come before the start; 4, 8 and 16 give −116 to −119.
-
-**How much minimum phase.** A quarter gives the published ringing of `closed-intermediate`:
+**How much minimum phase.** A quarter gives the published ringing of `closed-intermediate`, 0.6 / 1.3 ms above −60 dB before and after the main lobe, and the published energy before it, −32 dB:
 
 | Share of minimum phase | Ringing above −60 dB, before / after | Above −140 dB |
 | --- | --- | --- |
@@ -63,18 +70,18 @@ A lift can also be put into the filter itself: raise the middle tap a little, an
 | 0.34 | 0.57 / 1.40 | 1.85 / 2.57 |
 | 0.5 | 0.33 / 1.63 | 1.73 / 2.82 |
 
-The published times are 0.6 / 1.3 and 1.9 / 2.4 ms. A mixed filter never quite ends. Cut to half its length before the peak, it is wrong by −161 dB; three quarters before and seven eighths after give −207 dB or better.
+A mixed filter never quite ends. Cut to 15/16 of its length before the peak and 21/16 after it, it is wrong by less than −245 dB.
 
 **Minimum phase needs headroom.** We found this only when we pushed music through: the ringing that a linear filter spreads over both sides adds up on one side. A full-scale step reaches 127 % instead of 113 %, loud clipped noise +5.9 instead of +3.4 dB (`options -- sound`).
 
 ## Public words, checked
 
-- poly-sinc-xtr is five times as long as poly-sinc, says HQPlayer's author ([Roon forum, 2017-05-23](https://community.roonlabs.com/t/25687/18)): 564 / 120 = 4.7. poly-sinc-ext is of "roughly equal length to poly-sinc" ([manual 5.7.3](https://cdn.head-fi.org/a/12503835.pdf), filter table): 119 against 120. Both fit.
+- poly-sinc-xtr is five times as long as poly-sinc, says HQPlayer's author ([Roon forum, 2017-05-23](https://community.roonlabs.com/t/25687/18)): 577 / 117 = 4.9. poly-sinc-ext is of "roughly equal length to poly-sinc" ([manual 5.7.3](https://cdn.head-fi.org/a/12503835.pdf), filter table): 117 and 117. Both fit.
 - "Extreme roll-off and attenuation" is what the [manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, section 4.6, says of poly-sinc-xtr, and it lists xtr-short as its short version. The [Sautium atlas](https://sautium.net/hqplayer/atlas/) measured 145.5 dB at Nyquist for xtr-short. For xtr it measured 34 dB there, and 100 dB only 240 Hz further.
 - A ripple of 0.1000 dB in the atlas is the edge of the fall inside the measured band, not ripple. None of these filters ripples.
 
 ## Open
 
-- Why the published `crisp-` and `gentle-` filters have a stopband of another shape than a Kaiser window's.
-- The true depth of the published stopbands below about −165 dB, and how the published phases are made.
+- The true depth of the published stopbands below about −165 dB. For `steep-` and `deep-` this also leaves the taper open.
+- How the published phases are made. Minimum phase at the output rate gives their figures.
 - Listening comparisons, above all between the phases.

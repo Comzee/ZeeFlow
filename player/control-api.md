@@ -160,10 +160,11 @@ A host with the feature `dsp` offers more than one way to compute the sound, and
 | `filter_hires` | the filter for sources above that |
 | `shaper` | dither or noise shaper, for PCM |
 | `modulator` | what makes DSD |
-| `format` | rate and kind of what is sent, such as "PCM up to 768 kHz". The rate stays in the family of the source: 705.6 kHz for a CD |
+| `format` | rate and kind of what is sent, such as "PCM up to 768 kHz" |
+| `rate` | from which family the rate comes: the file's own (705.6 kHz for a CD), the highest of either, or one rate for all music |
 
-The `id` of a `format` begins with `dsd` exactly when DSD is sent, native or as DoP. Its `rates_hz` are then the DSD rates, 2822400 or more, and never empty unless the option is refused.
-`shaper` has no effect with DSD, and `modulator` has none with PCM, so a player can grey it out. All other ids mean nothing to a client.
+A `format` whose `id` begins with `dsd` always sends DSD, native or as DoP. Its `rates_hz` are then the DSD rates, 2822400 or more, and never empty unless the option is refused. With the `id` `follow` the music decides: PCM goes out as PCM, and DSD inside a FLAC file as DSD; `rates_hz` then has the PCM rates, and `output_rate_hz` in the status tells which it is at the moment.
+`shaper` has no effect with DSD, and `modulator` has none with PCM, so a player can grey it out; with `follow` both can count, and neither is. All other ids mean nothing to a client.
 
 A host leaves out a kind it has nothing for. Each option has a short `name`, a `summary` of what you gain and what you pay, a `cost` class, `recommended`, and:
 
@@ -177,9 +178,9 @@ A host leaves out a kind it has nothing for. Each option has a short `name`, a `
 
 `PUT` changes only the kinds you name in `choose`, all of them or none:
 
-- `"when": "next_track"` (the default): from the next track that starts. There may be a short gap before it, because the sound is made in a new way. Until then the
+- `"when": "next_track"` (the default): from the next track that starts. If the output rate and the modulator stay the same, there is no gap; otherwise a short one. Until then the
   status has the new choice with `pending: true`.
-- `"when": "now"`: the current track starts again at the place it had reached. `play_serial` stays, and paused stays paused. `position_s` jumps ahead by up to
+- `"when": "now"`: the music goes on with it. If the output rate and the modulator stay the same, it takes over without a gap; otherwise the current track starts again at the place it had reached. `play_serial` stays, and paused stays paused. `position_s` jumps ahead by up to
   0.4 s at once, because the target first plays out what it holds; no music is lost.
 - An id the host does not have is 404 `no_such_option`. One this output cannot use, alone or together with the other choices, is 409 `option_refused`, with the reason in `detail`.
 - The volume and its rules are untouched. An option that fails while it plays ends the play with `last_error` `dsp_failed`; the host never takes another one by itself.

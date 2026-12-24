@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Measures every preset at DSD64: `cargo run --release -p dsp-from-dsd --example table`. With `-- taps NAME FILE` it writes the whole filter
-//! of one preset, counted at the bit rate, as raw 64-bit floats.
+//! of one preset, counted at the bit rate, as raw 64-bit floats. With `-- rates` it prints the noise left at lower output rates.
 //!
 //! Level and ringing come from the whole filter counted at the bit rate; the noise from running two test modulators through it.
 
@@ -42,9 +42,25 @@ fn whole_filter(c: &str, n: &str) -> Vec<f64> {
     if c.is_empty() {
         return fir.taps;
     }
-    let mut spread = vec![0.0; 8 * (fir.taps.len() - 1) + 1];
-    fir.taps.iter().enumerate().for_each(|(i, t)| spread[8 * i] = *t);
-    if spread.len() > 200_000 { spread } else { design::convolve(&spread, &bits::byte_stage_taps()) }
+    let front = bits::front_taps(conversion(c).unwrap());
+    let mut whole = vec![0.0; 8 * (fir.taps.len() - 1) + front.len()];
+    for (i, tap) in fir.taps.iter().enumerate() {
+        whole[8 * i..].iter_mut().zip(&front).for_each(|(sum, t)| *sum += tap * t);
+    }
+    whole
+}
+
+/// Noise from 20 kHz to half the output rate, for the steepest and the gentlest of the common choices.
+fn by_output_rate(dsd: &[Vec<u8>]) {
+    println!("{:10} {:>24} {:>24}", "output Hz", "dsd-sacd-50k, 5th / 7th", "dsd-matched, 5th / 7th");
+    for output_hz in [44_100, 88_200, 176_400] {
+        let left = ["dsd-sacd-50k", "dsd-matched"].map(|name| dsd.iter().map(|d| {
+            let (mut converter, mut pcm) = (DsdToPcm::new(&Settings { output_hz: Some(output_hz), ..Preset::from_name(name).unwrap().settings(2_822_400) }).unwrap(), vec![]);
+            converter.process(d, &mut pcm);
+            noise(&pcm, output_hz as f64, 20e3, 0.5 * output_hz as f64)
+        }).collect::<Vec<_>>());
+        println!("{output_hz:10} {:>24} {:>24}", format!("{:.1} / {:.1}", left[0][0], left[0][1]), format!("{:.1} / {:.1}", left[1][0], left[1][1]));
+    }
 }
 
 fn main() {
@@ -54,10 +70,14 @@ fn main() {
         let bytes: Vec<u8> = whole_filter(p.conversion, p.noise).iter().flat_map(|t| t.to_le_bytes()).collect();
         return std::fs::write(file, bytes).expect("the file cannot be written");
     }
-    let make = |c: &str, n: &str, dsd_hz: u32| DsdToPcm::new(&Settings { dsd_hz, output_hz: None, conversion: conversion(c), noise: noise_filter(n), gain_6db: false }).unwrap();
     let dsd = [5, 7].map(|order| common::sine_dsd(order, 1.0 / 2822.4, 0.5, 600_000));
+    if args.first().is_some_and(|a| a == "rates") {
+        return by_output_rate(&dsd);
+    }
     println!("{:22} {:>7} {:>7} {:>12} {:>7} {:>7} {:>7} {:>8} {:>6} {:>6} {:>6}", "", "20 kHz", "-3 dB", "ringing us", "over %", "5th", "7th", "ns/sample", "DSD64", "DSD256", "DSD1024");
-    for Preset { name, conversion: c, noise: n, .. } in PRESETS {
+    for p in PRESETS {
+        let Preset { name, conversion: c, noise: n, .. } = p;
+        let make = |dsd_hz: u32| DsdToPcm::new(&p.settings(dsd_hz)).unwrap();
         let taps = whole_filter(c, n);
         let gain = |hz: f64| {
             let (re, im) = taps.iter().enumerate().fold((0.0, 0.0), |(r, i), (k, t)| { let (s, c) = (std::f64::consts::TAU * hz * k as f64 / DSD).sin_cos(); (r + t * c, i + t * s) });
@@ -71,13 +91,13 @@ fn main() {
         let (first, last) = (taps.iter().position(loud).unwrap() as f64, taps.iter().rposition(loud).unwrap() as f64);
         let over = taps.iter().scan(0.0, |s, t| { *s += t; Some(*s) }).fold(0.0, f64::max) - 1.0;
         let left: Vec<f64> = dsd.iter().map(|d| {
-            let (mut converter, mut pcm) = (make(c, n, 2_822_400), vec![]);
+            let (mut converter, mut pcm) = (make(2_822_400), vec![]);
             converter.process(d, &mut pcm);
             noise(&pcm, if c.is_empty() { DSD } else { DSD / 16.0 }, 20e3, 88.2e3)
         }).collect();
         let mut out = Vec::with_capacity(6_000_000);
         let ns: Vec<f64> = [1, 4, 16].iter().map(|m| {
-            let mut converter = make(c, n, 2_822_400 * m);
+            let mut converter = make(2_822_400 * m);
             (0..5).map(|_| { out.clear(); let t = Instant::now(); dsd[0].chunks(4096).for_each(|p| converter.process(p, &mut out)); t.elapsed().as_nanos() as f64 / (8 * dsd[0].len()) as f64 }).fold(f64::MAX, f64::min)
         }).collect();
         let share = |i: usize, m: f64| 100.0 * ns[i] * DSD * m * 1e-9;

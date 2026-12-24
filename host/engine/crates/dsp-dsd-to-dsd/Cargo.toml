@@ -11,6 +11,7 @@ publish = false
 dsp-api = { path = "../dsp-api" }
 dsp-convolver = { path = "../dsp-convolver" }
 dsp-from-dsd = { path = "../dsp-from-dsd" }
+dsp-seam = { path = "../dsp-seam" }
 num-complex = "0.4"
 
 [dev-dependencies]

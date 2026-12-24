@@ -132,3 +132,28 @@ fn dop_over_two_wires() {
     assert_eq!(reader.push(&[0], &mut out), DopFrame::Pcm);
     assert_eq!(reader.push(&[], &mut out), DopFrame::Pcm);
 }
+
+// SOURCE: own | docs/dsp/from-dsd-notes.md "Checks". Extra DSF metadata following an inconsistent sample count.
+#[test]
+fn dsf_stops_at_the_end_of_the_data_chunk() {
+    let audio = music(2, 4096);
+    let mut file = dsf(&audio, 1);
+    file.extend([255; 8192]);
+    let size = file.len() as u64;
+    file[12..20].copy_from_slice(&size.to_le_bytes());
+    file[64..72].copy_from_slice(&(8192u64 * 8).to_le_bytes());
+    assert_eq!(read_all(file).unwrap().1, audio);
+}
+
+// SOURCE: own | docs/dsp/from-dsd-notes.md "Checks". A newly connected channel needs a full run of its own.
+#[test]
+fn dop_counts_markers_on_all_current_channels() {
+    let mut reader = DopReader::default();
+    let mut out = vec![Vec::with_capacity(4); 2];
+    for (i, frame) in dop(&music(2, 128), [5, 250], 0).iter().enumerate() {
+        let n = if i < 31 { 1 } else { 2 };
+        let expected = if i < 62 { DopFrame::Pcm } else { DopFrame::Dsd };
+        assert_eq!(reader.push(&frame[..n], &mut out), expected);
+    }
+    assert_eq!(reader.push(&[0x0500_0000; 2], &mut []), DopFrame::Pcm);
+}

@@ -16,6 +16,7 @@
 //! fails, nothing is done) or wholly after it (and overrides it).
 
 use crate::audio::FRAME_WORDS;
+use crate::chain::Music;
 use crate::choice::Parts;
 use crate::ring::{Kind, Ring};
 use engine_control::engine::{Format, Item, ItemId, PlayError};
@@ -47,8 +48,16 @@ pub(crate) struct TrackMeta {
     /// The play serial while this track is heard.
     pub play_serial: u64,
     pub format: Format,
+    /// Its frames carry DSD.
+    pub dop: bool,
     pub duration_s: f64,
     pub progress: Arc<Progress>,
+}
+
+impl TrackMeta {
+    pub fn music(&self) -> Music {
+        Music { hz: self.format.rate_hz, dop: self.dop }
+    }
 }
 
 /// What the control side knows and shows.
@@ -81,6 +90,8 @@ pub(crate) struct Model {
     /// Each output's DSP as it is chosen now, and the one the running play was made with.
     pub parts: Vec<Arc<Parts>>,
     pub playing: Option<Arc<Parts>>,
+    /// The new choice is for the music that plays, in the stream that runs.
+    pub apply_now: bool,
     /// The output whose profile is loaded, as an index into the configured list.
     pub profile: usize,
     /// The level asked for, and the gain the volume applies to the block being made (while a play runs).
@@ -127,10 +138,10 @@ impl Far {
 }
 
 impl Model {
-    /// The running play was made with a choice that would sound different now.
+    /// The running play was made with a choice that would sound different now, for what is heard or for the track behind it in the ring.
     pub fn outdated(&self) -> bool {
-        let (Some(p), Some(t)) = (&self.playing, self.tracks.first()) else { return false };
-        p.choice.at(t.format.rate_hz) != self.parts[self.profile].choice.at(t.format.rate_hz)
+        let Some(p) = &self.playing else { return false };
+        self.tracks.iter().any(|t| !p.same_for(&self.parts[self.profile], t.music()))
     }
 
     /// The row the loader is at. Its list is `items`, row for row: both change under one hold of the model.
@@ -164,8 +175,30 @@ pub(crate) struct Endpoint {
 
 /// Longest wait for the target's next request, to refuse it. After 2 s without one the sender closes the connection by itself.
 const CUT_WAIT: Duration = Duration::from_millis(2500);
+/// And to turn the music down in it: a target asks for a tenth of a second at a time.
+// SOURCE: own | that tenth and a fifth more; chosen, not measured. Past it the stream is cut as before
+const FADE_WAIT: Duration = Duration::from_millis(120);
+
+/// The listener stops music in PCM: the output's callback turns its next words down to nothing, and then ends the stream.
+pub(crate) mod leaving {
+    pub const NO: u32 = 0;
+    pub const ASKED: u32 = 1;
+    pub const DONE: u32 = 2;
+}
 
 impl Endpoint {
+    /// Turns the music down before the stream is ended or another one begins.
+    pub fn fade_out(&self, sh: &Shared) {
+        if !self.streaming || self.preload || sh.fade_words.load(Relaxed) == 0 {
+            return;
+        }
+        sh.leaving.store(leaving::ASKED, Release);
+        let began = Instant::now();
+        while sh.leaving.load(Acquire) == leaving::ASKED && self.out.status().is_ok_and(|s| s.state == engine_sender::State::Started) && began.elapsed() < FADE_WAIT {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     /// Ends the stream. The target plays out what it has, some tenths of a second. One that preloads would only begin to play then, so there
     /// the stream is cut: v1 calls it the emergency stop.
     pub fn end(&mut self, sh: &Shared) {
@@ -183,6 +216,7 @@ impl Endpoint {
         // A stop that fails leaves the stream as it was; the callback drops the old epoch's blocks by itself.
         self.streaming = self.streaming && self.out.stop().is_err();
         sh.cut.store(false, Release);
+        sh.leaving.store(leaving::NO, Release);
     }
 }
 
@@ -214,6 +248,8 @@ pub(crate) struct Shared {
     pub ring: Ring,
     /// The format of the running stream (`engine_sender::Format` code): silence is not the same in each.
     pub format: AtomicU32,
+    /// Words in which the callback turns it down before a stop. None in DSD: once made, that cannot be turned down.
+    pub fade_words: AtomicU32,
     pub counters: Counters,
     pub model: Mutex<Model>,
     /// The ring's count behind the last word the callback handed out.
@@ -224,6 +260,8 @@ pub(crate) struct Shared {
     pub heard: AtomicU64,
     /// The next pull refuses, which ends the connection without the end mark.
     pub cut: AtomicBool,
+    /// How far the turning down before a stop is: [`leaving`].
+    pub leaving: AtomicU32,
     /// The runs of frames in the ring, newest last, pruned behind what is being heard.
     pub hist: Mutex<VecDeque<Hist>>,
     /// Signalled when the worker has finished a command.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Quasi-linear model of a one-bit loop, and the pipe to examples/fit_bench.rs. Used by fit.py."""
+"""Quasi-linear model of a one-bit loop, and the pipe to examples/fit_bench.rs. Used by fit.py and row.py."""
 import os,subprocess, numpy as np
 from scipy.special import erfinv
 G=np.r_[np.geomspace(1e-3,0.05,60),np.linspace(0.06,np.pi,440)]      # rad/sample
@@ -27,12 +27,9 @@ def normalise(P,Z):
     return Z+k*(P-Z)
 class Bench:
     def __init__(s): s.p=subprocess.Popen([os.environ['BENCH']],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
-    def ask(s,cmd,fs,dither,th,steps,*args):
-        """steps: list of (level, poles as a complex array)"""
-        w=[fs,dither,len(th),*th,len(steps)]
-        for lev,p in steps:
-            p=np.asarray(p,complex); c=[v for v in p if v.imag>1e-12]; r=[v.real for v in p if abs(v.imag)<=1e-12]
-            assert len(r)==1; w+=[lev,r[0]]
-            for i in range(3): w+=[c[i].real,c[i].imag] if i<len(c) else [0,0]
+    def ask(s,cmd,fs,dither,th,poles,calm,*args):
+        """dither: for quiet and for loud music; poles: complex array for quiet music; calm: the row of factors for louder music, [1] for one loop at all levels"""
+        p=np.asarray(poles,complex); c=[v for v in p if v.imag>1e-12]; r=[v.real for v in p if abs(v.imag)<=1e-12]; assert len(r)==1
+        w=[fs,*dither,len(th),*th,r[0]]+[x for i in range(3) for x in ((c[i].real,c[i].imag) if i<len(c) else (0,0))]+[len(calm),*calm]
         s.p.stdin.write(cmd+' '+' '.join('%.17g'%x for x in [*w,*args])+'\n'); s.p.stdin.flush()
         return np.array([float(x) for x in s.p.stdout.readline().split()])

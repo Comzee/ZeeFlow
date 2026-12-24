@@ -69,6 +69,19 @@ fn the_peaks_of_a_long_response_are_found() {
 }
 
 /// Gain that makes up for a filter must not go out when the filter is switched off.
+/// A file that ends while it still rings has peaks as narrow as one over its length: between two bins of a transform twice as long
+/// they stand 0.9 dB higher than at either.
+#[test]
+fn the_peak_of_a_file_cut_short_is_found() {
+    let n = 1 << 15;
+    let taps: Vec<f64> = (0..n).map(|i| (std::f64::consts::TAU * 3000.25 / n as f64 * i as f64).cos() * 4.0 / n as f64).collect();
+    let mut s = setup("pipe in0 > out0\npipe in1 > out1");
+    s.pipes[0].stages.push(dsp_tone::setup::Stage::Response(std::sync::Arc::new(dsp_tone::ir::Ir { rate: 48_000, taps, lead: 0 })));
+    let m = Matrix::new(&s, 48_000, 2, 2, 0.0).unwrap();
+    let [found, straight] = m.headroom().reach_db[..] else { panic!() };
+    assert!((found - db(2.0)).abs() < 0.001 && straight.abs() < 1e-9, "{found}, and {straight} beside it");
+}
+
 #[test]
 fn bypass_is_never_louder_than_full_scale() {
     let mut m = Matrix::new(&setup("pipe in0 > gain 12dB > lshelf f=300 g=-12 > hshelf f=300 g=-12 > out0\npipe in1 > out1"), 48_000, 2, 2, 0.0).unwrap();
@@ -79,6 +92,36 @@ fn bypass_is_never_louder_than_full_scale() {
 }
 
 const APART: &str = "options fir=linear prering=5ms\npipe in0 > peak f=100 q=1 g=5 > out0\npipe in1 > gain -1 > out1\nlevel out0 distance=2m gain=1dB\nlevel out1 distance=2.2m\n";
+
+/// `trim=peaks`: not even the signal made to hit every sample of the response can pass full scale, and it just reaches it.
+#[test]
+fn no_signal_passes_full_scale_with_trim_peaks() {
+    let eq = "lshelf f=100 q=0.7 g=6 > peak f=3000 q=2 g=-5 > hshelf f=9000 g=3";
+    for (what, text) in [
+        ("apart", format!("pipe in0 > {eq} > out0\npipe in1 > {eq} > delay 1ms > out1")),
+        ("as FIR", format!("options fir=linear\npipe in0 > {eq} > out0\npipe in1 > out1")),
+        ("middle and side", "pipe 0.5*in0 + 0.5*in1 > lshelf f=80 g=3 > out0 + out1\npipe 0.5*in0 - 0.5*in1 > out0 - out1".to_string()),
+        ("cross-feed", "pipe in0 > out0\npipe in1 > out1\ncrossfeed out0 out1 middle=kept".to_string()),
+    ] {
+        let mut m = Matrix::new(&setup(&format!("options trim=peaks\n{text}")), 44_100, 2, 2, 0.0).unwrap();
+        let n = 30_000;
+        let answers: Vec<Vec<f64>> = (0..2).map(|ch| {
+            let mut x = [vec![0.0; n], vec![0.0; n]];
+            x[ch][0] = 1.0;
+            m.reset();
+            let [a, b] = &mut x;
+            m.process_in_place(&mut [a, b]);
+            x[0].clone()
+        }).collect();
+        // Every sample has the sign that pushes the last output of the left channel further up.
+        let [mut l, mut r] = [0, 1].map(|ch| (0..n).map(|i| 1f64.copysign(answers[ch][n - 1 - i])).collect::<Vec<f64>>());
+        m.reset();
+        m.process_in_place(&mut [&mut l, &mut r]);
+        let top = l.iter().chain(&r).fold(0.0, |a: f64, v| a.max(v.abs()));
+        println!("{what}: trim {:.2} dB, the worst signal reaches {:+.4} dB", m.headroom().trim_db, db(top));
+        assert!(db(top) < 1e-4 && db(l[n - 1]) > -2.0);
+    }
+}
 
 #[test]
 fn one_channel_at_a_time_is_the_same_as_both() {
@@ -147,6 +190,58 @@ fn a_setup_that_mixes_channels_is_one_part_for_both() {
     std::fs::write(&file, "loudness out0 out1").unwrap();
     assert!(register(&mut r, &[("loud", &file)]).unwrap_err().0.contains("volume"));
     assert!(all_channels(&setup("pipe in0 + in1 > out0"), 48_000, 2).err().unwrap().0.contains("silent"));
+}
+
+/// 5.1 to stereo is a setup of six channels, four of which end up silent on purpose.
+#[test]
+fn a_mixdown_is_a_part_for_all_its_channels() {
+    let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR")).join("mixdown");
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("mixdown.tone");
+    std::fs::write(&file, "pipe -7.8dB*in0 - -2.6dB*in3 > out0\npipe -7.8dB*in1 > out1\npipe -12.6dB*in2 > out0 + out1\npipe -13.8dB*in4 > out0\npipe -13.8dB*in5 > out1").unwrap();
+    let mut r = Registry::new();
+    register(&mut r, &[("stereo", &file)]).unwrap();
+    let summary = &r.about(Kind::Process, "stereo").unwrap().summary;
+    assert!(summary.contains("For 6 channels") && summary.contains("Silent: out2, out3, out4, out5"), "{summary}");
+    let make = r.linked_process("stereo").unwrap();
+    assert!(make(&dsp_api::registry::Setup { rate_hz: 48_000, bits: 32, channels: 2 }).is_none(), "not for a stereo track");
+    let mut part = make(&dsp_api::registry::Setup { rate_hz: 48_000, bits: 32, channels: 6 }).unwrap();
+    let mut x: Vec<Vec<f64>> = (0..6).map(|c| (0..100).map(|i| (i == 10 * c) as u8 as f64).collect()).collect();
+    part.process(&mut x.iter_mut().map(|v| &mut v[..]).collect::<Vec<_>>());
+    assert!((db(x[1][20]) - db(x[1][10]) + 12.6 - 7.8).abs() < 1e-9 && x[0][30] < 0.0 && x[0][10] == 0.0);
+    assert!(x[2..].iter().flatten().all(|v| *v == 0.0));
+}
+
+#[test]
+fn the_test_tone_is_pink_and_takes_turns() {
+    for rate in [44_100u32, 192_000] {
+        let play = |text: &str, seconds: usize, block: usize| {
+            let mut stage = dsp_tone::output::OutputStage::new(&setup(text), rate, 2).unwrap();
+            let mut x = [vec![0.7; seconds * rate as usize], vec![0.0; seconds * rate as usize]];
+            let [a, b] = &mut x;
+            a.chunks_mut(block).zip(b.chunks_mut(block)).for_each(|(a, b)| stage.process(&mut [a, b]));
+            x
+        };
+        let both = play("testtone level=-30dB\nlevel out1 gain=-3dB", 12, 1024);
+        let tail = |ch: usize| rms_db(both[ch][2 * rate as usize..].iter().copied());
+        println!("{rate}: {:.2} and {:.2} dB", tail(0), tail(1));
+        assert!((tail(0) + 30.0).abs() < 0.3 && (tail(0) - tail(1) - 3.0).abs() < 1e-9, "the same noise, at the levels that are to be set");
+        assert!(both[0][..rate as usize / 100].iter().all(|v| v.abs() < 1e-6), "it comes up slowly");
+        // Equal power in every octave: 125 Hz against 4 kHz, by a band-pass.
+        let octave = |hz: f64| {
+            let s = dsp_tone::section::Section::new(dsp_tone::section::Kind::BandPass, hz, dsp_tone::section::Width::Octaves(1.0), 0.0).unwrap();
+            let mut y = both[0].clone();
+            dsp_tone::biquad::Cascade::new(s.design(rate as f64, dsp_tone::section::Curve::Analog).unwrap()).process(&mut y);
+            rms_db(y[2 * rate as usize..].iter().copied())
+        };
+        assert!((octave(125.0) - octave(4000.0)).abs() < 0.7, "{} {}", octave(125.0), octave(4000.0));
+        let turns = play("testtone level=-30dB each=1s", 4, 997);
+        assert!(turns == play("testtone level=-30dB each=1s", 4, 4096), "blocks do not matter");
+        for (second, piece) in (0..4).zip(turns[0].chunks(rate as usize).zip(turns[1].chunks(rate as usize))) {
+            let silent = |x: &[f64]| x.iter().all(|v| *v == 0.0);
+            assert!(silent(piece.0) == (second % 2 == 1) && silent(piece.1) == (second % 2 == 0), "second {second}");
+        }
+    }
 }
 
 /// A removed boost would give back its trim, at the volume of the moment and without a word: the files count once.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! One-bit delta-sigma modulators for DSD256 and up that decide two, four or eight bits at a time, so that the number of edges in the stream stays constant.
+//! One-bit delta-sigma modulators for DSD256 and up that decide two, four or eight bits at a time, to control the number of edges in the stream.
 //!
 //! ```
 //! let spec = dsp_dsd_words::by_name("seven-pulse").unwrap();
@@ -153,9 +153,10 @@ fn about(spec: &'static Spec) -> About {
             Cost::Medium,
         ),
         "seven-double-deep" => ("two-bit words, deep", "About 10 dB less noise in the audio band than without deep; 25 to 45 dB more from 50 to 100 kHz.", 5.1, Cost::Medium),
+        // SOURCE: own | docs/dsp/dsd-words-notes.md "The writers", finite edge debt
         "seven-steady" => (
             "steady two-bit words",
-            "One edge for every two bits, whatever the music: unequal edges do about 20 dB less harm than with an ordinary modulator. Quiet up to 100 kHz at DSD512, peaks to +3 dBFS.",
+            "Aims at one edge per two bits. Unequal edges do about 20 dB less harm than with an ordinary modulator. Quiet up to 100 kHz at DSD512, peaks to +3 dBFS.",
             6.6,
             Cost::Medium,
         ),

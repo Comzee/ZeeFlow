@@ -21,8 +21,11 @@ use crate::dither::Dither;
 //         (cited in docs/research/dsp/06-dither-noise-shaping/noise-shaping-theory-and-limits.md section 8)
 pub struct Requantiser<D, const N: usize> {
     bits: u32,
+    carry: i8,
+    restore: bool,
     full_scale: f64,
-    start: State<D, N>,
+    // SOURCE: own | reset only needs the initial generator. Filter coefficients never change and memories start at zero.
+    start: D,
     now: State<D, N>,
 }
 
@@ -34,9 +37,11 @@ struct State<D, const N: usize> {
 }
 
 impl<D: Dither + 'static, const N: usize> Requantiser<D, N> {
-    pub(crate) fn boxed(bits: u32, dither: D, filter: [Section; N]) -> Box<dyn Quantiser> {
+    pub(crate) fn boxed(bits: u32, rate_hz: u32, dither: D, filter: [Section; N]) -> Box<dyn Quantiser> {
         let start = State { dither, filter, memory: [[0.0; 2]; N] };
-        Box::new(Requantiser { bits, full_scale: (1u64 << (bits - 1)) as f64, start, now: start })
+        // SOURCE: own | docs/dsp/dither-notes.md "Clipped crests". At lower rates little is gained in the audio band.
+        let restore = N > 0 && rate_hz >= 176_400;
+        Box::new(Requantiser { bits, carry: 0, restore, full_scale: (1u64 << (bits - 1)) as f64, start: dither, now: start })
     }
 }
 
@@ -63,6 +68,7 @@ impl<D, const N: usize> State<D, N> {
 
 impl<D: Dither, const N: usize> Quantiser for Requantiser<D, N> {
     fn process(&mut self, input: &[f64], output: &mut [i32]) {
+        let mut carry = self.carry;
         let mut state = self.now; // a local copy stays in registers
         for (&x, out) in input.iter().zip(output) {
             // SOURCE: own | NaN counts as silence, anything beyond full scale as full scale
@@ -71,13 +77,28 @@ impl<D: Dither, const N: usize> Quantiser for Requantiser<D, N> {
             let word = round(x + owed + state.dither.next());
             state.push(word - x - owed);
             // SOURCE: own | docs/dsp/dither.md "The loop": clip only the output, so that the loop never winds up
-            *out = (word.clamp(-self.full_scale, self.full_scale - 1.0) as i32) << (32 - self.bits);
+            // SOURCE: own | docs/dsp/dither-notes.md "Clipped crests". Return at most four lost steps on the same crest.
+            let mut wanted = word;
+            if N > 0 && carry != 0 {
+                let adjusted = word + carry as f64;
+                if x.abs() >= 0.5 * self.full_scale && x * carry as f64 > 0.0 && (adjusted - x).abs() <= 16.5 {
+                    wanted = adjusted;
+                }
+            }
+            let clipped = wanted.clamp(-self.full_scale, self.full_scale - 1.0);
+            if N > 0 {
+                carry = if clipped != wanted && self.restore { ((wanted - clipped) as i8).clamp(-4, 4) } else { 0 };
+            }
+            *out = (clipped as i32) << (32 - self.bits);
         }
+        self.carry = carry;
         self.now = state;
     }
 
     fn reset(&mut self) {
-        self.now = self.start;
+        self.carry = 0;
+        self.now.dither = self.start;
+        self.now.memory = [[0.0; 2]; N];
     }
 
     fn bits(&self) -> u32 {

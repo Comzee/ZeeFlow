@@ -1,30 +1,32 @@
 // SPDX-License-Identifier: MIT
-//! Half-band filters for any pair of rates: a sinc that cuts at the lower Nyquist frequency, times a Kaiser window.
+//! Half-band filters for any pair of rates: a sinc that cuts at the lower Nyquist frequency, under a taper.
 
 use crate::MOST_TAPS;
 use dsp_api::{Fir, FirDesign, Phase};
-use dsp_fir_tools::exact::{bessel_i0, ratio, sinc};
+use dsp_classic_sinc::low_pass::{self, Taper};
+use dsp_classic_sinc::{BITS_16, BITS_20, BITS_24, BITS_32};
+use dsp_fir_tools::exact::{ratio, sum};
 use dsp_fir_tools::stages;
 
-/// A half-band design. The kernel spans `2 * half_width` samples of the lower of the two rates.
+/// A half-band design.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HalfBand {
     pub name: &'static str,
-    /// Samples of the lower rate on each side of the centre.
-    pub half_width: u32,
-    /// Shape of the Kaiser window. More puts the images deeper and makes the edge less steep.
-    pub beta: f64,
+    /// Length in samples of the lower of the two rates.
+    pub length: u32,
+    pub taper: Taper,
 }
 
-/// The five lengths, named by their length in samples of the lower rate. Their windows are 100, 133, 158, 192 and 203 dB deep.
-// SOURCE: own | design/half_band_choice.py: chosen to meet the figures of the Sautium HQPlayer atlas v1 (2026), https://sautium.net/hqplayer/atlas/ , CC BY 4.0; it prints the betas
-// SOURCE: public | the 192 dB: J. Laako, 2017-05-23, https://community.roonlabs.com/t/25687/18 ("excess of 32-bit PCM resolution (> -192 dB)")
+/// Five lengths. Four of them are as deep as words of 16, 20, 24 and 32 bits; the names keep the numbers they had before the
+/// lengths were settled to one sample.
+// SOURCE: own | docs/dsp/short-notes.md "Half-bands": length and depth give the edges, the decay and the stopband published by
+// Sautium, HQPlayer atlas v1 (2026), CC BY 4.0, https://sautium.net/hqplayer/atlas/
 pub const HALF_BANDS: [HalfBand; 5] = [
-    HalfBand { name: "half-band-34", half_width: 17, beta: 10.129 },
-    HalfBand { name: "half-band-64", half_width: 32, beta: 13.775 },
-    HalfBand { name: "half-band-128", half_width: 64, beta: 16.561 },
-    HalfBand { name: "half-band-248", half_width: 124, beta: 20.372 },
-    HalfBand { name: "half-band-256", half_width: 128, beta: 21.609 },
+    HalfBand { name: "half-band-34", length: 35, taper: BITS_16 },
+    HalfBand { name: "half-band-64", length: 63, taper: BITS_20 },
+    HalfBand { name: "half-band-128", length: 127, taper: BITS_24 },
+    HalfBand { name: "half-band-248", length: 255, taper: Taper::Kaiser(21.98) },
+    HalfBand { name: "half-band-256", length: 255, taper: BITS_32 },
 ];
 
 impl HalfBand {
@@ -43,37 +45,28 @@ impl FirDesign for HalfBand {
     fn design(&self, source_hz: u32, output_hz: u32) -> Option<Fir> {
         let (up, down) = ratio(source_hz, output_hz)?;
         // Taps per sample of the lower rate. Upsampling and downsampling differ only in the gain.
-        let step = up.max(down) as u64;
-        let span = self.half_width as u64 * step;
-        if span == 0 || 2 * span > MOST_TAPS {
+        let step = up.max(down);
+        if step == 1 {
+            return Some(Fir { name: self.name, up, down, taps: vec![1.0], centre: 0.0, phase: Phase::Linear }); // every other tap is zero
+        }
+        let count = self.length as u64 * step as u64;
+        if count > MOST_TAPS {
             return None;
         }
-        let reach = if step == 1 { 0 } else { span - 1 }; // at equal rates every other tap is zero
+        // SOURCE: common | sinc zeros at whole samples make it a Nyquist (L-th band) filter (Vaidyanathan, "Multirate Systems and Filter Banks")
+        let mut fir = low_pass::linear(self.name, up, down, &low_pass::sampled(self.taper.values(count), 1.0, count, step));
 
-        // The right half, centre first.
-        // SOURCE: common | windowed-sinc design; sinc zeros at whole samples make it a Nyquist (L-th band) filter (Vaidyanathan, "Multirate Systems and Filter Banks")
-        // SOURCE: common | Kaiser window (Oppenheim and Schafer, "Discrete-Time Signal Processing")
-        let window = |n: u64| {
-            let inside = ((span - n) as f64 / span as f64) * ((span + n) as f64 / span as f64);
-            bessel_i0(self.beta * inside.sqrt()) / bessel_i0(self.beta)
-        };
-        let gain = up as f64 / step as f64;
-        let mut half: Vec<f64> = (0..=reach).map(|n| sinc(n, step) * window(n) * gain).collect();
-
-        // Each of the `up` interleaved branches makes one of the output phases. Give each a sum of exactly 1, so that a
-        // constant input has no image at all. The branch that returns the source samples already is a single 1.
+        // Every step-th tap from the middle one returns the source samples: a single 1 (upwards). The others share one gain, so
+        // that the level is exact and the images stay where the taper puts them; a gain for each output phase, which would take
+        // away the images of a constant input, raises all other images by up to 5 dB.
         // SOURCE: own | docs/dsp/short-notes.md "Half-bands"
-        let up_us = up as usize;
-        let mut one_side = vec![0.0; up_us];
-        for (n, h) in half.iter().enumerate().skip(1).rev() {
-            one_side[n % up_us] += h;
+        let (middle, step) = (fir.centre as usize, step as usize);
+        let kept = |n: usize| n % step == middle % step;
+        let share = up as f64 / step as f64;
+        let gain = (up as f64 - share) / sum(fir.taps.iter().enumerate().filter(|t| !kept(t.0)).map(|t| *t.1));
+        for (n, h) in fir.taps.iter_mut().enumerate() {
+            *h = if n == middle { share } else if kept(n) { 0.0 } else { *h * gain };
         }
-        let sums: Vec<f64> = (0..up_us)
-            .map(|r| one_side[r] + one_side[(up_us - r) % up_us] + if r == 0 { half[0] } else { 0.0 })
-            .collect();
-        half.iter_mut().enumerate().for_each(|(n, h)| *h /= sums[n % up_us]);
-
-        let taps = half.iter().skip(1).rev().chain(&half).copied().collect();
-        Some(Fir { name: self.name, up, down, taps, centre: reach as f64, phase: Phase::Linear })
+        Some(fir)
     }
 }

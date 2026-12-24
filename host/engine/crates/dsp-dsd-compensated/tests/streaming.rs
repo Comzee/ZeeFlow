@@ -2,7 +2,7 @@
 //! What a player needs: any block size, reset, bad input, recovery, no allocation.
 
 use dsp_api::Modulator;
-use dsp_dsd_compensated::{CATALOGUE, Tuning, delay, design::{Loop, zero_angles}, modulator};
+use dsp_dsd_compensated::{CATALOGUE, Shape, Tuning, delay, design::{Loop, zero_angles}, modulator};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
@@ -72,9 +72,13 @@ fn bad_input_is_survived_and_forgotten() {
 #[test]
 fn a_loop_that_loses_lock_finds_it_again() {
     // a strength far too high for the range, so that the loop falls over again and again while the input is large
-    for (order, paths) in [(5, 1), (5, 2), (5, 4), (5, 8), (7, 1), (7, 2), (7, 4), (7, 8)] {
+    let designed = [(5, 1), (5, 2), (5, 4), (5, 8), (7, 1), (7, 2), (7, 4), (7, 8)].map(|(order, paths)| {
         let filter = Loop::design(&zero_angles(order, 0.005), 2.6, 0.5);
-        let t = Tuning { filter, curve: [0.0; 4], dither: 0.1, dither_slope: 0.0, range: 1.0 };
+        (order, paths, Tuning { filter, curve: [0.0; 4], dither: 0.1, dither_slope: 0.0, range: 1.0, lost: 3.0 })
+    });
+    // and those with a shape from a table and their higher restart limit, let in far more than they can hold
+    let placed = CATALOGUE.iter().filter(|s| matches!(s.shape, Shape::Placed { .. })).map(|s| (s.order, s.paths, Tuning { range: 1.0, ..s.tune(11_289_600).unwrap() }));
+    for (order, paths, t) in designed.into_iter().chain(placed) {
         let mut m = modulator(&t, paths, 1);
         let mut input = tone(1 << 16, 0.2);
         input[..20_000].copy_from_slice(&tone(20_000, 1.98));
@@ -115,5 +119,21 @@ fn every_modulator_is_registered_with_its_text() {
             for m in made.iter().flatten() { assert_eq!(m.delay(), delay(s.paths), "{}", s.name); }
             assert_eq!(made.map(|m| m.len()), offers(rate_hz, rate_hz).then_some(2), "{} at {rate_hz}", s.name);
         }
+    }
+}
+
+/// The listener's text says how far one core per channel goes, and the measured time in the same list agrees.
+#[test]
+fn the_text_says_what_the_highest_rates_need() {
+    use dsp_api::{Kind, Registry};
+    let mut r = Registry::new();
+    dsp_dsd_compensated::register(&mut r);
+    for s in &CATALOGUE {
+        let about = r.about(Kind::Modulator, s.name).unwrap();
+        let cores = |times: u32| about.ns_per_sample.unwrap() as f64 * 1e-9 * 48e3 * times as f64;
+        let reach = [2048, 1024, 512].into_iter().find(|&times| cores(times) < 1.0).unwrap();
+        let says = if reach == 2048 { "DSD2048.".to_string() } else { format!("DSD{reach}; ") };
+        assert!(about.summary.contains("One core per channel is ") && about.summary.contains(&says), "{}: {}", s.name, about.summary);
+        assert_eq!(about.summary.contains("DSD2048 need"), reach < 2048, "{}: {}", s.name, about.summary);
     }
 }

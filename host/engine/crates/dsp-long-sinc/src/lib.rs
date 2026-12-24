@@ -9,7 +9,6 @@
 use std::sync::Arc;
 use dsp_api::{About, Cost, Fir, FirDesign, Group, Kind, Phase, Registry, registry::Convolver};
 use dsp_fir_tools::exact::{exp_neg, horner, sin_pi};
-use dsp_fir_tools::stages;
 
 /// The window, zero from the last source sample outwards.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,7 +69,7 @@ const TEXTS: [(&str, &str, &str, f32); 5] = [
 pub fn register(registry: &mut Registry, convolver: &Convolver) {
     for design in ALL {
         let convolver = convolver.clone();
-        let make = move |source, output, channels| stages::resamplers(&design.stages(source, output)?, &convolver, channels);
+        let make = move |source, output, channels| dsp_edge_sinc::playback::resamplers(&design.stages(source, output)?, &convolver, channels);
         registry.add_filter(design.name, Arc::new(make));
     }
     for (name, title, summary, ns) in TEXTS {
@@ -95,14 +94,27 @@ fn base_rate(source: u32, output: u32) -> Option<u32> {
 }
 
 impl LongSinc {
-    /// The one or two filters, in the order they run: above 16x a short second one does the rest. A filter of a fixed number
-    /// of taps stays in one piece, because its length depends on the rate it ends at.
+    /// Plan at the final rate first, even for a fixed tap count. At high rates
+    /// sample that prototype more sparsely, then interpolate the remaining phases.
+    // SOURCE: own | docs/dsp/long-sinc-notes.md "Sampling the prototype"
     pub fn stages(&self, source_hz: u32, output_hz: u32) -> Option<Vec<Fir>> {
-        base_rate(source_hz, output_hz)?;
-        match self.length {
-            Length::Fixed(_) => Some(vec![self.design(source_hz, output_hz)?]),
-            _ => stages::stages(self, source_hz, output_hz),
+        let plan = self.plan(source_hz, output_hz)?;
+        let first = match self.length {
+            Length::ConstantTime(_) => (16 * base_rate(source_hz, output_hz)? / source_hz).max(2) as u64,
+            _ => 16,
+        };
+        if plan.up <= first {
+            return Some(vec![plan.fir()]);
         }
+        // The window reaches eight sigma at each end. Allow 8.25 edge
+        // widths in the free band, and keep an even number of taps per phase.
+        let width = 16.0 * 8.25 / (std::f64::consts::PI * (1.0 - 1.0 / first as f64));
+        let per_sample = (1 + width.ceil() as u64).next_multiple_of(2);
+        let tail = LongSinc { name: "long-tail", window: Window::Gauss, length: Length::PerSourceSample(per_sample), edge: (1, 1) };
+        Some(vec![
+            Plan { up: first, ..plan }.fir(),
+            Plan { design: tail, up: plan.up / first, per_sample }.fir(),
+        ])
     }
 
     /// The filter for one rate pair, not yet computed. None if the pair is not offered.
@@ -124,15 +136,20 @@ impl FirDesign for LongSinc {
     }
 
     fn design(&self, source_hz: u32, output_hz: u32) -> Option<Fir> {
-        let plan = self.plan(source_hz, output_hz)?;
-        let (count, centre) = (plan.taps() as usize, plan.centre() as usize);
+        Some(self.plan(source_hz, output_hz)?.fir())
+    }
+}
+
+impl Plan {
+    fn fir(&self) -> Fir {
+        let (count, centre) = (self.taps() as usize, self.centre() as usize);
         let mut taps = vec![0.0; count];
         for i in centre..count {
-            let tap = plan.tap(i as u64);
+            let tap = self.tap(i as u64);
             taps[i] = tap;
             taps[2 * centre - i] = tap;
         }
-        Some(Fir { name: self.name, up: plan.up as u32, down: 1, taps, centre: centre as f64, phase: Phase::Linear })
+        Fir { name: self.design.name, up: self.up as u32, down: 1, taps, centre: centre as f64, phase: Phase::Linear }
     }
 }
 
@@ -161,7 +178,8 @@ impl Plan {
     pub fn tap(&self, i: u64) -> f64 {
         let n = i.abs_diff(self.centre());
         let span = self.up * (self.per_sample - 1); // the window covers `per_sample` points of the source, end to end
-        if 2 * n > span {
+        // SOURCE: common | integer half-span test, without doubling an arbitrary index.
+        if n > span / 2 {
             return 0.0;
         }
         let (a, b) = self.design.edge;

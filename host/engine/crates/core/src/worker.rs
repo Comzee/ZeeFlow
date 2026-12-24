@@ -8,20 +8,23 @@
 //! What goes into the ring, in this order of preference (`Worker::produce`):
 //!
 //! 1. paused: the music's next 10 ms turned down to nothing, then silence;
-//! 2. music, read from the track in RAM, running on into the next track without a seam when both have one rate;
+//! 2. music, read from the track in RAM, running on into the next track without a seam when both go out at one rate;
 //! 3. nothing yet, while the samples have not arrived but the ring still holds enough;
 //! 4. silence of the kind `Waiting`, when it does not;
 //! 5. after the last track: the end mark. The stream ends with the last sample of the music.
 
 use crate::audio::{FRAME_WORDS, lost_text};
-use crate::chain::{Chain, Helper, Made};
+use crate::chain::{Chain, FADE_S, Front, Helper, Made, Music, dop_marker};
+use crate::choice::DOP_RATES;
+use crate::design::Designer;
 use crate::ring::{BlockMeta, CAP_WORDS, Kind};
+use crate::OutputConfig;
 use crate::shared::*;
 use engine_control::engine::{Format, ItemId, PlayError, PlayErrorCode};
 use engine_loader::{LoadError, SlotView, Track};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::*};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 macro_rules! dlog {
     ($($t:tt)*) => {
@@ -36,6 +39,14 @@ const LOAD_POLL: Duration = Duration::from_millis(20);
 const STALL_POLL: Duration = Duration::from_millis(2);
 /// And at something that may take minutes.
 const HOLD_POLL: Duration = Duration::from_millis(20);
+/// What a target takes at once when a stream starts, and what it asks for at a time from then on. With less in the ring, silence goes out in the
+/// middle of the music.
+// SOURCE: own | docs/concepts/clocks-and-buffers.md "Buffers": the target keeps 300 to 400 ms ahead of the DAC and asks for 100 ms at a time
+const TAKEN_AT_ONCE_MS: u32 = 400;
+const ASKED_MS: u32 = 100;
+/// Before a stream starts, longest wait for the track behind a first one that is over already.
+// SOURCE: own | chosen, not measured: longer than a local file takes to open, short enough after "play". Past it the stream starts without the next track
+const START_WAIT: Duration = Duration::from_millis(250);
 /// Blocks per second of music.
 const BLOCKS_PER_S: u32 = 25;
 
@@ -73,7 +84,13 @@ struct Sess {
     /// Frames of a block, at the rate behind the filter.
     block: usize,
     reading: Reading,
+    /// The stream has not started: what is not there yet can be waited for without silence.
+    starting: bool,
+    /// Frames of silence still to come ahead of the music.
+    lead: usize,
     paused: bool,
+    /// In a pause the chain rests.
+    quick: bool,
     waiting: bool,
     /// The end mark is in the ring: nothing follows in this stream.
     marked: bool,
@@ -87,6 +104,11 @@ enum Pump {
     Short,
     /// There is no more music for this stream.
     End,
+}
+
+/// The words that `ms` of a stream take, never fewer, but no more than the ring can have waiting.
+fn words_in(ms: u32, frame_hz: u32) -> usize {
+    ((frame_hz as usize * ms as usize).div_ceil(1000) * FRAME_WORDS).min(CAP_WORDS * 3 / 4)
 }
 
 fn error_code(e: LoadError) -> PlayErrorCode {
@@ -105,6 +127,7 @@ pub(crate) struct Worker {
     sh: Arc<Shared>,
     settings: Settings,
     helper: Option<Helper>,
+    designer: Designer,
     mode: Mode,
     made: Made,
     samples: Vec<i32>,
@@ -116,7 +139,7 @@ pub(crate) struct Worker {
 impl Worker {
     pub fn new(sh: Arc<Shared>, settings: Settings) -> std::io::Result<Worker> {
         let helper = if settings.two_threads { Some(Helper::start()?) } else { None };
-        Ok(Worker { sh, settings, helper, mode: Mode::Idle, made: Made::default(), samples: Vec::new(), next_serial: 0, stalled: None })
+        Ok(Worker { sh, settings, helper, designer: Designer::start()?, mode: Mode::Idle, made: Made::default(), samples: Vec::new(), next_serial: 0, stalled: None })
     }
 
     pub fn run(mut self) {
@@ -210,6 +233,7 @@ impl Worker {
     /// The play is over for the worker. The stream and the ring are the control side's, or `over`'s.
     fn drop_session(&mut self) {
         lock(&self.sh.hist).clear();
+        self.designer.forget();
         self.mode = Mode::Idle;
     }
 
@@ -223,7 +247,7 @@ impl Worker {
                 {
                     // A target that preloads cannot be held: what is to begin paused goes out when it is resumed.
                     let m = lock(&self.sh.model);
-                    if m.start_paused && m.parts[m.profile].preload && self.sh.epoch.load(Acquire) == epoch {
+                    if m.start_paused && m.parts[m.profile].output.preload && self.sh.epoch.load(Acquire) == epoch {
                         self.stalled = Some(HOLD_POLL);
                         return false;
                     }
@@ -276,6 +300,7 @@ impl Worker {
             item_id: item.item_id,
             play_serial,
             format: Format { rate_hz: f.rate, bits: f.bits, channels: f.channels },
+            dop: music_of(track, &m.parts[m.profile].output)?.dop,
             duration_s: track.duration_s(),
             progress: track.progress(),
         };
@@ -291,16 +316,17 @@ impl Worker {
                 let m = lock(&self.sh.model);
                 (m.parts[m.profile].clone(), m.target_db)
             };
-            let mut chain = Chain::new(&parts, f.rate, level).map_err(|e| {
-                let too_fast = f.rate > parts.max_hz;
-                (if too_fast { PlayErrorCode::RateNotSupported } else { PlayErrorCode::DspFailed }, e)
+            let music = music_of(&track, &parts.output).unwrap_or(Music::pcm(f.rate));
+            let front = self.designer.take(&parts, music).unwrap_or_else(|| Front::make(&parts, music));
+            let mut chain = front.and_then(|front| Chain::new(front, level)).map_err(|e| {
+                (if parts.rate_for(music).is_err() { PlayErrorCode::RateNotSupported } else { PlayErrorCode::DspFailed }, e)
             })?;
             let mut m = lock(&self.sh.model);
             if self.sh.epoch.load(Acquire) != epoch {
                 self.mode = Mode::Idle;
                 return Ok(());
             }
-            if m.parts[m.profile].choice.at(f.rate) != parts.choice.at(f.rate) {
+            if !m.parts[m.profile].same_for(&parts, music) {
                 continue; // Chosen anew while this one was made.
             }
             let Some((meta, trim_db)) = Self::meta(&self.sh, &m, &track, self.next_serial, m.play_serial) else {
@@ -313,18 +339,39 @@ impl Worker {
                 chain.set_volume(m.target_db);
             }
             m.tracks = vec![meta.clone()];
-            let preload = parts.preload;
+            let preload = parts.output.preload;
             m.playing = Some(parts);
             (m.first, m.loudest_db) = (self.sh.ring.written(), chain.applied_db());
             break (chain, Reading { meta, frames: track.frames(), track: Some(track), pos, trim_db }, m.start_paused, preload);
         };
         chain.restart(reading.meta.serial, reading.pos);
-        let target = (chain.wire.frame_hz as usize / 1000 * self.settings.buffer_ms as usize * FRAME_WORDS).min(CAP_WORDS * 3 / 4);
-        self.sh.target_words.store(target, Relaxed);
+        let target = words_in(self.settings.buffer_ms, chain.wire.frame_hz);
+        self.sh.target_words.store(target.max(words_in(TAKEN_AT_ONCE_MS + ASKED_MS, chain.wire.frame_hz)), Relaxed);
         dlog!("play: {} Hz to {:?}", f.rate, chain.wire);
         let block = (chain.rate_hz / BLOCKS_PER_S) as usize;
-        self.mode = Mode::Running(Box::new(Sess { epoch, stream: 0, preload, chain, block, reading, paused, waiting: false, marked: false, failed: None }));
-        while self.wants_more() && self.produce().map_err(|e| (PlayErrorCode::DspFailed, e))? {}
+        let output = &chain.parts().output;
+        // SOURCE: public | "One second pre-playback mute to give slow update rate PLLs time to properly acquire lock": Signalyst, release notes
+        // of HQPlayer Desktop 2.8.0beta6, 2012, https://signalyst.com/hqplayer-desktop-2-8-0beta6-and-network-audio-daemon-1-2-0/
+        let lead = (chain.rate_hz as u64 * output.start_silence_ms as u64 / 1000) as usize;
+        let quick = output.quick_pause;
+        self.mode = Mode::Running(Box::new(Sess { epoch, stream: 0, preload, chain, block, reading, starting: true, lead, paused, quick, waiting: false, marked: false, failed: None }));
+        let began = Instant::now();
+        while self.wants_more() {
+            // The next track's filter as early as can be: this one may be over soon.
+            self.look_ahead().map_err(|e| (PlayErrorCode::DspFailed, e))?;
+            if self.produce().map_err(|e| (PlayErrorCode::DspFailed, e))? {
+                continue;
+            }
+            let Mode::Running(s) = &mut self.mode else { break };
+            if !s.starting || !s.waiting {
+                break;
+            }
+            if began.elapsed() < START_WAIT { std::thread::sleep(STALL_POLL) } else { (s.starting, s.waiting) = (false, false) }
+        }
+        if let Mode::Running(s) = &mut self.mode {
+            s.starting = false;
+        }
+        self.sh.target_words.store(target, Relaxed);
         self.start_stream()
     }
 
@@ -342,6 +389,8 @@ impl Worker {
         self.sh.counters.sent_db.store(lock(&self.sh.model).made_db.unwrap_or(0.0).to_bits(), Relaxed);
         // The rate is asked for once, and a refusal fails the play: never another rate.
         self.sh.format.store(wire.format.code(), Relaxed);
+        let fade_frames = if wire.format == engine_sender::Format::PcmS32 { (wire.frame_hz as f64 * FADE_S) as u32 } else { 0 };
+        self.sh.fade_words.store(fade_frames * FRAME_WORDS as u32, Relaxed);
         e.out.set_format(wire.format, wire.frame_hz).and_then(|()| e.out.start()).map_err(|er| match er {
             engine_sender::Error::Format => (PlayErrorCode::RateNotSupported, format!("the target does not take {} Hz{}", wire.rate_hz, ["", " as native DSD", " as DoP"][wire.format.code() as usize - 1])),
             engine_sender::Error::Connect => {
@@ -364,12 +413,12 @@ impl Worker {
             m.memory[profile] = None;
         }
         drop(ep);
-        if preload && self.sh.epoch.load(Acquire) == epoch {
+        if preload && !m.start_paused && m.start_s.is_none() && self.sh.epoch.load(Acquire) == epoch {
             m.output_rate_hz = Some(wire.rate_hz);
-            if !m.start_paused && m.start_s.is_none() {
-                return Ok(());
-            }
-            // Asked for while the stream started, and nothing in it can be changed: once more.
+            return Ok(());
+        }
+        if (preload || s.marked && (m.start_paused != paused || m.start_s.is_some())) && self.sh.epoch.load(Acquire) == epoch {
+            // Asked for while the stream started, and nothing in it can be changed, out of reach or with its end in the ring: once more.
             m.start_s = m.start_s.or(Some(m.begun_s));
             drop(m);
             let mut ep = lock(&self.sh.endpoint);
@@ -379,7 +428,10 @@ impl Worker {
                 }
                 let _g = self.sh.ring.lock();
                 self.sh.ring.reset();
-                lock(&self.sh.model).far = None;
+                {
+                    let mut m = lock(&self.sh.model);
+                    (m.far, m.marked) = (None, false);
+                }
                 lock(&self.sh.hist).clear();
                 self.mode = Mode::Loading { epoch };
             }
@@ -450,6 +502,10 @@ impl Worker {
             self.sh.prune_hist(&m);
             self.sh.follow(&mut m);
         }
+        if let Err(e) = self.look_ahead() {
+            self.over(Some((PlayErrorCode::DspFailed, e)));
+            return true;
+        }
         let mut progress = false;
         while matches!(&self.mode, Mode::Running(s) if !s.marked) && self.wants_more() && lock(&self.sh.model).cmds.is_empty() {
             match self.produce() {
@@ -467,6 +523,52 @@ impl Worker {
         progress
     }
 
+    /// Another choice for the music that plays, and what the next track will need: both are made while the music goes on.
+    fn look_ahead(&mut self) -> Result<(), String> {
+        let Mode::Running(s) = &mut self.mode else { return Ok(()) };
+        if s.marked {
+            return Ok(());
+        }
+        let music = s.reading.meta.music();
+        let mut m = lock(&self.sh.model);
+        let parts = m.parts[m.profile].clone();
+        if m.apply_now && self.sh.epoch.load(Acquire) == s.epoch {
+            if s.reading.pos >= s.reading.frames {
+                // Nothing is left to change it for, unless a seek goes back. `pump` has the filter for the next track made, and one is made at a time.
+                return Ok(());
+            }
+            if !s.chain.is_for(&parts, music) {
+                match self.designer.take(&parts, music) {
+                    None => {
+                        self.designer.prepare(&parts, music);
+                        self.stalled = Some(HOLD_POLL);
+                        return Ok(());
+                    }
+                    Some(front) => {
+                        let front = front?;
+                        if !s.chain.fits(&front) {
+                            // The filter came to another rate than it offers: this choice is for the next stream.
+                            m.apply_now = false;
+                            return Ok(());
+                        }
+                        s.chain.change(front, self.helper.as_ref())?;
+                    }
+                }
+            }
+            m.apply_now = false;
+            m.playing = Some(parts);
+            return Ok(());
+        }
+        if !m.awaiting {
+            if let SlotView::Ready(t) | SlotView::Streaming(t) = self.sh.loader.next() {
+                if let Some(next) = music_of(&t, &parts.output).filter(|n| !s.chain.is_for(&parts, *n)) {
+                    self.designer.prepare(&parts, next);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The stream has gone out whole. With a target that preloads the play goes on for as long as the stream lasts.
     fn plays_from_memory(&self) -> bool {
         let Mode::Running(s) = &self.mode else { return false };
@@ -481,25 +583,41 @@ impl Worker {
 
     /// Makes one block and puts it into the ring. `false`: there is nothing to make yet, look again shortly.
     fn produce(&mut self) -> Result<bool, String> {
-        let low = self.sh.ring.len_words() < self.sh.target_words.load(Relaxed) / 4;
         let helper = self.helper.as_ref();
         let Mode::Running(s) = &mut self.mode else { return Ok(false) };
+        let low = self.sh.ring.len_words() < (self.sh.target_words.load(Relaxed) / 4).max(words_in(ASKED_MS, s.chain.wire.frame_hz));
         if s.marked {
             return Ok(false);
         }
         if s.paused {
+            s.lead = 0;
             s.chain.play_out(&mut self.made, helper)?;
+            // SOURCE: public | the two ways to pause, "Quick pause": Signalyst, HQPlayer Desktop User Manual 6.3.0 (2026), section 4.2, p. 15,
+            // https://signalyst.com/hqplayer-desktop/
+            if self.made.words.is_empty() && s.quick && !s.chain.rested() {
+                s.chain.rest(&mut self.made, helper)?;
+            }
             if self.made.words.is_empty() {
-                s.chain.silence(Kind::Paused, s.block, &mut self.made, helper)?;
+                if s.quick { s.chain.pattern(s.block, &mut self.made) } else { s.chain.silence(Kind::Paused, s.block, &mut self.made, helper)? }
             }
             self.push(Kind::Paused)?;
             return Ok(true);
         }
+        if s.lead > 0 {
+            let frames = s.lead.min(s.block);
+            s.lead -= frames;
+            s.chain.silence(Kind::Idle, frames, &mut self.made, helper)?;
+            self.push(Kind::Idle)?;
+            return Ok(true);
+        }
         let mut end = false;
         while s.chain.pending() < s.block {
-            match Self::pump(&self.sh, s, &mut self.samples, &mut self.next_serial, helper)? {
+            match Self::pump(&self.sh, s, &self.designer, &mut self.samples, &mut self.next_serial, helper)? {
                 Pump::Fed => {}
-                Pump::Short => break,
+                Pump::Short => {
+                    s.waiting |= s.starting;
+                    break;
+                }
                 Pump::End => {
                     end = true;
                     break;
@@ -507,18 +625,20 @@ impl Worker {
             }
         }
         let between = s.reading.pos >= s.reading.frames;
-        if !end && between && low && !s.chain.closed() {
+        if !end && between && low && !s.starting && !s.chain.closed() {
             // The track is over and the next one is late: this one's last samples need not wait for it.
             s.chain.end(helper)?;
         }
         let pending = s.chain.pending();
         if pending >= s.block || pending > 0 && s.chain.closed() {
             s.waiting = false;
-            s.chain.play(pending.min(s.block), &mut self.made, helper)?;
+            s.chain.play(s.chain.next_run(s.block), &mut self.made, helper)?;
             self.push(Kind::Track)?;
             return Ok(true);
         }
-        if !low {
+        // A stream that has not started and holds all its music already gets its end at once: the target takes all of that in one go, and with no
+        // end behind it silence would follow.
+        if !low && !(end && s.starting) {
             return Ok(false);
         }
         if end {
@@ -537,6 +657,9 @@ impl Worker {
             self.push(Kind::End)?;
             return Ok(true);
         }
+        if s.starting {
+            return Ok(false);
+        }
         if !s.waiting {
             s.waiting = true;
             self.sh.counters.waits.fetch_add(1, Relaxed);
@@ -554,7 +677,7 @@ impl Worker {
     }
 
     /// Feeds the chain a little more of the track, or of the next one.
-    fn pump(sh: &Shared, s: &mut Sess, samples: &mut Vec<i32>, next_serial: &mut u32, helper: Option<&Helper>) -> Result<Pump, String> {
+    fn pump(sh: &Shared, s: &mut Sess, designer: &Designer, samples: &mut Vec<i32>, next_serial: &mut u32, helper: Option<&Helper>) -> Result<Pump, String> {
         let end = |s: &mut Sess| -> Result<Pump, String> {
             if !s.chain.closed() {
                 s.chain.end(helper)?;
@@ -567,7 +690,7 @@ impl Worker {
         let r = &mut s.reading;
         if let Some(track) = r.track.as_ref().filter(|_| r.pos < r.frames) {
             let ch = r.meta.format.channels as usize;
-            samples.resize((s.block / s.chain.ratio).max(1) * ch, 0);
+            samples.resize(s.chain.source_frames(s.block) * ch, 0);
             let n = track.read(r.pos, samples);
             if n == 0 {
                 // Never a guess: what is not decoded is waited for, or the load has failed.
@@ -605,10 +728,22 @@ impl Worker {
         let view = if m.awaiting { sh.loader.current() } else { sh.loader.next() };
         match view {
             SlotView::Ready(t) | SlotView::Streaming(t) => {
-                if t.format().rate != r.meta.format.rate_hz || m.outdated() {
-                    // Another rate or another DSP is another stream: `over` starts it when this one has played out.
-                    drop(m);
-                    return end(s);
+                let parts = m.parts[m.profile].clone();
+                let Some(music) = music_of(&t, &parts.output) else { return Ok(Pump::Short) };
+                let other = !s.chain.is_for(&parts, music);
+                if other {
+                    match if s.chain.can_become(&parts, music) { designer.look(&parts, music, |f| s.chain.fits(f)) } else { Some(false) } {
+                        // Another stream: `over` starts it when this one has played out.
+                        Some(false) => {
+                            drop(m);
+                            return end(s);
+                        }
+                        None => {
+                            designer.prepare(&parts, music);
+                            return Ok(Pump::Short);
+                        }
+                        Some(true) => {}
+                    }
                 }
                 if !m.awaiting && sh.loader.advance().is_err() {
                     return Ok(Pump::Short);
@@ -619,6 +754,14 @@ impl Worker {
                 m.awaiting = false;
                 m.tracks.push(meta.clone());
                 *r = Reading { meta, frames: t.frames(), track: Some(t), pos: 0, trim_db };
+                if other {
+                    m.playing = Some(parts.clone());
+                    m.apply_now = false;
+                }
+                drop(m);
+                if let Some(Ok(front)) = if other { designer.take(&parts, music) } else { None } {
+                    s.chain.change(front, helper)?;
+                }
                 Ok(Pump::Fed)
             }
             SlotView::Empty if !m.awaiting => {
@@ -710,6 +853,24 @@ impl Worker {
     }
 }
 
+/// Frames with the right markers in a row that make a file DoP.
+// SOURCE: own | the same number as dsp_from_dsd::dop::DopReader. Music has them by chance once in 2^256 tries
+const DOP_FRAMES: usize = 32;
+
+/// What a track brings. `None`: too little of it is here to tell.
+fn music_of(track: &Track, o: &OutputConfig) -> Option<Music> {
+    let f = track.format();
+    if !o.dop_input || f.bits != 24 || !DOP_RATES.contains(&f.rate) || track.frames() < DOP_FRAMES as u64 {
+        return Some(Music::pcm(f.rate));
+    }
+    let (channels, mut head) = (f.channels as usize, [0; 2 * DOP_FRAMES]);
+    let head = &mut head[..DOP_FRAMES * channels];
+    if track.read(0, head) < DOP_FRAMES {
+        return track.failure().map(|_| Music::pcm(f.rate));
+    }
+    Some(Music { hz: f.rate, dop: dop_marker(head, channels, None).is_some() })
+}
+
 /// The source frame at `position_s`, at most the end.
 fn frame_at(position_s: f64, rate_hz: u32, frames: u64) -> u64 {
     ((position_s * rate_hz as f64).round() as u64).min(frames)
@@ -726,6 +887,7 @@ pub(crate) fn stopped(m: &mut Model) {
     m.known = None;
     m.far = None;
     m.playing = None;
+    m.apply_now = false;
 }
 
 /// The model of a play that begins to load.

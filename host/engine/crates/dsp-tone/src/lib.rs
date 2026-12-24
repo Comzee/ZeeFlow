@@ -13,7 +13,7 @@
 //! * [`phase`]: turns sections into FIR filters of minimum or linear phase, with a limit on pre-ringing.
 //! * [`ir`], [`wav`]: impulse responses from files, moved to any rate, with or without extension above their own band.
 //! * [`setup`]: the text format; [`matrix`]: the engine it describes; [`output`]: what runs at the output rate.
-//! * [`crossfeed`], [`loudness`], [`correction`], [`delay`], [`eqfile`]: one job each.
+//! * [`crossfeed`], [`loudness`], [`correction`], [`delay`], [`eqfile`], [`testtone`]: one job each.
 
 pub mod biquad;
 pub mod correction;
@@ -29,6 +29,7 @@ pub mod output;
 pub mod phase;
 pub mod section;
 pub mod setup;
+pub mod testtone;
 pub mod wav;
 
 pub use host::{AllChannels, ChannelStage, all_channels, channels, register};
@@ -47,6 +48,22 @@ pub(crate) fn err<T>(message: impl Into<String>) -> Result<T> {
     Err(Error(message.into()))
 }
 
+/// A text file from any program: UTF-8, or UTF-16 if it says so by its first two bytes.
+// SOURCE: common | byte order marks FF FE, FE FF and EF BB BF (The Unicode Standard)
+pub(crate) fn read_text(path: &std::path::Path) -> Result<String> {
+    let bytes = std::fs::read(path).or_else(|e| err(format!("{}: {e}", path.display())))?;
+    let wide = |unit: fn([u8; 2]) -> u16| String::from_utf16_lossy(&bytes.chunks_exact(2).map(|b| unit([b[0], b[1]])).collect::<Vec<_>>());
+    Ok(match bytes[..] {
+        [0xFF, 0xFE, ..] => wide(u16::from_le_bytes),
+        [0xFE, 0xFF, ..] => wide(u16::from_be_bytes),
+        _ => String::from_utf8_lossy(&bytes).into_owned(),
+    })
+}
+/// The text without the byte order mark that Windows programs put in front of its first word.
+pub(crate) fn unmarked(text: &str) -> &str {
+    text.trim_start_matches('\u{feff}')
+}
+
 /// Decibels to a factor.
 pub fn from_db(db: f64) -> f64 {
     10f64.powf(db / 20.0)
@@ -57,12 +74,14 @@ pub fn to_db(x: f64) -> f64 {
 }
 
 /// The largest sample taken seriously: +120 dBFS. NaN, infinity and anything larger become silence, so that no
-/// filter state can ever be poisoned.
-// SOURCE: own | docs/dsp/tone-notes.md "Safety while running" (the value only has to be far above any real signal and far below overflow)
+/// filter state can ever be poisoned. So does what is too small to be anything (-4000 dBFS): numbers without their full
+/// precision make a processor up to a hundred times slower.
+// SOURCE: own | docs/dsp/tone-notes.md "Safety while running" (the values only have to be far above any real signal and far below overflow)
 pub const SAMPLE_LIMIT: f64 = 1e6;
+pub(crate) const NOTHING: f64 = 1e-200;
 #[inline(always)]
 pub(crate) fn clean(x: f64) -> f64 {
-    if x.abs() <= SAMPLE_LIMIT {
+    if (NOTHING..=SAMPLE_LIMIT).contains(&x.abs()) {
         x
     } else {
         0.0

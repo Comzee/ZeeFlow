@@ -33,6 +33,58 @@ fn transparency_and_latency_over_rates() {
     }
 }
 
+/// The gain of every step straight from the words of the module, with none of its rings and counters.
+fn slowly(x: &[f64], hop: usize, hold: Hold) -> Vec<f64> {
+    let steps = x.len() / hop;
+    let peak = |i: usize| x.get(i * hop..(i + 1) * hop).map_or(0., |s| s.iter().fold(0f64, |m, v| m.max(v.abs())));
+    // the limiter's clock starts one step before the sound
+    let need: Vec<f64> = std::iter::once(1.).chain((0..steps + 3).map(|i| {
+        let (p, w) = (peak(i), (peak(i + 1) - 1.).clamp(0., 0.125));
+        1. / (p.max(1.) + if w > 0. { (w - (p - 1.).abs()).max(0.).powi(2) / (4. * w) } else { 0. })
+    })).collect();
+    let block: Vec<f64> = need.chunks(100).map(|b| b.iter().copied().fold(1., f64::min)).collect();
+    let (mut gain, mut from, mut since) = (vec![], 1., 0usize);
+    for i in 0..need.len() {
+        let mut low = need[i.saturating_sub(40)..=i].iter().copied().fold(1., f64::min);
+        if matches!(hold, Hold::Long) {
+            let b = i / 100;
+            low = need[b * 100..=i].iter().chain(&block[b.saturating_sub(41)..b]).copied().fold(low, f64::min);
+        }
+        since += 1;
+        let t = (since as f64 / 160.).min(1.);
+        let back = from + (1. - from) * t * t * (3. - 2. * t);
+        if low <= back { (from, since) = (low, 0); }
+        gain.push(low.min(back));
+    }
+    gain
+}
+
+#[test]
+fn every_gain_is_what_the_words_say() {
+    // 14 s at 8 kHz: single peaks, spells of peaks that come back, and rests between
+    let hop = 8;
+    let mut seed = 1u64;
+    let mut random = || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+    let mut x = vec![0.5; 14_000 * hop];
+    for spell in 0..28 {
+        for _ in 0..[0, 1, 2, 5, 12][(random() * 5.) as usize] {
+            x[((spell as f64 + random()) * 500. * hop as f64) as usize] = 0.9 + 1.6 * random();
+        }
+    }
+    let all = [Hold::Short, Hold::Long];
+    let gains = all.map(|hold| slowly(&x, hop, hold));
+    assert!(gains[0].iter().zip(&gains[1]).filter(|(a, b)| *b < &(*a - 0.05)).count() > 1000, "the long hold keeps more");
+    for (hold, gain) in all.into_iter().zip(gains) {
+        let y = process(&mut KneeLimiter::new(8_000, hold), &x, 73);
+        for (n, (x, y)) in x.iter().zip(&y).enumerate() {
+            let (i, u) = (n / hop, (n % hop) as f64 / hop as f64);
+            let at = |k: usize| gain[1 + i + k];
+            let g = ((1. - u).powi(3) * at(0) + (3. * u.powi(3) - 6. * u * u + 4.) * at(1) + (3. * u * (1. + u - u * u) + 1.) * at(2) + u.powi(3) * at(3)) / 6.;
+            assert!((y - x * g).abs() < 1e-13 || y.abs() == 1., "{hold:?} sample {n}: {y} {}", x * g);
+        }
+    }
+}
+
 #[test]
 fn quadratic_knee_overlap_and_release() {
     let mut x = vec![0.5;365*48];
@@ -44,12 +96,11 @@ fn quadratic_knee_overlap_and_release() {
     for (k, expected) in [
         (359,0.4998416262004492), (401,0.49544708579057173), (432,0.4664640648325869),
         (483,0.687881035295268), (531,-1.), (2509,0.33343942247423125),
-        (4887,0.3744485796888669), (4947,0.9404243095219136), (7115,0.44424215273867745),
-        (10087,0.44710065857986364), (14543,0.4888545525871187), (14640,0.48970562065972223),
+        (4887,0.3744485796888669), (4947,0.9404243095219136),
     ] {
         assert!((y[k]-expected).abs() < 1e-15, "sample {k}");
     }
-    let end = (150 + 40 + 160) * 48;
+    let end = (103 + 40 + 160) * 48; // the last peak lies under the way back from the one before
     assert!(y[end-1] < 0.5);
     assert!(y[end..] == x[end..]);
     assert_eq!(c.meter().events, 3);
@@ -119,6 +170,18 @@ fn steady_intersample_tone_and_late_impulse() {
     assert_eq!(y[8], 1.);
     assert_eq!(y[5*hz], 0.5/std::f64::consts::SQRT_2);
     assert_eq!(y[6*hz], 0.5);
+}
+
+#[test]
+fn a_bass_tone_does_not_move_the_gain() {
+    // the crests of 31 Hz fall on the samples a little differently each time
+    let hz = 705_600;
+    let x: Vec<_> = (0..hz).map(|i| 2.*(i as f64*31.*std::f64::consts::TAU/hz as f64).sin()).collect();
+    for hold in [Hold::Short, Hold::Long] {
+        let y = process(&mut KneeLimiter::new(hz as u32, hold), &x, 4096);
+        let off = (hz/4..hz*3/4).map(|i| (y[i]-x[i]/2.).abs()).fold(0., f64::max);
+        assert!(off < 1e-8, "{hold:?}: {off:e}");
+    }
 }
 
 #[test]

@@ -4,7 +4,7 @@ name = "dsp-from-dsd"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "DSD64 to DSD1024 into PCM: reads packed bits, DSF, DSDIFF and DoP, and removes the modulator's noise"
+description = "DSD64 to DSD2048 into PCM: reads packed bits, DSF, DSDIFF and DoP, and removes the modulator's noise"
 publish = false
 
 [dependencies]

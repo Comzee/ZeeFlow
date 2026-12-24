@@ -11,15 +11,17 @@
 //! right.process(&[0.0; 64], &mut bytes);
 //! ```
 //!
-//! [`chain`]: the loop filter. [`shapes`]: zeros and poles. [`modulator`]: the running loop. [`curve`]: its compensation. `wide`: eight numbers at once.
+//! [`chain`]: the loop filter. [`shapes`]: zeros and poles. [`modulator`]: the running loop. [`curve`]: its compensation. [`twin`]: two loops that take turns. `wide`: eight numbers at once.
 pub mod chain;
 pub mod curve;
 pub mod modulator;
 pub mod shapes;
+pub mod twin;
 mod wide;
 
 pub use modulator::{FULL_SCALE, Follow, INPUT_LIMIT, Tables};
-pub use shapes::{ALL, Shape, shape};
+pub use shapes::{ALL, Shape, TWIN, shape};
+pub use twin::Twin;
 
 use dsp_api::{About, Cost, Group, Kind, Modulator, Registry};
 use std::sync::Arc;
@@ -32,11 +34,12 @@ pub fn tables(name: &str, dsd_hz: u32) -> Option<Arc<Tables>> {
 /// The text for the listener's list. Times: `cargo run --release -p dsp-dsd-follow --example follow_table -- speed 256`.
 fn about(name: &'static str) -> About {
     let (title, summary, ns) = match name {
-        "five-follow" => ("Fifth order, follows the loudness", "Peaks to +3 dBFS, −123 dB in the audio band at DSD64 and −152 at DSD256 with a full-level tone; 5 to 10 dB less ultrasound than seven-follow at DSD64 and DSD128.", 4.3),
-        "five-follow-deep" => ("Fifth order, follows the loudness, deep", "20 to 30 dB less noise in the audio band than five-follow, more from 30 to 100 kHz.", 3.3),
-        "seven-follow" => ("Seventh order, follows the loudness", "Peaks to +3 dBFS, −143 dB in the audio band at DSD64 and −162 at DSD256 with a full-level tone; 40 % of the computing of seven-pair, 3 to 5 dB more ultrasound at DSD64 and DSD128.", 4.4),
-        "seven-follow-deep" => ("Seventh order, follows the loudness, deep", "The least noise in the audio band of the five; more from 50 to 100 kHz.", 3.5),
-        _ => ("Seventh order, follows the loudness, wide", "Quiet to 100 kHz at DSD256 and to 200 kHz at DSD512, for 13 dB more noise in the audio band than seven-follow.", 3.5),
+        "five-follow" => ("Fifth order, follows the loudness", "Peaks to +3 dBFS, −119 dB in the audio band at DSD64 and −151 at DSD256 with a full-level tone; 4 to 7 dB less ultrasound than seven-follow at DSD64 and DSD128.", 3.3),
+        "five-follow-deep" => ("Fifth order, follows the loudness, deep", "30 dB less noise in the audio band than five-follow, more from 30 to 100 kHz.", 3.3),
+        "seven-follow" => ("Seventh order, follows the loudness", "Peaks to +3 dBFS, −141 dB in the audio band at DSD64 and −160 at DSD256 with a full-level tone; 30 % of the computing of seven-pair and 1 to 2 dB less ultrasound at DSD64 and DSD128.", 3.4),
+        "seven-follow-deep" => ("Seventh order, follows the loudness, deep", "The least noise in the audio band of the six; more from 50 to 100 kHz.", 3.4),
+        TWIN => ("Seventh order, two loops in turn", "For converters that err at every change of the bit: 0.50 changes a bit in place of 0.69, for 3 to 4 dB more noise in the audio band than seven-follow and more ultrasound.", 4.2),
+        _ => ("Seventh order, follows the loudness, wide", "Quiet to 100 kHz at DSD256 and to 200 kHz at DSD512, for 14 dB more noise in the audio band than seven-follow.", 3.4),
     };
     About::new(title, summary, Cost::Low).group(Group::Adaptive).measured_ns(ns).offers(move |_, dsd_hz| shape(name, dsd_hz).is_some())
 }
@@ -48,7 +51,11 @@ pub fn register(registry: &mut Registry) {
             name,
             Arc::new(move |s| {
                 let tables = tables(name, s.rate_hz)?;
-                Some((0..s.channels as u64).map(|channel| Box::new(Follow::new(tables.clone(), channel + 1)) as Box<dyn Modulator>).collect())
+                let one = |channel: u64| -> Box<dyn Modulator> {
+                    let (tables, seed) = (tables.clone(), channel + 1);
+                    if name == TWIN { Box::new(Twin::new(tables, seed)) } else { Box::new(Follow::new(tables, seed)) }
+                };
+                Some((0..s.channels as u64).map(one).collect())
             }),
         );
         registry.describe(Kind::Modulator, name, about(name));

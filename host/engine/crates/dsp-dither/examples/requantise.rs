@@ -110,12 +110,12 @@ fn print_table(bits: u32) -> Result<(), String> {
     }
     println!("Noise in 0 to 20 kHz, dB re a full-scale sine, {bits}-bit words (6.02 dB less for each further bit)");
     print!("{:>8}", "kHz");
-    Mode::ALL.iter().for_each(|m| print!(" {:>9.9}", m.name()));
+    Mode::ALL.iter().for_each(|m| print!(" {:>16}", m.name()));
     println!();
     for rate in RATES {
         print!("{:>8}", rate as f64 / 1000.0);
         for m in Mode::ALL {
-            if rate < m.lowest_rate() { print!("{:>10}", "-") } else { print!("{:>10.1}", Noise::new(m, rate).in_band(bits)) }
+            if rate < m.lowest_rate() { print!("{:>17}", "-") } else { print!("{:>17.1}", Noise::new(m, rate).in_band(bits)) }
         }
         println!();
     }

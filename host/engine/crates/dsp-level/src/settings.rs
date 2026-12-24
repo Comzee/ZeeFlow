@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! From what the user sets, and what is known about the track, to one gain factor.
 
-use crate::loudness::{Level, TrackLevel};
+use crate::loudness::TrackLevel;
 use crate::units::db_to_gain;
 
 /// What the output runs. The levels of the two differ in most converters.
@@ -27,12 +27,21 @@ const BETWEEN_OUTPUT_SAMPLES_DB: f64 = 0.042;
 impl VolumeMode {
     /// The usual pair of settings boxes: both ends 0 means bypass.
     pub fn from_ends(min_db: f64, max_db: f64) -> Self {
-        if min_db == 0.0 && max_db == 0.0 { VolumeMode::Bypass } else { VolumeMode::Range { min_db: min_db.min(max_db), max_db: max_db.max(min_db) } }
+        // SOURCE: own | docs/dsp/level-notes.md "Incomplete tags". Preserve a broken endpoint until the gain check.
+        if min_db == 0.0 && max_db == 0.0 {
+            VolumeMode::Bypass
+        } else if min_db > max_db {
+            VolumeMode::Range { min_db: max_db, max_db: min_db }
+        } else {
+            VolumeMode::Range { min_db, max_db }
+        }
     }
 
     /// The volume in force when the knob stands at `asked_db`.
     pub fn db(&self, asked_db: f64) -> f64 {
         match *self {
+            // SOURCE: own | docs/dsp/level-notes.md "Incomplete tags". A damaged range must not select full volume.
+            VolumeMode::Range { min_db, max_db } if !min_db.is_finite() || !max_db.is_finite() => f64::NEG_INFINITY,
             VolumeMode::Range { min_db, max_db } => asked_db.max(min_db).min(max_db),
             // The tone at a quarter of the sample rate, the classic worst case, peaks at sqrt(2) times its samples.
             VolumeMode::FixedUsual => -10.0 * 2f64.log10() - BETWEEN_OUTPUT_SAMPLES_DB,
@@ -95,23 +104,31 @@ impl LevelSettings {
         if self.mute { return 0.0; }
         if self.mode == VolumeMode::Bypass { return 1.0; }
 
-        let level = match self.adaptive {
-            Adaptive::Track => track.track.or(track.album),
-            Adaptive::Album | Adaptive::Off => track.album.or(track.track),
-        }.unwrap_or(Level { loudness_lufs: None, peak: None });
+        // SOURCE: own | docs/dsp/level-notes.md "Incomplete tags". A peak-only tag cannot supply a loudness.
+        let (first, other) = match self.adaptive {
+            Adaptive::Track => (track.track, track.album),
+            Adaptive::Album | Adaptive::Off => (track.album, track.track),
+        };
+        let loudness = first.and_then(|l| l.loudness_lufs).or_else(|| other.and_then(|l| l.loudness_lufs));
+        let peak = first.and_then(|l| l.peak).or_else(|| other.and_then(|l| l.peak));
 
         let mut db = self.mode.db(self.volume_db);
         if output == Output::Pcm { db += self.pcm_compensation_db; }
         if self.adaptive != Adaptive::Off {
-            let change = level.loudness_lufs.map_or(self.unknown_db, |l| self.target_lufs - l);
-            // Not `min`: it would make 12 dB of a NaN.
-            db += if change > MOST_RAISE_DB { MOST_RAISE_DB } else { change };
+            let change = loudness.map_or(self.unknown_db, |l| self.target_lufs - l);
+            // SOURCE: own | docs/dsp/level-notes.md "Incomplete tags". Reject infinities before capping boosts.
+            if !change.is_finite() { return 0.0; }
+            db += change.min(MOST_RAISE_DB);
         }
         // A setting or a figure that is no number: silence, also when the guard below would find a gain.
         if !db.is_finite() { return 0.0; }
 
         if let Some(extra) = self.guard_extra_db {
-            if let Some(peak) = level.peak { db = db.min(-peak.room_db() - extra); }
+            if let Some(peak) = peak {
+                // SOURCE: own | docs/dsp/level-notes.md "Incomplete tags". Extra headroom can only add protection.
+                if !extra.is_finite() || !peak.room_db().is_finite() { return 0.0; }
+                db = db.min(-peak.room_db() - extra.max(0.0));
+            }
         }
         let gain = db_to_gain(db);
         let gain = if gain.is_finite() { gain } else { 0.0 };

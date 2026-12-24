@@ -1,74 +1,136 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Where the numbers of src/lib.rs come from.   python3 fit.py   (needs numpy and scipy)
+"""Holds every sinc under a taper in dsp-classic-sinc, dsp-plateau, dsp-short and dsp-cascade against the published measurements.
 
-A Kaiser-windowed sinc has three numbers, and three points of its curve settle them. Part 1 solves for cut, length and beta from
-three published points, then shows how far the numbers that ship miss them. Part 2 tries shares of linear phase.
-Published figures: Sautium, HQPlayer atlas v1 (2026), CC BY 4.0, https://sautium.net/hqplayer/atlas/ , 44.1 to 705.6 kHz."""
+    python3 fit.py [part of a name]     (needs numpy and scipy; about a minute for all)
+
+For each filter: how far the numbers in the code miss the published -0.1, -3 and -100 dB points (Hz) and the published decay (dB, rms and
+largest, every bin down to -150 dB), from 44.1 and from 96 kHz. Then the same for the best that other tapers can do with all their numbers
+free: Kaiser (length, cut, beta), Dolph-Chebyshev (length, cut, depth), the main lobe of a sinc (length, cut), Kaiser times a cosine
+(also its spread).
+published.csv: Sautium, HQPlayer atlas, dataset hqp-atlas v1 (2026-11-19), CC BY 4.0, https://sautium.net/hqplayer/atlas/ ; the choice of
+points is ours. The decay is the largest sample in bins of a sixteenth of a decade from 0.01 ms after the peak, in dB below it."""
+import csv, os, sys
 import numpy as np
-from scipy import fft as sfft
-from scipy.optimize import brentq, least_squares
+from scipy.fft import rfft
+from scipy.optimize import least_squares
 
-#            last Hz above -0.1, -3 and -100 dB; ms from first to last non-zero sample | ships: cut Hz, length, beta
-RESPONSES = {
-    'balanced': ((19778, 20717, 23180), 2.6, (21025, 120, 23.0)),
-    'quick': ((18456, 20004, 24065), 1.6, (20513, 72, 22.55)),
-    'closed': ((19808, 20338, 21730), 4.6, (20515, 203, 21.27)),
-    'crisp': ((20117, 20794, 22448), 2.7, (21022, 120, 12.55)),
-    'steep': ((21507, 21722, 22291), 11.7, (21792, 584, 28.1)),
-    'deep': ((20080, 20565, 21853), 5.2, (20723, 256, 27.6)),
-    'gentle': ((16738, 18425, 22546), 1.1, (19007, 46, 11.67)),
+# option: rates it holds for, taper, length in samples of the source, cut, the taper's number(s). Doubled: 2x stages repeated.
+W32, W24, W20, W16 = (20 * np.log10(2.0) * bits for bits in (32, 24, 20, 16))
+CODE = {
+    'balanced': ('even', 117, .953515, W32), 'quick': ('even', 71, .930275, W32), 'closed': ('even', 207, .930275, W32),
+    'crisp': ('cosines', 117, .953515), 'gentle': ('cosines', 47, .86169),
+    'steep': ('kaiser', 577, .988285, 27.48), 'deep': ('kaiser', 255, .93986, 27.46),
+    'plateau-sharp': ('pair', 559, .95349, 32.61755, 3.74496), 'plateau-gentle': ('pair', 134, .95349, 24.44998, 3.26849),
+    'plateau-medium': ('pair', 269, .93027, 24.4377, 3.27095), 'plateau-long': ('pair', 559, .93025, 32.61187, 3.7433),
+    'plateau-steep': ('pair', 4472, .93027, 32.57884, 3.74254), 'plateau-full': ('pair', 4472, .98838, 32.57884, 3.74254),
+    'plateau-early': ('pair', 283, .84368, 33.50975, 3.79329),
+    'tidy-plateau 1x': ('pair', 180, .87995, 28.59657, 3.51725), 'tidy-plateau 2x': ('pair', 89, .72492, 28.27726, 3.49978),
+    'tidy-steep 1x': ('pair', 173, .88003, 24.33432, 1.02549), 'tidy-steep 2x': ('pair', 86, .72501, 24.32683, 1.01936),
+    'half-band-34': ('even', 35, 1., W16), 'half-band-64': ('even', 63, 1., W20), 'half-band-128': ('even', 127, 1., W24),
+    'half-band-256': ('even', 255, 1., W32), 'half-band-248': ('kaiser', 255, 1., 21.98),
+    'lanczos-47': ('lobe', 47, 46 / 47),
+    'plain': ('doubled even', 255, .95352, W24), 'cascade-256': ('doubled kaiser', 255, .94527, 20.795),
 }
-FS = 44100
-LEVELS = (-.1, -3, -100)
+COSINES = .355768, .487396, .144232, .012604  # Nuttall 1981, four terms, continuous first derivative
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def half(cut, length, beta, grid=4):
-    t = np.arange(int(length * grid / 2) + 1) / grid
-    h = np.sinc(cut * 2 / FS * t) * np.i0(beta * np.sqrt(np.clip(1 - (2 * t / length) ** 2, 0, None)))
-    h[1:] *= 2
-    return t, h / h.sum()
+def even(taps, depth):
+    """Dolph-Chebyshev, ends 1, by the sum of positive terms of src/low_pass.rs"""
+    last = taps - 1
+    c = np.tanh(np.arccosh(10 ** (depth / 20)) / last) ** 2
+    n = np.arange(1, last, dtype=float)
+    term = np.ones(last - 1); total = term.copy()
+    for m in range(last):
+        term = term * np.maximum(n - 1 - m, 0) * np.maximum(last - n - 1 - m, 0) * c / (m + 1) ** 2
+        total += term / (m + 2)
+        if term.max() < 1e-18 * total.max():
+            break
+    return np.r_[1, last * c * total, 1]
 
 
-def edges(cut, length, beta):
-    t, h = half(cut, length, beta)
-    gain = lambda f: 20 * np.log10(abs(h @ np.cos(2 * np.pi * f / FS * t)) + 1e-30)
-    far = cut + 1.05 * np.hypot(1, beta / np.pi) * FS / length  # a little beyond the first zero
-    grid = np.linspace(cut - 8000, far, 2500)
-    level = np.array([gain(f) for f in grid])
-    out = []
-    for want in LEVELS:
-        k = np.nonzero(level > want)[0][-1]
-        out.append(brentq(lambda f: gain(f) - want, grid[k], grid[min(k + 1, len(grid) - 1)]))
-    return np.array(out)
+def taper(kind, taps, shape):
+    u = np.linspace(-1, 1, taps)
+    if kind == 'even':
+        return even(taps, shape[0])
+    if kind == 'lobe':
+        return np.sinc(u)
+    if kind == 'cosines':
+        return sum(a * np.cos(np.pi * k * u) for k, a in enumerate(COSINES))
+    w = np.kaiser(taps, shape[0])
+    return w * np.cos(np.pi / 2 * shape[1] * u) if kind == 'pair' else w
 
 
-print('1. from three points to three numbers; and the miss of what ships, in Hz at -0.1, -3 and -100 dB')
-for name, (points, ms, ships) in RESPONSES.items():
-    unit = np.array([1000., ships[1] / 20, 1.])
-    fit = least_squares(lambda v: edges(*(v * unit)) - points, np.array(ships) / unit, diff_step=1e-4, x_scale=(.01, 1, 1))
-    cut, length, beta = fit.x * unit
-    print(f'  {name:9s} solved: {cut:7.0f} Hz, {length:5.1f}, {beta:5.2f} ({length / FS * 1e3:5.2f} ms, published {ms}) | ships {ships}: {np.round(edges(*ships) - points)}')
+def taps(kind, length, cut, *shape, up):
+    """As measured in public: the taper has length * up taps, an even number, and stands half a tap early against the sinc;
+    lanczos-47 has one more, with a tap in the middle."""
+    if kind.startswith('doubled'):
+        h = np.ones(1)
+        while up > 1:
+            stage = cut * np.sinc(cut * (np.arange(length) - length // 2) / 2) * taper(kind[8:], length, shape)
+            h, up = np.convolve(np.kron(h, [1, 0])[:-1], stage) if len(h) > 1 else stage, up // 2
+        return h
+    if kind == 'lobe':
+        n = int(round(length * up / 2)) * 2 + 1
+    else:
+        n = int(round(length * up / 2)) * 2
+    return cut * np.sinc(cut * (np.arange(n) - n // 2) / up) * taper(kind, n, shape)
 
-print('2. "closed" in mixed phase: ringing above -60, -100, -140 dB and energy before the main lobe; published 0.6 1.3 1.9 | 1.3 2.0 2.4 | -32.0 dB')
-N, GRID = 1 << 20, 16
-t, h = half(*RESPONSES['closed'][2], grid=GRID)
-x = np.zeros(N)
-x[:len(h)] = np.r_[h[0], h[1:] / 2]
-x[N - len(h) + 1:] = h[:0:-1] / 2
-H = np.abs(sfft.rfft(x))
-c = sfft.irfft(np.log(H * H + 10 ** -20.6) / 2 + 0j, N)
-c[0] = c[N // 2] = 0
-c[N // 2 + 1:] *= -1
-phase = sfft.rfft(c).imag
-for share in (0.5, 0.7, 0.75, 0.8, 1.0):
-    y = np.roll(sfft.irfft(H * np.exp(1j * (1 - share) * phase), N), N // 2)
-    p = np.abs(y).argmax()
-    a, b = p, p
-    while y[a - 1] > 0:
-        a -= 1
-    while y[b + 1] > 0:
-        b += 1
-    ring = [np.nonzero(np.abs(y) > y[p] * 10 ** (level / 20))[0] for level in (-60, -100, -140)]
-    ms = lambda n: n / FS / GRID * 1e3
-    print(f'  share {share:4.2f}: {" ".join(f"{ms(a - r[0]):.1f}" for r in ring)} | {" ".join(f"{ms(r[-1] - b):.1f}" for r in ring)} | {10 * np.log10((y[:a] ** 2).sum() / (y ** 2).sum()):.1f} dB')
+
+def read(h, row, up):
+    """Misses of the three edges in Hz, and of the decay in dB."""
+    rate, peak = row['source'], int(np.argmax(np.abs(h)))
+    size = max(1 << 17, 1 << int(np.ceil(np.log2(8 * len(h)))))
+    n = np.arange(len(h)) - peak
+    gain = lambda f: abs(h @ np.exp(-2j * np.pi * f / (rate * up) * n))
+    one = gain(1000)
+    edges = []
+    for f, want in zip(row['edges'], (-.1, -3, -100)):
+        a, b = (20 * np.log10(gain(x) / one + 1e-15) for x in (f - 5, f + 5))
+        edges.append(((a + b) / 2 - want) / ((a - b) / 10) if a > b else 1e3)
+    y = np.round(h / h.sum() * up / 2 * 2 ** 31)
+    t = n / (rate * up) * 1e3
+    bins = np.digitize(t, .01 * 10 ** (np.arange(86) / 16)) - 1
+    top = np.abs(y).max()
+    decay = [20 * np.log10(max(np.abs(y[bins == k]).max(initial=0), .5) / top) - v for k, v in row['decay']]
+    return np.array(edges), np.array(decay)
+
+
+def misses(rows, make):
+    e, d = zip(*(read(make(16 if r['source'] < 50000 else 8), r, 16 if r['source'] < 50000 else 8) for r in rows))
+    return np.concatenate(e), np.concatenate(d)
+
+
+def show(label, numbers, e, d):
+    print(f'  {label:34s} {numbers:46s} edges {np.round(np.abs(e).max(), 1):6} Hz | decay {np.sqrt((d ** 2).mean()):6.3f} dB rms, {np.abs(d).max():5.2f} largest', flush=True)
+
+
+if __name__ == '__main__':
+    part = sys.argv[1] if len(sys.argv) > 1 else ''
+    rows = {}
+    with open(os.path.join(HERE, 'published.csv')) as f:
+        for name, source, *v in csv.reader(line for line in f if line[0] != '#'):
+            decay = [(k, float(x)) for k, x in enumerate(v[3:]) if x]
+            rows.setdefault(name, []).append(dict(source=int(source), edges=[float(x) for x in v[:3]], decay=decay))
+    for name, (kind, length, cut, *shape) in CODE.items():
+        if part not in name:
+            continue
+        print(f'{name}: {len(rows[name][0]["decay"])} bins of decay from {rows[name][0]["source"]} Hz')
+        show('in the code: ' + kind, f'length {length}, cut {cut}, {", ".join(f"{s:.5g}" for s in shape)}', *misses(rows[name], lambda up: taps(kind, length, cut, *shape, up=up)))
+        if length > 1000 or 'doubled' in kind or cut == 1:
+            continue  # settled by the shorter ones of their kind, or the cut is
+        start = {'kaiser': (length, cut, 23.), 'even': (length, cut, 190.), 'lobe': (length * .6, cut), 'pair': (length * 1.1, cut, 30., 3.)}
+        if kind == 'lobe':
+            start = {'kaiser': (50, cut, 4.), 'even': (50, cut, 45.), 'lobe': (length, cut)}
+        for other, x in start.items():
+            if other == 'pair' and kind != 'pair':
+                continue
+            def residual(v):
+                if not (.7 < v[0] < 1.6 and .9 < v[1] < 1.1 and min(v) > 0):
+                    return np.full(3 + len(rows[name][0]['decay']), 1e3)
+                e, d = misses(rows[name][:1], lambda up: taps(other, *(v * x), up=up))
+                return np.r_[np.clip(e, -300, 300) / 2, d]
+            # the length moves in whole taps, so steps are large enough to see one
+            best = least_squares(residual, np.ones(len(x)), diff_step=np.array([4 / length, 1e-4, 1e-2, 1e-2][:len(x)]), x_scale=[.05, .01, .1, .1][:len(x)], max_nfev=12).x * x
+            show('best of its kind: ' + other, ', '.join(f'{v:.5g}' for v in best), *misses(rows[name], lambda up: taps(other, *best, up=up)))

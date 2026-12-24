@@ -310,14 +310,17 @@ pub enum DspKind {
     Shaper,
     /// What makes DSD.
     Modulator,
-    /// Rate and kind of what is sent, such as `pcm768`: up to 768 kHz, in the family of the source.
-    /// The id begins with `dsd` exactly when DSD is sent, native or as DoP: players go by that. `rates_hz` then holds the DSD rates
-    /// (2,822,400 Hz or more) and is empty only if the option is refused.
+    /// Rate and kind of what is sent, such as `pcm768`: up to 768 kHz, in the family that [`DspKind::Rate`] says.
+    /// The id begins with `dsd` exactly when DSD is always sent, native or as DoP: players go by that. `rates_hz` then holds the DSD rates
+    /// (2,822,400 Hz or more) and is empty only if the option is refused. With `follow` the music decides: DSD inside FLAC goes out as
+    /// DSD, all else as PCM, so shaper and modulator both have a say.
     Format,
+    /// Which rate is sent for music of another one, up to what [`DspKind::Format`] allows.
+    Rate,
 }
 
 impl DspKind {
-    pub const ALL: [DspKind; 5] = [DspKind::Filter1x, DspKind::FilterHires, DspKind::Shaper, DspKind::Modulator, DspKind::Format];
+    pub const ALL: [DspKind; 6] = [DspKind::Filter1x, DspKind::FilterHires, DspKind::Shaper, DspKind::Modulator, DspKind::Rate, DspKind::Format];
     pub fn name(self) -> &'static str {
         match self {
             DspKind::Filter1x => "filter_1x",
@@ -325,6 +328,7 @@ impl DspKind {
             DspKind::Shaper => "shaper",
             DspKind::Modulator => "modulator",
             DspKind::Format => "format",
+            DspKind::Rate => "rate",
         }
     }
     pub fn from_name(s: &str) -> Option<DspKind> {

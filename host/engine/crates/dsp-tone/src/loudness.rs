@@ -5,9 +5,12 @@
 use dsp_api::Process;
 use crate::biquad::{tidy, Biquad, TIDY_EVERY};
 use crate::section::{Curve, Kind, Section, Shape, Width, peak_gain_db};
-use crate::{clean, ease, err, Result};
+use crate::{clean, err, Result};
 
 pub const MOST: usize = 4;
+/// Volumes looked at between `from` and `to`.
+// SOURCE: own | less than 0.01 dB is missed between two of them: tests/headphone.rs `a_boost_never_passes_what_the_volume_takes_away`
+const STEPS: usize = 40;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoudnessSpec {
@@ -39,11 +42,14 @@ impl LoudnessSpec {
         if !(self.from_db < self.to_db && self.from_db.is_finite() && self.to_db.is_finite()) {
             return err("loudness: `from` (full effect) must be a lower volume than `to` (no effect)");
         }
-        // Gain and volume both run in straight lines, so the two ends decide.
-        // SOURCE: own | docs/dsp/tone-notes.md "Loudness"
-        let full = peak_gain_db(&self.sections);
-        if self.to_db > 0.0 || self.from_db + full > 1e-6 {
-            return err(format!("loudness: at a volume of {} dB the boost of {full:.1} dB would go over full scale; lower `from`, or the gains, and keep `to` at 0 dB or less", self.from_db));
+        // The sections' gains follow the volume in straight lines, but the peak of all of them together does not.
+        // SOURCE: own | looking at the two ends alone let setups through that pass full scale by up to 5.4 dB in between: docs/dsp/tone-notes.md "Loudness"
+        for i in 0..=STEPS {
+            let volume = self.from_db + (self.to_db - self.from_db) * i as f64 / STEPS as f64;
+            let boost = peak_gain_db(&self.at(volume).collect::<Vec<_>>());
+            if volume + boost > 1e-6 {
+                return err(format!("loudness: at a volume of {volume:.1} dB the boost of {boost:.1} dB would go over full scale; lower `from`, or the gains, and keep `to` at 0 dB or less"));
+            }
         }
         Ok(())
     }
@@ -59,20 +65,22 @@ impl LoudnessSpec {
     }
 }
 
+/// The section with part of its gain in dB. A shelf that was given a slope keeps the slope, one that was given a Q keeps the Q.
+// SOURCE: public | only the level of the shelves follows the volume, not their steepness: J. Laako,
+// https://community.roonlabs.com/t/167036/5, 2021-07-31
 fn scaled(s: &Section, part: f64) -> Section {
-    let mut s = *s;
-    if let Shape::Standard { gain_db, .. } = &mut s.shape {
-        *gain_db *= part;
+    match s.shape {
+        Shape::Standard { kind, hz, gain_db, width, .. } => Section::new(kind, hz, width, gain_db * part).unwrap_or(*s),
+        _ => *s,
     }
-    s
 }
 
 type Bank = [(Biquad, [f64; 2]); 2 * MOST];
 
-/// One channel. A new volume is taken up by a cross-fade between two sets of filters, the new one starting from the
-/// state of the old one; further changes wait until the fade is over.
+/// One channel. A new volume is taken up by a cross-fade between two sets of filters, the new one starting at rest;
+/// further changes wait until the fade is over.
 // SOURCE: common | cross-fade between two filters
-// SOURCE: own | starting from the old state, tests/headphone.rs `loudness_moves_without_clicks`, docs/dsp/tone-notes.md "Loudness"
+// SOURCE: own | starting at rest, tests/headphone.rs `loudness_moves_without_clicks`, docs/dsp/tone-notes.md "Loudness"
 pub struct Loudness {
     spec: LoudnessSpec,
     rate: f64,
@@ -124,11 +132,16 @@ impl Loudness {
     pub fn safe_volume_db(&self) -> f64 {
         // While a fade runs, the larger of both ends of it counts.
         let part = if self.at.is_some() { self.part.max(self.last) } else { self.part };
+        // A change that waits can begin within the next block.
+        let part = part.max(self.wanted);
         if part == 0.0 { f64::INFINITY } else { self.spec.to_db - part * (self.spec.to_db - self.spec.from_db) }
     }
 
     fn bank(&self, part: f64) -> Bank {
         let mut bank = [(Biquad::IDENTITY, [0.0; 2]); 2 * MOST];
+        if part == 0.0 {
+            return bank; // no boost: a plain wire
+        }
         for (slot, s) in bank.chunks_exact_mut(2).zip(&self.spec.sections) {
             if let Ok([core, rest]) = scaled(s, part).design(self.rate, Curve::Analog) {
                 (slot[0].0, slot[1].0) = (core, rest);
@@ -140,12 +153,19 @@ impl Loudness {
     fn start_fade(&mut self) {
         self.last = self.part;
         self.part = self.wanted;
+        // At rest: the state of a narrow, strongly boosted band would ring on in the new filters, over full scale.
+        // SOURCE: own | docs/dsp/tone-notes.md "Loudness"
         self.next = self.bank(self.part);
-        for (new, old) in self.next.iter_mut().zip(&self.now) {
-            new.1 = old.1;
-        }
         self.at = Some(0);
     }
+}
+
+/// A fade from 0 to 1 whose first four derivatives vanish at both ends: it hides the start of filters at rest.
+// SOURCE: own | the integral of t^4 (1 - t)^4, scaled to 1: docs/dsp/tone-notes.md "Loudness"
+fn fade_weight(t: f64) -> f64 {
+    let x = t.min(1.0 - t);
+    let y = x.powi(5) * (126.0 + x * (-420.0 + x * (540.0 + x * (-315.0 + x * 70.0))));
+    if t < 0.5 { y } else { 1.0 - y }
 }
 
 fn run(bank: &mut Bank, block: &mut [f64], end: bool) {
@@ -181,7 +201,7 @@ impl Process for Loudness {
                 run(&mut self.next, new, end);
                 run(&mut self.now, head, end);
                 for (i, (x, y)) in head.iter_mut().zip(new).enumerate() {
-                    *x += (*y - *x) * ease((at + i + 1) as f64 / self.fade as f64);
+                    *x += (*y - *x) * fade_weight((at + i + 1) as f64 / self.fade as f64);
                 }
                 self.at = Some(at + n);
                 if at + n == self.fade {

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Study 9. The small constants of the adaptive filter's listener (crate/src/adaptive.rs), one by one.
+"""Study 9. The small constants of the adaptive filter's listener (src/follow.rs), one by one.
 
 A copy of the listener in Python, first checked against the real program, then run with other constants on recordings
 made as in study 6. Run: python3 -I 09_listener.py   (under a minute)
@@ -23,14 +23,16 @@ def notch(P, median=True):                   # the level before the notch: media
     n = len(P) - 1; band = P[int(.952 * n):int(.989 * n)]
     return s, dB(np.sort(band)[len(band) // 2] if median else band.mean()) + s * (1 - .9705) - dB(P[-3:].sum() / 3)
 def fold(P, median=True):
+    if climb(P, start=.75)[0] > 4: return .88
     s, depth = notch(P, median)
     if depth > 30: return .93
     g = np.arange(0, .159, .001); ok = np.interp(g, np.arange(9) * .02, LEAK) + 2 * g * s <= -40
     return 1 - (g[ok.argmax()] if ok.any() else .159)
-def climb(P, fs, width=.025):                # the largest rise above the lowest level so far, as a power ratio, and the cut
-    low, place, worst, at = np.inf, .725, 0, 4e4 / fs; cut = None
+def middle(P, a, b): n = len(P) - 1; return np.median(P[int(a * n):int(b * n)])
+def climb(P, start, width=.025, level=middle):   # the largest rise above the lowest level so far, as a power ratio, and the cut
+    low, place, worst, at = np.inf, .725, 0, start; cut = None
     while at + width <= 1:
-        v = mean(P, at, at + width)
+        v = level(P, at, at + width)
         if v < low: low, place = v, at + width / 2
         else:
             worst = max(worst, v / low)
@@ -80,7 +82,7 @@ def broken(x, v): y = x.copy(); y[::fs] = v; return y
 def loose(x): a = 2 * np.pi * np.arange(16384) / 16384; w = .35875 - .48829 * np.cos(a) + .14128 * np.cos(2 * a) - .01168 * np.cos(3 * a); return np.array([np.abs(np.fft.rfft(w * x[i:i + 16384]))**2 for i in range(0, len(x) - 16383, 8192)])
 for lab, f in (("none", lambda x: frames(x)), ("2", lambda x: frames(broken(x, 2))), ("1e6", lambda x: loose(broken(x, 1e6)))):
     print(f"  {lab:5}", *(f"{fold(averages(f(x), fs)[-1]):.3f}" for x in files["leaky"]))
-print("\n(f) RISE: largest rise of the spectrum above 20 kHz, in dB (the limit is 6), and the cut")
+print("\n(f) RISE: largest rise of the spectrum above 20 kHz, in dB (the limit is 6), and the cut. Level of a band: the lines' median (as built) | their mean")
 for rate in (96000, 192000):
     m = rate * SEC; music = lambda f: np.maximum(-3.5e-3 * f, -140)
     rows = {"falling noise": [shaped(np.random.default_rng(s), m, rate, music) for s in range(4)],
@@ -90,5 +92,13 @@ for rate in (96000, 192000):
     t = np.arange(m) / rate; x = rows["falling noise"][0]
     rows["steady tone, 27 kHz, -60 dB"] = [x + np.abs(x).max() * 1e-3 * np.sin(2 * np.pi * 27000 * t)]
     for lab, xs in rows.items():
-        r = [climb(averages(frames(x / np.abs(x).max()), rate)[-1], rate) for x in xs]
-        print(f"  {rate/1e3:5.0f}k {lab:28}", *(f"{max(0, dB(a)):5.1f} dB, {c:.3f} " for a, c in r))
+        S = [averages(frames(x / np.abs(x).max()), rate)[-1] for x in xs]
+        r = [[climb(P, 4e4 / rate, level=l) for P in S] for l in (middle, mean)]
+        print(f"  {rate/1e3:5.0f}k {lab:28}", " | ".join(" ".join(f"{max(0, dB(a)):5.1f} dB, {c:.3f} " for a, c in row) for row in r))
+print("\n(g) CDs: largest rise above a starting frequency (in Nyquists), dB, over the recordings; above 6 the filter rests at 0.88")
+quiet = [x for k in files for x in files[k]]
+hump = [x + shaped(np.random.default_rng(7), len(x), fs, lambda f, k=k: 20 * np.log10(np.std(x)) + k - ((f - 15500) / 1000)**2) for x in files["half-band"] for k in (-30, -10)]
+hiss = [x + shaped(np.random.default_rng(8), len(x), fs, lambda f, k=k: np.where(f < .875 * fs / 2, -400, 20 * np.log10(np.std(x)) + k)) for x in files["folds nothing"] for k in (-40, -20)]
+for lab, xs in (("music, 40 recordings", quiet), ("with a hump at 15.5 kHz", hump), ("noise in the last eighth", hiss)):
+    S = [averages(frames(x), fs)[-1] for x in xs]
+    print(f"  {lab:26}", "  ".join(f"from {s}: {min(r):5.1f} .. {max(r):5.1f}" for s in (.55, .65, .75, .85) for r in [[max(0, dB(climb(P, s)[0])) for P in S]]))

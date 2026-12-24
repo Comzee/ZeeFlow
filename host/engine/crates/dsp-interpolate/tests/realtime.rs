@@ -26,8 +26,9 @@ static ALLOCATOR: Counting = Counting;
 fn nothing_allocates_while_music_runs() {
     let mut registry = Registry::new();
     dsp_interpolate::register(&mut registry, &(Arc::new(dsp_convolver::resamplers) as Convolver));
-    for name in ["sinh-sinc-16k", "free-ratio", "free-ratio-closed"] {
+    for name in ["sinh-sinc-16k", "free-ratio", "free-ratio-closed", "free-ratio-short", "periodic-light", "periodic-16k"] {
         for (source, output) in [(44_100, 88_200), (44_100, 768_000), (192_000, 44_100), (96_000, 48_000)] {
+            if name.starts_with("periodic") && output != 88_200 { continue; }
             if name == "sinh-sinc-16k" && output < source {
                 continue;
             }

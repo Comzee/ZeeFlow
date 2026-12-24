@@ -4,14 +4,15 @@
 //!
 //! It listens to the long-term spectrum near the top of the source's band and asks one question there.
 //! * Sources below 50 kHz: how much of what lies above Nyquist did the converter fold back? The filter rests where even
-//!   a leaky converter's folded tones are 40 dB below the music. It opens when the spectrum shows that less was folded.
+//!   a leaky converter's folded tones are 40 dB below the music. It opens when the spectrum shows that less was folded, and
+//!   stays at rest when noise rises towards the top of the band.
 //! * Higher rates: where does the spectrum, which falls in music, start to rise? That is the converter's shaped noise.
 //!   The cut moves down to it, but 20 kHz always stays untouched.
 //!
 //! At every moment it is a linear-phase filter with one fixed delay. The cut moves slowly and never jumps.
 //! The argument is in docs/dsp/gauss-notes.md, "What adaptive can mean".
 
-use crate::family::{BASE_BELOW, CLEAN, CLEAN_BASE_CUT, CLEAN_HIRES, CLEAN_HIRES_CUT, DOWN_120_DB, linear, split};
+use crate::family::{BASE_BELOW, CLEAN, linear, split};
 use crate::gaussian::{Bell, HALF_LENGTH, NYQUIST};
 use crate::polyphase::{BLOCK, Clock, Polyphase, Table, dot, finite};
 use dsp_api::Resampler;
@@ -24,22 +25,54 @@ use std::sync::Arc;
 /// smooth edge.
 // SOURCE: own | design/06_adaptive.py, "Between two filters"
 const BASE_STEP: u32 = 10_000;
-const HIRES_STEP: u32 = 25_000;
-/// Highest cut below 50 kHz. With 120 dB at Nyquist it keeps 44.1 kHz sources flat to 19.8 kHz.
+const HIRES_STEP: u32 = 25_000; // at most
+/// Highest cut below 50 kHz. 118 dB down at Nyquist, it keeps 44.1 kHz sources flat to 19.8 kHz.
 // SOURCE: own | the cut of bell-long, rounded
 const BASE_TOP: u32 = 930_000;
 
 /// One filter per place the cut can take, from low to high.
-fn shapes(source: u32) -> Vec<Bell> {
+fn shapes(source: u32, output: u32) -> Vec<Bell> {
+    let rest = CLEAN.bell(source, output);
     if source < BASE_BELOW {
-        return (CLEAN_BASE_CUT..=BASE_TOP).step_by(BASE_STEP as usize).map(|cut| Bell::with_cut(cut, DOWN_120_DB)).collect();
+        // All of them are down at Nyquist as far as `bell-clean`, the first of them.
+        // SOURCE: own | docs/dsp/gauss.md "How it works": the level at Nyquist depends on (1 - cut) * sigma alone
+        let steeper = |cut| (NYQUIST - rest.cut) as f64 / (NYQUIST - cut) as f64;
+        return (rest.cut..=BASE_TOP).step_by(BASE_STEP as usize).map(|cut| Bell { cut, sigma: rest.sigma * steeper(cut) }).collect();
     }
-    let rest = CLEAN_HIRES;
-    // Lowest cut that leaves 20 kHz within 0.1 dB.
+    // From the lowest cut that leaves 20 kHz within 0.1 dB up to rest, in even steps.
     // SOURCE: common | normal distribution: Phi(2.276) is -0.1 dB
-    let lowest = 40_000.0 / source as f64 + 2.276 * rest.width();
-    let count = ((rest.cut_nyquists() - lowest) * NYQUIST as f64 / HIRES_STEP as f64).max(0.0) as u32;
-    (0..=count).rev().map(|i| Bell { cut: rest.cut - i * HIRES_STEP, ..rest }).collect()
+    let lowest = ((40_000.0 / source as f64 + 2.276 * rest.width()) * NYQUIST as f64) as u32;
+    let room = rest.cut.saturating_sub(lowest);
+    let steps = room.div_ceil(HIRES_STEP);
+    (0..=steps).map(|i| Bell { cut: rest.cut - room * (steps - i) / steps.max(1), ..rest }).collect()
+}
+
+/// What the tables will be, before any is made.
+struct Plan {
+    shapes: Vec<Bell>,
+    /// The rate behind the moving filter, and the short filter from there to the output rate.
+    mid: u32,
+    tail: Option<Bell>,
+    up: u32,
+    down: u32,
+    half: usize,
+}
+
+fn plan(source: u32, output: u32) -> Option<Plan> {
+    if !CLEAN.offers(source, output) {
+        return None;
+    }
+    let shapes = shapes(source, output);
+    let widest = shapes.iter().copied().max_by(|a, b| a.sigma.total_cmp(&b.sigma))?;
+    let top = shapes.last()?;
+    let (mid, tail) = match split(top, 2.0 * HALF_LENGTH * widest.sigma, source, output) {
+        Some((mid, tail)) => (mid, Some(tail)),
+        None => (output, None),
+    };
+    let (up, down) = ratio(source, mid)?;
+    let half = widest.half_taps(up);
+    // SOURCE: own | a limit on memory (512 MB); the usual rates need 53 MB at most, docs/dsp/gauss-notes.md "Speed"
+    ((2 * half + 1) * shapes.len() <= 1 << 26).then_some(Plan { shapes, mid, tail, up, down, half })
 }
 
 struct Lane {
@@ -63,24 +96,14 @@ pub struct Follow {
 }
 
 impl Follow {
+    /// Whether [`Follow::new`] has an answer, without making any table.
+    pub fn offers(source: u32, output: u32) -> bool {
+        plan(source, output).is_some()
+    }
+
     /// None if the output rate is below the source rate or the tables would be out of proportion.
     pub fn new(source: u32, output: u32, channels: usize) -> Option<Follow> {
-        if !CLEAN.offers(source, output) {
-            return None;
-        }
-        let shapes = shapes(source);
-        let widest = shapes.iter().copied().max_by(|a, b| a.sigma.total_cmp(&b.sigma))?;
-        let top = shapes.last()?;
-        let (mid, tail) = match split(top, 2.0 * HALF_LENGTH * widest.sigma, source, output) {
-            Some((mid, tail)) => (mid, Some(tail)),
-            None => (output, None),
-        };
-        let (up, down) = ratio(source, mid)?;
-        let half = widest.half_taps(up);
-        // SOURCE: own | a limit on memory (512 MB); the usual rates need 53 MB at most, docs/dsp/gauss-notes.md "Speed"
-        if (2 * half + 1) * shapes.len() > 1 << 26 {
-            return None;
-        }
+        let Plan { shapes, mid, tail, up, down, half } = plan(source, output)?;
         let tables = shapes.iter().map(|s| Table::new(&s.taps(up, half, up as f64), up as usize)).collect();
         let tail = match tail {
             Some(bell) => Some(linear("bell-tail", &bell, mid, output)?),
@@ -261,6 +284,7 @@ const NOTCH: f64 = 30.0;
 const RISE: f64 = 4.0;
 
 struct Listener {
+    source: u32,
     base: bool,
     /// 20 kHz in Nyquists.
     audible: f64,
@@ -288,6 +312,7 @@ impl Listener {
             })
             .collect();
         Listener {
+            source,
             base: source < BASE_BELOW,
             audible: 40_000.0 / source as f64,
             window,
@@ -347,7 +372,13 @@ impl Listener {
         if self.frames < FIRST || self.mean(0.5, 1.0) < 1e-24 {
             return None; // too early, or silence (below 24 bits by far): stay
         }
-        Some(if self.base { self.fold_cut() } else { self.noise_cut() })
+        // SOURCE: own | the start for CDs, 16.5 kHz: design/09_listener.py (g)
+        let noise = self.rise(if self.base { 0.75 } else { self.audible });
+        Some(match noise {
+            Some(cut) if !self.base => cut,
+            None if self.base => self.fold_cut(),
+            _ => CLEAN.bell(self.source, self.source).cut_nyquists(),
+        })
     }
 
     /// Mean power between two frequencies in Nyquists.
@@ -355,6 +386,15 @@ impl Listener {
         let last = SIZE / 2;
         let (a, b) = ((from * last as f64) as usize, ((to * last as f64) as usize).min(last + 1));
         self.power[a..b.max(a + 1)].iter().sum::<f64>() / (b.max(a + 1) - a) as f64
+    }
+
+    /// Median power between two frequencies in Nyquists: the level of noise, whatever tones stand in it.
+    fn median(&mut self, from: f64, to: f64) -> f64 {
+        let last = (SIZE / 2) as f64;
+        let lines = &self.power[(from * last) as usize..(to * last) as usize];
+        let sorted = &mut self.work[..lines.len()];
+        sorted.copy_from_slice(lines);
+        *sorted.select_nth_unstable_by(lines.len() / 2, f64::total_cmp).1
     }
 
     /// Where folded tones are `FOLD_LIMIT` below the music, given the slope of the music.
@@ -373,11 +413,7 @@ impl Listener {
         // The level just before the notch, 21.0 to 21.8 kHz at 44.1, continued to Nyquist. The median, because the mean
         // follows single notes.
         // SOURCE: research | the band: spectral-forensics.md section 5.1. SOURCE: own | the median: design/09_listener.py (b)
-        let last = (SIZE / 2) as f64;
-        let near = &self.power[(0.952 * last) as usize..(0.989 * last) as usize];
-        self.work[..near.len()].copy_from_slice(near);
-        let (_, median, _) = self.work[..near.len()].select_nth_unstable_by(near.len() / 2, f64::total_cmp);
-        let trend = decibels(*median) + slope * (1.0 - 0.9705);
+        let trend = decibels(self.median(0.952, 0.989)) + slope * (1.0 - 0.9705);
         if trend - decibels(self.power[SIZE / 2 - 2..].iter().sum::<f64>() / 3.0) > NOTCH {
             return BASE_TOP as f64 / NYQUIST as f64; // nothing was folded
         }
@@ -394,22 +430,21 @@ impl Listener {
         1.0 - d
     }
 
-    /// Where the spectrum above 20 kHz stops falling.
-    fn noise_cut(&self) -> f64 {
+    /// Where the spectrum above `from` stops falling, if it rises again.
+    fn rise(&mut self, mut from: f64) -> Option<f64> {
         // SOURCE: own | bands of 0.6 kHz at 48, 1.2 kHz at 96: hundreds of lines each, so the average hardly ripples; design/09_listener.py (f)
         const WIDTH: f64 = 0.025;
-        let rest = CLEAN_HIRES_CUT as f64 / NYQUIST as f64;
-        let (mut lowest, mut place, mut from) = (f64::MAX, rest, self.audible);
+        let (mut lowest, mut place) = (f64::MAX, from);
         while from + WIDTH <= 1.0 {
-            let level = self.mean(from, from + WIDTH);
+            let level = self.median(from, from + WIDTH);
             if level < lowest {
                 (lowest, place) = (level, from + WIDTH / 2.0);
             } else if level > RISE * lowest {
-                return place;
+                return Some(place);
             }
             from += WIDTH;
         }
-        rest
+        None
     }
 }
 

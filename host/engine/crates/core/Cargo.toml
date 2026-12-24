@@ -13,6 +13,9 @@ dsp-api = { path = "../dsp-api" }
 dsp-basic = { path = "../dsp-basic" }
 # Only for the end of a DSD stream.
 dsp-seam = { path = "../dsp-seam" }
+# Only for DSD inside FLAC: into PCM, and into what a modulator takes.
+dsp-dsd-to-dsd = { path = "../dsp-dsd-to-dsd" }
+dsp-from-dsd = { path = "../dsp-from-dsd" }
 engine-control = { path = "../control" }
 engine-loader = { path = "../loader" }
 engine-sender = { path = "../sender" }

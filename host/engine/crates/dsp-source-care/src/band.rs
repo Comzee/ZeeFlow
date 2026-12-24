@@ -38,6 +38,7 @@ pub struct LongSpectrum {
     window: Vec<f64>,
     time: Vec<f64>,
     spec: Vec<Complex<f64>>,
+    scratch: Vec<Complex<f64>>,
     pending: Vec<Vec<f64>>,
     power: Vec<f64>,
     frames: u64,
@@ -45,7 +46,8 @@ pub struct LongSpectrum {
 
 impl LongSpectrum {
     pub fn new(rate: u32, channels: usize) -> Self {
-        let size = WINDOW * (family(rate).1 as usize).next_power_of_two();
+        // SOURCE: own | docs/dsp/source-care-notes.md "Spectrum memory". Only base rates use the 12 Hz notch.
+        let size = WINDOW;
         let mid = (size - 1) as f64 / 2.0;
         // beta 20: side lobes 150 dB down, under the noise of 24 bits. SOURCE: common | Kaiser window
         let window: Vec<f64> = (0..size).map(|i| kaiser((i as f64 - mid) / mid, 20.0)).collect();
@@ -57,6 +59,7 @@ impl LongSpectrum {
             window: window.iter().map(|w| w * scale).collect(),
             time: vec![0.0; size],
             spec: fft.make_output_vec(),
+            scratch: fft.make_scratch_vec(),
             pending: (0..channels).map(|_| Vec::with_capacity(size)).collect(),
             power: vec![0.0; size / 2 + 1],
             frames: 0,
@@ -65,28 +68,34 @@ impl LongSpectrum {
     }
 
     pub fn push(&mut self, channels: &[&[f64]]) {
-        for (c, x) in channels.iter().enumerate() {
-            let mut from = 0;
-            while from < x.len() {
-                let n = (self.size - self.pending[c].len()).min(x.len() - from);
-                self.pending[c].extend(x[from..from + n].iter().map(|v| sane(*v)));
-                from += n;
-                if self.pending[c].len() == self.size {
-                    for ((t, v), w) in self.time.iter_mut().zip(&self.pending[c]).zip(&self.window) {
+        // SOURCE: own | docs/dsp/source-care-notes.md "Spectrum memory". Always add frames in time, channel order.
+        let n = channels.iter().map(|c| c.len()).min().unwrap_or(0);
+        let mut from = 0;
+        while from < n {
+            let Some(first) = self.pending.first() else { return };
+            let take = (self.size - first.len()).min(n - from);
+            for (i, pending) in self.pending.iter_mut().enumerate() {
+                if let Some(x) = channels.get(i) {
+                    pending.extend(x[from..from + take].iter().map(|&v| sane(v)));
+                } else {
+                    pending.resize(pending.len() + take, 0.0);
+                }
+                if pending.len() == self.size {
+                    for ((t, v), w) in self.time.iter_mut().zip(pending.iter()).zip(&self.window) {
                         *t = v * w;
                     }
-                    self.fft.process(&mut self.time, &mut self.spec).expect("lengths match");
-                    for (p, s) in self.power.iter_mut().zip(&self.spec) {
-                        *p += s.norm_sqr();
+                    if self.fft.process_with_scratch(&mut self.time, &mut self.spec, &mut self.scratch).is_ok() {
+                        for (p, s) in self.power.iter_mut().zip(&self.spec) { *p += s.norm_sqr(); }
+                        self.frames += 1;
                     }
-                    self.frames += 1;
-                    self.pending[c].drain(..self.size / 2);
+                    pending.drain(..self.size / 2);
                 }
             }
+            from += take;
         }
     }
 
-    /// Mean density between two frequencies, dBFS per Hz.
+    /// Mean density in dBFS per Hz.
     pub fn level(&self, from_hz: f64, to_hz: f64) -> f64 {
         let hz = self.rate as f64 / self.size as f64;
         let a = ((from_hz / hz).ceil() as usize).min(self.power.len() - 1);

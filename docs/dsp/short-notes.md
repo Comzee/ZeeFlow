@@ -1,25 +1,51 @@
 # Short filters: notes
 
-The long version of [short.md](short.md): what we measured, tried and gave up, and what is open. "Version A" and "version B" are our two sets ([compared](short.md#two-versions)). Scripts are in [`host/engine/crates/dsp-short/design`](../../host/engine/crates/dsp-short/design); `old_ringing.py` needs
+The long version of [short.md](short.md): what we measured, tried and gave up, and what is open. Scripts are in [`host/engine/crates/dsp-short/design`](../../host/engine/crates/dsp-short/design); `old_ringing.py` needs
 `cargo build --release -p dsp-short --example short` first. "The atlas" is the [Sautium HQPlayer atlas](https://sautium.net/hqplayer/atlas/), dataset v1 (2026), CC BY 4.0.
 
 ## Half-bands
 
-**Choice of length and depth.** `half_band_choice.py` compares each filter with every published figure at 44.1, 48, 88.2 and 96 kHz. For a given length the depth has a narrow window: 6 dB more or less, or a length 1/16 shorter, misses a published figure in every case tried. The chosen five miss one: from 48 kHz
-`half-band-248` rings 1.053 ms above −60 dB where 1.0 is printed, 0.003 ms more than rounding explains. Shorter or deeper would cost treble.
+**Length and window.** The five published half-bands show their window in the published decay, sixteen bins per decade of time down to −150 dB. [`fit.py`](../../host/engine/crates/dsp-classic-sinc/design/fit.py), shared with the [classic sincs](classic-sinc-notes.md#two-sets-of-numbers), holds each against it:
 
-**Version B's set**, in samples each side and Kaiser beta: 18 / 11.4, 32 / 14, 64 / 16.75, 124 / 20.9, 139 / 26. Images from 44.1 kHz: −24.9, −47.9, −160.2, −202.3, −245.3 dB. The last aims at 240 dB of its own accord. To try one, make a `HalfBand { name, half_width, beta }`; the fields are public.
+| Option | Length, samples | Window | Decay misses by, dB rms / largest | Edges by, Hz |
+| --- | --- | --- | --- | --- |
+| `half-band-34` | 35 | Dolph-Chebyshev, 96.33 dB = 20·log₁₀ 2¹⁶ | 0.04 / 0.06 | 0.4 |
+| `half-band-64` | 63 | Dolph-Chebyshev, 120.41 dB = 20·log₁₀ 2²⁰ | 0.04 / 0.07 | 0.5 |
+| `half-band-128` | 127 | Dolph-Chebyshev, 144.49 dB = 20·log₁₀ 2²⁴ | 0.04 / 0.07 | 0.5 |
+| `half-band-256` | 255 | Dolph-Chebyshev, 192.66 dB = 20·log₁₀ 2³² | 0.04 / 0.07 | 0.6 |
+| `half-band-248` | 255 | Kaiser, beta 21.98 | 0.06 / 0.21 | 0.7 |
 
-**Other windows.** A Slepian (prolate) window of the same length moves the −0.1 dB point up by 3 to 34 Hz and costs 0.2 to 2.4 dB of images: no gain. Equal-ripple half-bands would be 3 to 7 % shorter but need an iterative design for each ratio.
+So four of them are as deep as a word of 16, 20, 24 or 32 bits, and the two longest have the same length and different windows. The number in a name is close to the length, not equal to it.
 
-**Sums of the phases.** An upsampler by 16 is 16 short filters in turn. Their sums differ from 1 by about the window's depth, so a constant input becomes a faint tone at the source rate. Dividing each by its sum removes it, and the phase that returns the source samples is a single 1 already.
-Down and across the families the phases that matter are others, and a constant is only as constant as the window is deep: 8e-7 for the shortest from 48 to 44.1 kHz, 4e-14 for the longest.
+**A Dolph-Chebyshev window has equal lobes.** The images therefore stay at one level instead of falling with the frequency: from 88.2 kHz sources −109, −134 and −159 dB for the three shorter ones.
+For the least images take `half-band-248`: its Kaiser window falls all the way.
 
-**Downwards** the cut lies at the new Nyquist frequency, so sound just above it folds back just below it. From 48 to 44.1 kHz a tone at 23.9 kHz comes through at −22 dB with 36 samples, −41 dB with 64, −167 dB with 128. Use 128 or longer for going down.
+**The source samples and the level.** An upsampler by 16 is 16 short filters in turn, and one of them returns the source samples: a single 1. The sums of the others differ from 1 by about the window's depth, so a constant input leaves faint tones at the source rate and its multiples, the strongest −111 dB with `half-band-34`, −136, −160 and −209 dB with `-64`, `-128` and `-256`, −237 dB with `-248`.
+Dividing each of the 16 by its own sum takes that tone away, but raises the images of tones by up to 5 dB (`-128` and `-256`) ([`half_band_choice.py`](../../host/engine/crates/dsp-short/design/half_band_choice.py)). Music has no constant to speak of, so all but the source samples share one gain.
+
+**Other windows.** Beside a Kaiser window of the same length a Slepian (prolate) one moves the −0.1 dB point up by 3 to 34 Hz and costs 0.2 to 2.4 dB of images: no gain. Equal-ripple half-bands would be 3 to 7 % shorter but need an iterative design for each ratio.
+
+**Downwards** the cut lies at the new Nyquist frequency, so sound just above it folds back just below it. From 48 to 44.1 kHz a tone at 23.9 kHz comes through at −22 dB with `half-band-34`, −41 dB with `-64`, −145 dB with `-128`, −210 dB or less with the longest two. Use 128 or longer for going down.
 
 **Where 20 kHz happens to fall.** `half-band-34` reads −25 dB of images from 44.1 and −110 dB from 96 kHz with the same curve. Image figures of two filters compare only at the same source rate.
 
-**On music** the images are weaker than the figure for the worst tone. With equal power per octave from 20 Hz to 20 kHz, all power above 22.05 kHz together is −52, −80, −177, −215 and −226 dB for the five, −86 dB for `least-ringing-44`, −20 and −24 dB for the interpolators.
+**On music** the images are weaker than the figure for the worst tone. With equal power per octave from 20 Hz to 20 kHz, all power above 22.05 kHz together is −52, −78, −153, −203 and −227 dB for `-34`, `-64`, `-128`, `-256` and `-248`, −86 dB for `least-ringing-44`, −72 dB for `lanczos-47`, −74 dB for `early-fall-52`, −20 and −24 dB for the interpolators.
+
+## A Lanczos window
+
+`lanczos-47` is the shortest description of a published filter on these pages:
+
+    h(t) = sinc(46/47 · t) · sinc(2t / 47),   |t| ≤ 23.5 samples of the source
+
+The second factor is the main lobe of a wider sinc and ends at zero with a kink, a *Lanczos window*. The published minimum-ringing filter shows it in three ways:
+
+- **Its side lobes**: −38.6, −46.5, −52.1, −56.3, −59.8, −62.6, −65.2, −67.3 dB in print, and −38.5, −46.5, −52.0, −56.3, −59.7, −62.6, −65.1, −67.3 dB here. Windows that end more smoothly fall faster, windows that end with a step more slowly.
+- **Its first ripple** is as large in the pass band (+0.10 dB) as in the stop band (−38.6 dB), as with any windowed sinc and unlike an optimised filter.
+- **Its edges** at four source rates, sixteen numbers, then follow from two: solved for, the length is 47.0 samples and the cut 0.97872. We took 46/47 = 0.978723.
+
+The decay is met within 0.04 dB rms, 0.07 dB at most, and in minimum phase within 0.05 to 0.19 dB, with every printed delay within 0.5 µs. `early-fall-52` is the result of an optimisation with the same edge. It has 0.12 instead of 0.14 dB of ripple, its strongest image is 1 to 5 dB weaker and those far up 28 dB and more; `lanczos-47` is 5 samples shorter.
+
+**Tried on the way**: sums of cosines over 45 to 50 samples (their ends are flat, so the lobes fall too fast), Hann, Hamming, Blackman and Nuttall windows, powers of cosine, parabola and Gauss. A Gaussian less its end value comes closest of these; it misses the published fall by 2 dB rms.
 
 ## The two ringing designs
 
@@ -96,7 +122,7 @@ The "−100 dB from" figure printed for such filters, near 345 kHz, is their las
 
 ## Numbers and safety
 
-- The taps agree with 40-digit arithmetic within 5.4e-16 of the peak (linear) and 2.4e-12 (`least-ringing-44-min`).
+- The taps agree with 40- to 60-digit arithmetic within 5.4e-16 of the peak (linear) and 2.4e-12 (`least-ringing-44-min`).
 - Largest output for the worst input within ±1: +7.4, +8.5, +9.7, +10.6, +10.6 dB for the half-bands, +8.5 dB for both linear shaped filters, +10.0 and +9.4 dB for the `-min`, 0 and +1.9 dB for the interpolators.
 - A table is limited to 2^24 taps (128 MB); beyond that a design is refused. Only the half-bands' single stage gets near it, and they run in two.
 

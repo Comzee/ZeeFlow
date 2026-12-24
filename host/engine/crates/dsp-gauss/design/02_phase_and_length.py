@@ -26,12 +26,12 @@ fmt = lambda R: " / ".join(f"{a:.2f}" for a, _ in R) + "  |  " + " / ".join(f"{b
 
 print("(a) window half-length T (in sigma_t) against the deepest stopband of the truncated filter, long filter, 16x")
 for T in (6, 6.5, 7, 7.25, 7.5, 7.75, 8, 8.25):
-    t, h = lin(0.930025, 32, T, 16); h /= h.sum()
+    t, h = lin(0.930272, 31.93, T, 16); h /= h.sum()
     H = np.abs(np.fft.rfft(h, 1 << 18)); x = np.arange(len(H)) / (1 << 18) * 32   # in source Nyquists
     m = 20 * np.log10(H + 1e-40)
     print(f"  T={T:5.2f}  taps per output sample {len(h)/16:6.1f}   at Nyquist {np.interp(1, x, m):8.1f} dB   worst above 1.02 Nyquist {m[x > 1.02].max():8.1f} dB")
 
-c, st = 0.84202, 16.0
+c, st = 27 / 32, 16.312
 sig = 1 / (np.pi * st)
 def minphase(floor_db, over, span=4096):
     M = span * over                          # working rate over*fs, span source samples
@@ -51,14 +51,14 @@ gd = lambda x, ph, over, f: np.interp(f / 22050, x[: len(x) // 2], -np.gradient(
 print("\n(b) minimum phase: floor of the logarithm, working rate, ringing ms (before | after, at -60/-100/-140 dB), group delay")
 print("    published: before 0 | after 1.8 / 2.5 / 2.9 ms; group delay at 10 kHz 34.5 us re the peak")
 for over in (2, 4, 16):
-    for fl in (120, 160, 200, 240, 300):
+    for fl in (120, 160, 200, 240, 300, 326):
         x, E, ph, M = minphase(fl, over); t, h = synth(E, ph, 16, over, M)
         pk = t[np.argmax(np.abs(h))] / fs * 1e6; g = [gd(x, ph, over, f) for f in (20, 10000, 17000)]
         pre = np.abs(h[t < -0.5]).max() / np.abs(h).max()
         print(f"  {over:2}x floor {fl}: {fmt(ring(t, h))}   delay@20Hz {g[0]:6.1f} us, 10k re peak {g[1]-pk:6.1f}, 10k-20Hz {g[1]-g[0]:5.1f}, 17k-20Hz {g[2]-g[0]:6.1f}; acausal {20*np.log10(pre):6.1f} dB")
 
 print("\n(c) intermediate phase = share q of the minimum phase. atlas: 0.5 / 1.0 / 1.4 | 1.0 / 1.6 / 2.0")
-x, E, ph, M = minphase(300, 2)
+x, E, ph, M = minphase(326, 2)
 for q in (0, .25, .4, .5, .6, .75, 1):
     t, h = synth(E, ph * q, 16, 2, M)
     print(f"  q={q:4}: {fmt(ring(t, h))}   peak {np.abs(h).max():.4f}")

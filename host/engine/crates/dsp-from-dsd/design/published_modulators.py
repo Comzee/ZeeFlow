@@ -13,7 +13,7 @@ import numpy as np
 CRATE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://sautium.net/hqplayer/modulators/{}/plots/dsd256-44.1k-shaping.svg"
 PAGES = {"ASDM5": "asdm5", "ASDM5EC, 7th generation": "asdm5ec-gen7", "ASDM7": "asdm7", "ASDM7EC, 7th generation": "asdm7ec-gen7"}
-FILTERS = ["dsd-open-gentle-lin", "dsd-sacd-50k", "dsd-flat-floor", "dsd-steep-floor", "dsd-matched", "dsd-fast-lin", "dsd-wall"]
+FILTERS = ["dsd-open-gentle-lin", "dsd-sacd-50k", "dsd-flat-floor", "dsd-even-floor", "dsd-steep-floor", "dsd-matched", "dsd-fast-lin", "dsd-wall"]
 BIT_RATE = 4 * 2822400.0
 
 

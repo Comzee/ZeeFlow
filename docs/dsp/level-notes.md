@@ -23,8 +23,8 @@ Dance, clipped by 3 dB, true peak +4.38 dBFS:
 | **5 ms, patient** (`limiter-patient`) | −22.1 | −39.3 | −9.3 | 0.2 | −3.63 | 0.60 | 0.13 |
 | 15 ms, patient | −22.5 | −40.2 | −10.4 | 0.1 | −3.64 | 0.58 | 0.10 |
 | 5 ms, patient, unlinked (`limiter-patient-separate`) | −21.1 | −39.7 | −8.8 | 0.1 | −3.24 | 0.71 | 2.14 |
-| `limiter-quick` | −18.3 | −31.4 | +3.5 | 2.7 | −1.03 | 1.06 | 4.38 |
-| `limiter-steady` | −20.0 | −42.6 | −6.6 | 0.1 | −3.38 | 0.82 | 2.98 |
+| `limiter-quick` | −18.4 | −31.5 | +3.5 | 2.7 | −1.05 | 1.04 | 4.38 |
+| `limiter-steady` | −21.0 | −45.9 | −10.1 | 0.1 | −3.52 | 0.68 | 1.60 |
 | `limiter` (basic parts) | −21.4 | −29.2 | +2.8 | 3.0 | −0.52 | 0.63 | 3.09 |
 
 NMR on the other five tracks:
@@ -37,7 +37,7 @@ NMR on the other five tracks:
 | **`limiter-patient`** | −15.2 | −16.0 | −35.8 | −29.5 | −18.7 |
 | `limiter-patient-separate` | −15.5 | −14.8 | −40.4 | −34.3 | −19.5 |
 | `limiter-quick` | −4.2 | −4.8 | −42.4 | −33.1 | −19.4 |
-| `limiter-steady` | −15.0 | −17.6 | −41.9 | −34.3 | −19.0 |
+| `limiter-steady` | −18.2 | −18.4 | −41.9 | −35.1 | −19.0 |
 | `limiter` | −6.6 | −4.4 | −45.6 | −36.8 | −20.2 |
 
 - **The measure decides the order.** By plain error (`err`) the hard clip is lowest on every track, as in [our earlier study](../research/dsp/11-level-headroom-eq-convolution/limiting-and-clipping.md) on 33 real excerpts. That measure counts a slow change of level as error. Against masking the clip is higher than the patient limiters where overs are dense, and
@@ -48,20 +48,38 @@ NMR on the other five tracks:
 
 ### A second comparison, with simple signals
 
-One second each at 705.6 kHz, plain error after one constant gain, dB:
+[`simple_signals.py`](../../host/engine/crates/dsp-level/design/simple_signals.py): two seconds each at 705.6 kHz, error from 20 Hz to 20 kHz after one constant gain, dB. It asks whether the gain stands still, so a slow change of level counts in full:
 
 | Method | 997 Hz, +3.01 dB | 7001 Hz, +1.25 dB | One over | 5 Hz swell | Clipped noise |
 | --- | --- | --- | --- | --- | --- |
-| hard clip | −19 | −82 | −74 | −43 | −27 |
-| tanh from −1 dB | −19 | −121 | −74 | −38 | −27 |
-| fixed quadratic knee, ±1 dB | −19 | −109 | −74 | −37 | −27 |
-| moving maximum and two means, 1 ms | −117 | −116 | −45 | −38 | −22 |
-| the same, 5 ms | −150 | −137 | −38 | −37 | −26 |
-| `limiter-quick` | −155 | −167 | −25 | −41 | −29 |
-| `limiter-steady` | −285 | −275 | −20 | −51 | −29 |
-| one gain from a scan of the whole piece | < −260 | < −260 | < −260 | < −260 | < −260 |
+| hard clip | −18 | −82 | −43 | −26 | −35 |
+| tanh from −1 dB | −18 | −121 | −42 | −25 | −35 |
+| fixed quadratic knee, ±1 dB | −18 | −108 | −43 | −26 | −35 |
+| moving maximum and two means, 1 ms | −125 | −135 | −35 | −23 | −23 |
+| the same, 5 ms | −159 | −139 | −29 | −22 | −24 |
+| `limiter-patient` | −258 | −238 | −20 | −70 | −31 |
+| `limiter-quick` | −184 | −174 | −19 | −26 | −28 |
+| `limiter-steady` | −257 | −238 | −15 | −128 | −46 |
+| `limiter` (basic parts) | −120 | −132 | −24 | −24 | −26 |
+| one gain from a scan | −315 | −313 | −281 | −303 | −281 |
 
 The last row is the lowest: a scan of the track, one gain from it, and the limiter idle behind.
+
+## Holding a tone
+
+[Published measurements](https://sautium.net/hqplayer/atlas/method/) of one player's limiter (CC BY 4.0) play a tone at a quarter of the source rate, 3.01 dB over between the samples, then 4 s of silence and one single sample. The tone and the sample both come out 3.01 dB lower. So the reduction lasts at least 4 s. How much longer is not known.
+
+`limiter-steady` keeps the lowest gain of each block of 0.1 s and applies the lowest of the present block and the 41 before it. Every reduction therefore holds for 4.1 to 4.2 s from the last step that needed it. A single higher sample at the start of a tone sets the gain for that time and then drops out, and the rest of the tone still holds its own.
+
+| | Tone, from 44.1 / 88.2 kHz | Single sample after 4 s |
+| --- | --- | --- |
+| published | −3.01 dB | −3.01 dB |
+| `limiter-steady`, ends faded over 10 ms | −3.01 | −3.01 |
+| `limiter-steady`, hard start and stop | −3.15 / −3.21 | −3.15 / −3.21 |
+| `limiter-patient`, hard start and stop | −3.11 / −3.11 | −0.11 / −0.12 |
+| `limiter-quick`, hard start and stop | −3.01 | 0.00 |
+
+A tone that starts and stops at once makes a steep filter overshoot at both ends, 0.14 dB at 16 times and 0.20 dB at 8 times the rate. `limiter-steady` holds that too. `limiter-patient` renews its hold with every peak within 0.1 dB of the reduction, so a lasting tone gets a constant gain, but after such a start one that is 0.1 dB lower than the tone needs.
 
 ## Three proofs
 
@@ -78,6 +96,8 @@ d that enter have step k in their window: each is ≥ o(k). Means of such number
 
 The knee is as wide as the **next** step's over, so without a coming over there is none, and for a steady peak q = p exactly. At most it adds 1/32 (0.27 dB). Each spline point is at most the lowest needed gain of four steps, so all four points under step i are ≤ g(i). A trap on the way: holding only the lowest gain seen
 so far misses a smaller peak that arrives during the return. `tests/quick.rs`, `four_knots_protect_a_peak_during_release`, holds that case.
+
+The hold is the lowest gain needed in the last 41 steps, looked up anew at each. Starting a clock at the lowest gain is not enough: the crests of a tone of 31 Hz differ by a millionth from one to the next, a slightly lower crest does not restart the clock, and after 40 ms the gain would begin to return between the crests. With the lookup the error of tones from 20 Hz to 20 kHz, 1 and 12 dB over, is −174 dB or lower.
 
 Release: s + (1 − s) t²(3 − 2t) over 160 steps, from the last gain s that was needed. The hold of 40 ms is longer than the 25 ms between the crests of a 20 Hz tone.
 
@@ -152,18 +172,38 @@ exactly 1/√2, and found that the rounded 1/√2 times the rounded √2 gives 1
 
 | Rate | `Volume` still, moving | `Fader` moving | patient idle, busy | patient, separate | quick or steady | basic `limiter` |
 | --- | --- | --- | --- | --- | --- | --- |
-| 44.1 kHz | 0.4, 1.6 | 0.4 | 41, 43 | 73, 79 | 1.2, 1.8 | 3.8, 4.8 |
-| 192 kHz | 0.3, 4.5 | 0.8 | 12, 12 | 20, 22 | 1.2, 2.0 | 4.0, 5.1 |
-| 705.6 kHz | 0.3, 5.1 | 1.4 | 3.5, 3.6 | 5.4, 5.8 | 1.4, 2.0 | 4.1, 5.0 |
-| 22.6 MHz | 0.8, 6.5 | 1.6 | 1.6, 1.6 | 1.8, 1.9 | 1.5, 2.1 | 4.0, 5.2 |
-| 98.3 MHz | 0.9, 4.5 | 0.9 | 2.2, 2.0 | 2.5, 2.5 | 1.8, 2.7 | 4.0, 5.2 |
+| 44.1 kHz | 0.2, 1.3 | 0.4 | 11, 17 | 14, 25 | 1.6, 2.1 | 3.9, 5.0 |
+| 192 kHz | 0.2, 4.6 | 0.8 | 3.5, 4.8 | 4.5, 6.5 | 1.2, 1.9 | 4.0, 5.1 |
+| 705.6 kHz | 0.2, 5.1 | 1.4 | 1.5, 1.7 | 1.7, 2.0 | 1.1, 1.8 | 3.9, 5.0 |
+| 22.6 MHz | 0.6, 6.7 | 1.5 | 1.4, 1.4 | 1.6, 1.8 | 1.4, 1.9 | 4.1, 5.1 |
+| 98.3 MHz | 0.7, 4.1 | 0.8 | 1.8, 2.1 | 2.1, 1.8 | 1.3, 2.3 | 4.2, 6.1 |
 
-Best of three runs. The patient limiter with one gain works that gain out once for both channels, so it is cheaper per channel. It does a fixed amount of work per step, about 45,000 to 90,000 steps a second, so its share of a core hardly depends on the rate until the MHz range: 0.2 to 0.3 % per channel. Memory is the delay line: 29 kB per channel at 705.6 kHz, 4 MB at 98.3 MHz.
+Lowest of three runs. The patient limiter with one gain works that gain out once for both channels, so it is cheaper per channel. It updates the control path once per step, about 45,000 to 90,000 steps a second, so its share of a core hardly depends on the rate until the MHz range: 0.05 to 0.14 % per channel. Memory is the delay line: 29 kB per channel at 705.6 kHz, 4 MB at 98.3 MHz.
 
 ## What the safety tests found
 
 Written last, they found four gaps, now closed: a ceiling that is not a number switched the limiter's last stop off; `LinkedLimiter` left a channel too many, or the longer end of one, untouched and unlimited; `Volume` made infinity of 1e308 times 3; and a tag of +100 dB was believed. The limit of 12 dB for turning a track up is our choice:
 it brings music at −30 LUFS to −18.
+
+## Incomplete tags
+
+A file may hold an album peak and only a track gain. Loudness and peak are therefore looked up separately, preferred record first. With the volume at −3 dB, an album peak of 1 and a track gain of −2 dB, album mode gives −5 dB. With a true peak of +6 dB the guard wins at −6.3 dB. Negative extra room counts as zero.
+
+An infinite requested boost must not end at the +12 dB cap, so finiteness is checked first, also on the peak allowance. An end of a range that is no number is dangerous too: floating-point min and max both select the other end, so a damaged lower limit with 0 dB above would give full scale. Both ends are kept, swapped only on an ordered comparison, and a broken range gives silence. A missing knob reading with two sound limits still selects the lower one.
+
+## Analysis boundaries
+
+A parabola through three samples needs a following one, so it cannot see a peak in the last sample. Every absolute value counts, including the last one and the flush: the sequence 0, 0.1, 1 passed through unchanged has a peak of 1. Parabolas are fitted only on the built-in eightfold grid, where the input samples themselves set a lower bound even with rounding in the interpolator. A real chain may attenuate or delay them.
+
+As in the [library scan](source-care-notes.md#safety), values above 10⁶ in magnitude (+120 dBFS), infinities and missing numbers are read as silence. Even one largest finite double overflows when squared. Each channel accumulates in time order to a 100 ms boundary (nearest whole sample, at least one), then the weighted powers are added in channel order. A stereo half-second in one block or in single samples gives identical numbers at the ten PCM rates from 44.1 to 768 kHz.
+
+## Missing lanes
+
+Every channel shares the write position. If a lane is omitted for two turns of the delay line, unwritten positions would play a second time, so zeros are written there. Events are counted on the first crossing of a step, while the preceding quiet time is known. The running peak can cross only once, including when input stops before the end of the step.
+
+## Constant windows
+
+The maximum survives a shift unless we remove a sample equal to it and the new sample is smaller. Only then it is searched again. When the number of successive equal reductions reaches the weight count, all subsequent equal reductions give exactly the same dot product and gain. Both are kept until a change, and clearing the deepest reading still works. At zero reduction the release formula with no further demand is nonpositive before the zero floor. Its exponential is skipped. These shortcuts save the most work on silence and long steady overs.
 
 ## Open
 

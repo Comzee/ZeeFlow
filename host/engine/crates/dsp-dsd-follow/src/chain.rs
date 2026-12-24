@@ -70,15 +70,18 @@ impl Chain {
     }
 }
 
-/// Poles of the NTF: one real, the rest in conjugate pairs given by (real part, imaginary part).
+/// Poles of the NTF: one real, the rest in conjugate pairs given by (real part, imaginary part). A pair (0, 0) is an unused one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Poles { pub real: f64, pub pairs: [(f64, f64); 3] }
 
 impl Poles {
-    /// Point `t` (0 to 1) on the straight line from these poles to `to`. A pair (0, 0) is an unused one.
-    pub fn towards(&self, to: &Poles, t: f64) -> Poles {
-        let mix = |a: f64, b: f64| a + t * (b - a);
-        Poles { real: mix(self.real, to.real), pairs: std::array::from_fn(|i| (mix(self.pairs[i].0, to.pairs[i].0), mix(self.pairs[i].1, to.pairs[i].1))) }
+    /// The same picture of poles pulled towards z = 1, where the zeros are: frequencies and dampings times `c`, as if the filter had been designed for `c` times the bandwidth. 1 leaves them where they are.
+    // SOURCE: common | scaling of the bandwidth in the plane of the bilinear transform, s = (1 − z)/(1 + z)
+    pub fn calmed(&self, c: f64) -> Poles {
+        // the transform is its own inverse
+        let flip = |(re, im): (f64, f64)| { let size = (1.0 + re) * (1.0 + re) + im * im; ((1.0 - re * re - im * im) / size, -2.0 * im / size) };
+        let calm = |p| { let s = flip(p); flip((c * s.0, c * s.1)) };
+        Poles { real: calm((self.real, 0.0)).0, pairs: self.pairs.map(|p| if p == (0.0, 0.0) { p } else { calm(p) }) }
     }
     /// Monic polynomial in `d = z − 1`, highest power first.
     fn polynomial(&self) -> Vec<f64> {

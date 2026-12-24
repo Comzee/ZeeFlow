@@ -44,9 +44,9 @@ pub fn register(registry: &mut Registry) {
     use limiter::{Limiter, LimiterSettings, LinkedLimiter};
     registry.add_linked_process("limiter-patient", Arc::new(|s| Some(Box::new(LinkedLimiter::new(s.rate_hz, s.channels, LimiterSettings::PCM)) as Box<dyn LinkedProcess>)));
     registry.describe(Kind::Process, "limiter-patient",
-        About::new("Patient limiter", "One gain for left and right. Back 0.2 s after one stray peak; dense, clipped music gets one steady level, 1 to 4 dB lower.", Cost::Low).measured_ns(3.6).recommended());
+        About::new("Patient limiter", "One gain for left and right. Back 0.2 s after one stray peak; dense, clipped music gets one steady level, 1 to 4 dB lower.", Cost::Low).measured_ns(1.7).recommended());
     add(registry, "limiter-patient-separate",
-        About::new("Patient limiter, channels apart", "0.2 to 0.4 dB louder on dense music; the balance can shift by 2 dB, or 3 when one side is louder.", Cost::Low).measured_ns(5.8),
+        About::new("Patient limiter, channels apart", "0.2 to 0.4 dB louder on dense music; the balance can shift by 2 dB, or 3 when one side is louder.", Cost::Low).measured_ns(2.0),
         |hz| Limiter::new(hz, LimiterSettings::PCM));
     add(registry, "limiter-quick",
         About::new("Quick limiter", "Takes 1 dB off dense, clipped music; the level moves on every loud beat, in each channel by itself.", Cost::Low).measured_ns(2.0),

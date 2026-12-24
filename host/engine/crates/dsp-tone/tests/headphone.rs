@@ -107,6 +107,47 @@ fn loudness_follows_the_volume() {
     }
 }
 
+/// A shelf written with a slope keeps it at every volume, one written with a Q keeps the Q.
+#[test]
+fn loudness_changes_the_level_and_not_the_steepness() {
+    let shelf = |w, g| Section::new(Kind::LowShelf, 80.0, w, g).unwrap();
+    for w in [Width::Slope(0.5), Width::Q(0.4)] {
+        let spec = LoudnessSpec { from_db: -60.0, to_db: -20.0, sections: vec![shelf(w, 20.0)] };
+        for (volume, g) in [(-70.0, 20.0), (-60.0, 20.0), (-50.0, 15.0), (-30.0, 5.0), (-20.0, 0.0)] {
+            let have = spec.at(volume).next().unwrap();
+            for f in sweep(10.0, 2000.0, 40) {
+                assert!((db(have.analog(f).norm()) - db(shelf(w, g).analog(f).norm())).abs() < 1e-9, "{w:?} at {volume} dB, {f} Hz");
+            }
+        }
+    }
+}
+
+/// What `check` lets through stays below full scale at every volume, not only at the two ends of the range.
+#[test]
+fn a_boost_never_passes_what_the_volume_takes_away() {
+    let mut n = Noise(12);
+    let (mut let_through, mut worst) = (0, f64::MIN);
+    for _ in 0..300 {
+        let mut u = |a: f64, b: f64| a + (b - a) * (0.5 + 0.5 * n.next());
+        let sections: Vec<Section> = (0..2).filter_map(|i| {
+            let kind = [Kind::LowShelf, Kind::HighShelf, Kind::Peak][u(0.0, 2.999) as usize];
+            let width = if i == 0 && kind != Kind::Peak { Width::Slope(u(0.2, 1.6)) } else { Width::Q(u(0.3, 3.0)) };
+            Section::new(kind, u(4.0, 9.0).exp2() * 10.0, width, u(-10.0, 30.0)).ok()
+        }).collect();
+        let full = peak_gain_db(&sections);
+        let spec = LoudnessSpec { from_db: -full - u(0.0, 0.5), to_db: u(-20.0, 0.0), sections };
+        if spec.check().is_ok() {
+            let_through += 1;
+            for i in 0..=33 {
+                let volume = spec.from_db + (spec.to_db - spec.from_db) * i as f64 / 33.0;
+                worst = worst.max(volume + peak_gain_db(&spec.at(volume).collect::<Vec<_>>()));
+            }
+        }
+    }
+    println!("{let_through} setups let through; the loudest reaches {worst:+.3} dB");
+    assert!(let_through > 50 && worst < 0.01, "{worst}");
+}
+
 /// A volume knob turned quickly: what the change adds outside the tone itself must stay inaudible.
 #[test]
 fn loudness_moves_without_clicks() {
@@ -203,6 +244,22 @@ impl ArgFrom for C {
     /// Angle after taking out a half turn (the converter is inverted), so that it does not jump at 180 degrees.
     fn arg_from(self, turn: f64) -> f64 {
         (self * C::from_polar(1.0, turn)).arg()
+    }
+}
+
+/// The same three points as different programs and countries write them.
+#[test]
+fn measurements_are_read_from_every_kind_of_text() {
+    let want = Measured { hz: vec![20.0, 1000.0, 20_000.0], db: vec![-1.5, 0.0, 2.25], degrees: Some(vec![10.0, 0.5, -20.0]) };
+    for text in [
+        "* REW\n20 -1.5 10\n1000 0 0.5\n20000 2.25 -20",
+        "\u{feff}20\t-1.5\t10\r\n1000\t0\t0.5\r\n20000\t2.25\t-20\r\n",
+        "Hz,dB,deg\n20,-1.5,10\n1000,0,0.5\n20000,2.25,-20",
+        "20, -1.5, 10\n1000, 0, 0.5\n20000, 2.25, -20",
+        "Hz;dB;Grad\n20;-1,5;10\n1000,0;0;0,5\n20000;2,25;-20",
+        "20,000 -1,500 10,0\n1000,000 0,000 0,5\n20000,000 2,250 -20,0",
+    ] {
+        assert_eq!(Measured::parse(text).unwrap(), want, "{text}");
     }
 }
 

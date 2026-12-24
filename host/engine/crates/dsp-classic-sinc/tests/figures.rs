@@ -2,8 +2,8 @@
 //! What the filters do, against the published figures of filters that do the same job.
 // SOURCE: public | Sautium, HQPlayer atlas, dataset hqp-atlas v1, 2026-11-19, CC BY 4.0, https://sautium.net/hqplayer/atlas/
 
-use dsp_api::{FirDesign, Phase};
-use dsp_classic_sinc::{ALL, ClassicSinc};
+use dsp_api::{Fir, FirDesign, Phase};
+use dsp_classic_sinc::{ALL, ClassicSinc, low_pass};
 use dsp_fir_tools::measure::{figures, gain};
 
 fn by_name(name: &str) -> ClassicSinc {
@@ -53,16 +53,16 @@ fn published_edges_and_ringing() {
         let f = figures(&design.design(source, output).unwrap(), source);
         assert!(f.lobes < -design.response.depth + if design.phase == Phase::Linear { 0.0 } else { 3.0 }, "{name}: {}", f.lobes);
         println!("{name} {source} {f:.2?}");
-        for ((got, want), within) in [f.edges[0], f.edges[1], f.edges[3]].into_iter().zip(edges).zip([27.0, 17.0, 111.0]) {
+        for ((got, want), within) in [f.edges[0], f.edges[1], f.edges[3]].into_iter().zip(edges).zip([2.5, 1.5, 2.5]) {
             assert!((got - want).abs() < within, "{name} {source}: {got} Hz, published {want}");
         }
         for (got, want) in f.before.into_iter().chain(f.after).zip(before.into_iter().chain(after)) {
             outside += ((got - want).abs() > 0.0505) as u32; // printed to 0.1 ms
-            assert!((got - want).abs() < 0.25, "{name} {source}: {got} ms, published {want}");
+            assert!((got - want).abs() < 0.12, "{name} {source}: {got} ms, published {want}");
         }
     }
     println!("{outside} of 168 ringing figures differ from the print");
-    assert!(outside < 16);
+    assert_eq!(outside, 0);
 }
 
 /// The second length of each response has the same edges, and the depth it is there for.
@@ -79,14 +79,20 @@ fn second_lengths() {
 
 #[test]
 fn other_phases_keep_the_magnitude() {
+    let mut out: f64 = 0.0;
     for d in ALL.iter().filter(|d| d.phase != Phase::Linear) {
-        for (source, output) in [(44_100, 705_600), (44_100, 48_000), (96_000, 44_100)] {
-            let (fir, linear) = (d.design(source, output).unwrap(), ClassicSinc { phase: Phase::Linear, ..*d }.design(source, output).unwrap());
+        for (source, output) in [(44_100, 705_600), (96_000, 48_000)] {
+            let fir = d.design(source, output).unwrap();
+            let steps = fir.up.max(fir.down);
+            let taps = d.response.length as u64 * steps as u64;
+            let sampled = low_pass::sampled(d.response.taper.values::<f64>(taps), d.response.cut, taps, steps);
+            let scale = fir.up as f64 / sampled.iter().sum::<f64>();
+            let linear = Fir { taps: sampled.iter().map(|t| t * scale).collect(), ..fir.clone() }; // what was turned
             let table_hz = source as f64 * fir.up as f64;
             let worst = (0..=200).map(|k| k as f64 / 200.0 * source.min(output) as f64).map(|hz| (gain(&fir, hz, table_hz) - gain(&linear, hz, table_hz)).abs()).fold(0.0, f64::max);
             println!("{} {source} -> {output}: {:.0} dB", d.name, 20.0 * worst.log10());
-            // reading the curve takes the far lobes of the stopband away: up to its depth, that is a difference
-            assert!(worst < 10f64.powf(-d.response.depth / 20.0));
+            out = out.max(worst);
         }
     }
+    assert!(out < 1e-6); // -120 dB
 }

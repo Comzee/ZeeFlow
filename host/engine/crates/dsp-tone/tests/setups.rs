@@ -103,6 +103,31 @@ fn filters_can_be_compared_with_nothing() {
     assert!(step < 1.02 * steady, "no click");
 }
 
+/// Switched back while the fade still runs, the filters finish it first: a corner in the fade would click.
+#[test]
+fn a_quick_change_of_mind_does_not_click() {
+    let go = |moments: &[usize], block: usize| {
+        let mut m = matrix("pipe in0 > lshelf f=105 q=0.7 g=6 > out0", 48_000);
+        let x: Vec<f64> = (0..24_000).map(|i| (omega(50.0, 48_000) * i as f64).sin()).collect();
+        let (mut out, mut on) = (Vec::new(), true);
+        for at in (0..x.len()).step_by(block) {
+            if moments.contains(&at) {
+                on = !on;
+                m.set_filters(on);
+            }
+            out.extend(run(&mut m, &[x[at..x.len().min(at + block)].to_vec()], 2, block).swap_remove(0));
+        }
+        out
+    };
+    let bend = |y: &[f64]| y[9000..].windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).abs()).fold(0.0, f64::max);
+    let (still, once, back) = (bend(&go(&[], 48)), bend(&go(&[14_400], 48)), bend(&go(&[14_400, 14_544], 48)));
+    println!("largest bend: steady {still:.2e}, off {once:.2e}, off and on again after 3 ms {back:.2e}");
+    assert!(back < 1.1 * once);
+    for block in [1, 16, 144] {
+        assert!(go(&[14_400, 14_544], block) == go(&[14_400, 14_544], 48), "blocks of {block}");
+    }
+}
+
 #[test]
 fn whole_setups_do_not_depend_on_block_sizes() {
     let text = "options fir=linear prering=3ms\npipe in0 > lshelf f=100 g=4 > delay 0.31ms > out0\npipe in1 > riaa subsonic=yes > out1\ncrossfeed out0 out1 preset=3\nloudness out0 out1";
@@ -135,6 +160,30 @@ fn response_and_headroom_are_what_comes_out() {
         let true_peak = sweep(0.98 * f, 1.02 * f, 2001).map(|f| db(response(&designs, 48_000, 0, 0, f).norm())).fold(f64::MIN, f64::max);
         assert!((peak_gain_db(&designs, 48_000, 1, 1)[0] - true_peak).abs() < 0.001, "{f}");
     }
+}
+
+/// Pipes that join with several delays make a comb whose teeth are finer than any fixed grid.
+#[test]
+fn the_highest_tooth_of_a_comb_is_found() {
+    let text = "pipe in0 > out0\npipe in0 > delay 7.13ms > out0\npipe in0 > delay 11.37ms > out0\npipe -1*in0 > delay 29.9ms > out0";
+    for (rate, fir) in [(44_100, ""), (96_000, ""), (44_100, "options fir=linear\npipe in0 > peak f=30 q=3 g=-1 > gain -60dB > out0\n")] {
+        let d = design(&setup(&format!("{fir}{text}")), rate).unwrap();
+        let found = peak_gain_db(&d, rate, 1, 1)[0];
+        let line = (1..=100_000).map(|i| 0.5 * rate as f64 * i as f64 / 1e5).map(|f| db(response(&d[d.len() - 4..], rate, 0, 0, f).norm())).fold(f64::MIN, f64::max);
+        println!("{rate} {}: found {found:.4} dB, on a fine line {line:.4} dB", fir.len());
+        assert!((found - line).abs() < 0.03, "{found} {line}");
+    }
+}
+
+/// The largest setup there can be starts at once.
+#[test]
+fn a_full_matrix_starts_quickly() {
+    let text: String = (0..128).map(|i| format!("pipe in{i} > peak f=100 q=1 g=3 > hshelf f=5000 g=-2 > out{i}\n")).collect();
+    let begun = std::time::Instant::now();
+    let m = Matrix::new(&setup(&text), 44_100, 128, 128, 0.0).unwrap();
+    println!("128 channels: {:.2} s", begun.elapsed().as_secs_f64());
+    assert!((m.headroom().trim_db + 3.0).abs() < 0.1);
+    assert!(begun.elapsed().as_secs() < 10, "paths that nothing uses must be left out of the search");
 }
 
 #[test]
@@ -173,13 +222,37 @@ fn text_files_from_rew_and_autoeq() {
     let f = eqfile::parse(rew).unwrap();
     let text: Vec<String> = f.sections.iter().map(|s| s.to_string()).collect();
     assert_eq!(text[..3], ["peak f=129.1 q=4 g=-18.5", "lp f=10000 q=0.4", "hp f=30.5 q=0.7071067811865476"]);
-    assert!(text[3].starts_with("peak f=100 q=1.414") && text[4] == "notch f=50 q=30" && text[5] == "peak f=100 q=5.41 g=3");
+    assert!(text[3] == "peak f=100 bw=1 g=1" && text[4] == "notch f=50 q=30" && text[5] == "peak f=100 q=5.41 g=3");
     assert_eq!(f.notes.len(), 1);
     let old = eqfile::parse("Equaliser: DSP1124P\nFilter 1: ON PA Fc 129.1Hz ( 125 +2 ) Gain -18.5dB BW/60 4.0").unwrap();
-    assert!(old.sections[0].to_string().starts_with("peak f=129.1 q=21.6") && old.notes.len() == 1);
+    assert!(old.sections[0].to_string().starts_with("peak f=129.1 bw=0.0666") && old.notes.len() == 1);
     for bad in ["", "Filter 1: ON PK Fc 100 Hz Gain 3 dB", "Filter 1: ON XX Fc 100 Hz Q 1", "Filter 1: ON PK Fc 2,500 Hz Gain 3 dB Q 1", "Filter 1: ON LS 6dB Fc 100 Hz Gain 3 dB", "Preamp: loud"] {
         assert!(eqfile::parse(bad).is_err(), "{bad}");
     }
+}
+
+/// Windows programs mark their files, some write two bytes per character.
+#[test]
+fn marked_and_wide_files_are_read() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("marked");
+    std::fs::create_dir_all(&dir).unwrap();
+    let eq = "Preamp: -5.2 dB\r\nFilter 1: ON LSC Fc 90 Hz Gain 4.5 dB Q 0.70\r\n";
+    let wide = |swap: bool| format!("\u{feff}{eq}").encode_utf16().flat_map(|u| if swap { u.to_be_bytes() } else { u.to_le_bytes() }).collect::<Vec<u8>>();
+    for (name, bytes) in [("utf8", eq.into()), ("marked", format!("\u{feff}{eq}").into_bytes()), ("le", wide(false)), ("be", wide(true))] {
+        std::fs::write(dir.join(name), bytes).unwrap();
+        assert_eq!(eqfile::read(&dir.join(name)).unwrap(), eqfile::parse(eq).unwrap(), "{name}");
+    }
+    std::fs::write(dir.join("setup"), "\u{feff}pipe in0 > gain -6dB > out0").unwrap();
+    assert_eq!(Setup::read(&dir.join("setup")).unwrap().pipes.len(), 1);
+}
+
+/// A negative limit is none, as in the feature this follows.
+#[test]
+fn a_negative_limit_is_no_limit() {
+    let plain = setup("options fir=linear");
+    assert_eq!(setup("options fir=linear prering=-1ms"), plain);
+    assert_eq!(setup("options fir=linear prering=-1ms strict=yes"), plain);
+    assert_ne!(setup("options fir=linear prering=0ms"), plain);
 }
 
 #[test]
@@ -197,8 +270,15 @@ fn mistakes_are_named() {
         ("pipe in0 > wav \"a b.wav > out0", "quotation"),
         ("options fir=minimum prering=1ms", "prering"),
         ("options fir=linear strict=yes", "limit"),
+        ("options trim=loud", "peaks"),
+        ("testtone", "level= is missing"),
+        ("testtone level=0dB", "volume control"),
+        ("testtone level=-30dB each=0s", "60 s"),
         ("loudness out0 from=-20 to=0", "full scale"),
         ("loudness out0 from=-60 to=3", "full scale"),
+        ("loudness out0 from=-10 to=0 > peak f=1010 q=1000 g=12", "full scale"),
+        ("loudness out0 out1 from=-20 to=0 > lshelf f=100 s=1 g=15\nloudness out1 from=-20 to=0 > lshelf f=100 s=1 g=15", "out1 has two loudness"),
+        ("loudness out0 out0", "out0 has two loudness"),
         ("crossfeed out0", "two outputs"),
         ("crossfeed out0 out1 f=5", "300 to 2000"),
         ("loudness out0 from=-10 to=-20", "lower"),
@@ -215,9 +295,7 @@ fn mistakes_are_named() {
 
 #[test]
 fn written_sections_read_back_the_same() {
-    let line = "lp f=80 q=0.5 > lp1 f=90 > hp f=20 s=1 > out0";
-    assert!(Setup::parse(&format!("pipe in0 > {line}"), Path::new(".")).is_err(), "a high-pass has no slope");
-    let text = "pipe in0 > lp f=80 q=0.5 > lp1 f=90 > hp f=20 > hp1 f=10 > bp f=1kHz bw=1 > ap f=100 q=0.7 > notch f=50 q=10 > peak f=3000 q=2 g=-3dB phase=minimum > lshelf f=100 s=0.9 g=3 > hshelf f=9000 g=-2 > biquad b0=1 b1=0 b2=0 a0=1 a1=-0.5 a2=0 > out0";
+    let text = "pipe in0 > lp f=80 q=0.5 > lp f=80 s=1.2 > lp1 f=90 > hp f=20 > hp1 f=10 > bp f=1kHz bw=1 > ap f=100 q=0.7 > notch f=50 q=10 > peak f=3000 q=2 g=-3dB phase=minimum > lshelf f=100 s=0.9 g=3 > hshelf f=9000 g=-2 > biquad b0=1 b1=0 b2=0 a0=1 a1=-0.5 a2=0 > out0";
     let first = setup(text);
     let again: Vec<String> = first.pipes[0].stages.iter().map(|s| match s { dsp_tone::setup::Stage::Eq(s) => s.to_string(), _ => String::new() }).collect();
     assert_eq!(setup(&format!("pipe in0 > {} > out0", again.join(" > "))), first);
@@ -227,7 +305,7 @@ fn written_sections_read_back_the_same() {
 fn the_examples_in_the_docs_are_valid() {
     let text = include_str!("../../../../../docs/dsp/tone-setups.md");
     let examples: Vec<&str> = text.split("```setup\n").skip(1).map(|s| s.split("```").next().unwrap()).collect();
-    assert_eq!(examples.len(), 4);
+    assert_eq!(examples.len(), 6);
     for e in examples {
         Setup::parse(e, Path::new(".")).unwrap();
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Numbers of twice the usual length, and the few functions a design needs, written once for both kinds: `f64`, and
-//! [`Double`] (about 106 bits) for the one step of the phase conversion that needs more.
+//! [`Double`] (about 106 bits) for designs that need more.
 
 use std::ops::{Add, Div, Mul, Sub};
 

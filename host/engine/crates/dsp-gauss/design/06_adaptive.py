@@ -27,7 +27,7 @@ def notes(n, rate, slope):                   # plucked notes with overtones to 4
         for f in f0 * k: y[i:i + len(t)] += 10 ** (slope(f) / 20) * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.3)) * np.exp(-t * (4 + f / 3000)) * soft
     return y + shaped(n, rate, lambda f: slope(f) - 30) * (np.sin(2 * np.pi * 2 * np.arange(n) / rate) > .8)
 G = lambda x, c, w: ndtr((c - x) / w)
-clean = lambda c: (c, (1 - c) / 4.7534)
+clean = lambda c: (c, (1 - c) / 4.718)
 fs = 44100; n = SEC * 2 * fs
 ADC = {"leaky chip": remez(65, [0, .46, .5813, 1], [1, 0], weight=[1, 60], fs=2),
        "half-band chip": remez(95, [0, .4535, .5465, 1], [1, 0], fs=2),
@@ -71,7 +71,7 @@ for fs in (88200, 96000, 192000):
         print(f"  {fs/1e3:5.1f}k {name:36} cut {c:.3f} = {c*fs/2e3:5.1f} kHz; noise kept: fixed {e(.725):6.1f} dB, adaptive {e(c):6.1f} dB; at 20 kHz {20*np.log10(G(4e4/fs, c, w)):.3f} dB")
 print("\nBetween two filters: halfway from one to the next, against the true Gaussian edge there")
 u = np.linspace(0, 1.2, 4801)
-for lab, a, b in (("base .88/.89", clean(.88), clean(.89)), ("base .92/.93", clean(.92), clean(.93)), ("hi-res .70/.725", (.70, .05082), (.725, .05082))):
+for lab, a, b in (("base .88/.89", clean(.88), clean(.89)), ("base .92/.93", clean(.92), clean(.93)), ("hi-res .70/.725", (.70002, .05128), (.72502, .05128))):
     mix = (G(u, *a) + G(u, *b)) / 2; mid = G(u, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
     print(f"  {lab:16} largest difference {np.abs(mix - mid).max():.4f} of full scale; always falling: {bool((np.diff(mix) <= 0).all())}; at Nyquist {20*np.log10(mix[4000]):.1f} dB")
 print("\nThe glide: fastest change of gain anywhere, at one step per half second")

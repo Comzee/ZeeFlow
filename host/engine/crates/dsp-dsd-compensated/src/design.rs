@@ -27,8 +27,6 @@ pub struct Loop {
     pub gains: Vec<f64>,
     /// Highest gain of the noise transfer function (at half the sampling rate).
     pub peak_gain: f64,
-    /// Corner of the poles, in cycles per sample.
-    pub corner: f64,
 }
 
 /// Angles (radians per sample) of the zeros that are not at DC, for a quiet band from DC to `band` (cycles per sample).
@@ -111,10 +109,21 @@ impl Loop {
             let mid = (lo * hi).sqrt();
             if least_noise_gain(zeros, &poles(order, mid, damping)) < strength { lo = mid } else { hi = mid }
         }
-        let corner = (lo * hi).sqrt();
-        let p = poles(order, corner, damping);
-        let (weights, gains) = chain(zeros, &p);
-        Loop { order, weights, gains, peak_gain: ntf(0.5, zeros, &p).norm2().sqrt(), corner }
+        Loop::from_poles(zeros, &poles(order, (lo * hi).sqrt(), damping))
+    }
+
+    /// The loop with these zeros (as in [`design`](Loop::design)) and poles: one on the real axis, the others in pairs, each a radius and an angle in radians per sample.
+    pub fn placed(zeros: &[f64], real: f64, pairs: &[(f64, f64)]) -> Loop {
+        assert!((zeros.len() == 2 || zeros.len() == 3) && pairs.len() == zeros.len(), "orders 5 and 7 only");
+        // z - 1 of a pole at `radius` and `angle`, without cancellation
+        let pole = |radius: f64, angle: f64| { let s = (angle / 2.0).sin(); Complex::new((radius - 1.0) - 2.0 * radius * s * s, radius * angle.sin()) };
+        let p: Vec<Complex> = std::iter::once(Complex::new(real - 1.0, 0.0)).chain(pairs.iter().flat_map(|&(r, a)| [pole(r, a), pole(r, -a)])).collect();
+        Loop::from_poles(zeros, &p)
+    }
+
+    fn from_poles(zeros: &[f64], poles: &[Complex]) -> Loop {
+        let (weights, gains) = chain(zeros, poles);
+        Loop { order: poles.len(), weights, gains, peak_gain: ntf(0.5, zeros, poles).norm2().sqrt() }
     }
 
     /// Gain in dB from the quantiser's error to the output at `f` cycles per sample, worked out from the finished coefficients: `1 / (1 + H)` with `H` the chain's response.

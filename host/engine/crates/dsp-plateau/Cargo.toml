@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 dsp-api = { path = "../dsp-api" }
+dsp-classic-sinc = { path = "../dsp-classic-sinc" }
 dsp-fir-tools = { path = "../dsp-fir-tools" }
 
 [dev-dependencies]

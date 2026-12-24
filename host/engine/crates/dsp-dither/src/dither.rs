@@ -47,7 +47,7 @@ impl Xoshiro {
     /// Skips 2^128 values.
     // SOURCE: public | the jump polynomial of Blackman and Vigna's xoshiro256++, https://prng.di.unimi.it/xoshiro256plusplus.c (public domain);
     //         recomputed from the recurrence, without it, by design/generator.py
-    fn jump(&mut self) {
+    pub(crate) fn jump(&mut self) {
         const JUMP: [u64; 4] = [0x180e_c6d3_3cfd_0aba, 0xd5a6_1266_f0c9_392c, 0xa958_2618_e03f_c9aa, 0x39ab_dc45_29b1_661c];
         let mut sum = [0; 4];
         for bit in 0..256 {
@@ -163,5 +163,61 @@ impl Dither for Tilt {
         let step = new - self.last;
         self.last = new;
         step
+    }
+}
+
+/// Two steps wide. The variance at a whole step is twice that at a half step.
+// SOURCE: own | docs/dsp/dither-notes.md "Dither levels", integer-width rectangles
+#[derive(Clone, Copy)]
+pub struct WideRect(pub Xoshiro);
+impl Dither for WideRect {
+    #[inline(always)]
+    fn next(&mut self) -> f64 {
+        2.0 * self.0.uniform()
+    }
+}
+
+/// Coloured dither. A fresh value or the negative of the last value, with probabilities 3/8 and 5/8.
+// SOURCE: own | docs/dsp/dither-notes.md "Alternating dither", probability and width from the idle spectrum
+pub(crate) const EXTRA: f64 = 0.09;
+#[derive(Clone, Copy)]
+pub struct Treble {
+    random: Xoshiro,
+    last: f64,
+}
+impl Treble {
+    pub fn new(mut random: Xoshiro) -> Self {
+        let last = Self::fresh(random.next());
+        Self { random, last }
+    }
+
+    // SOURCE: own | split one word into three selector bits and two independent uniforms. Midpoints give exact symmetry.
+    fn fresh(word: u64) -> f64 {
+        let u = ((word >> 32) as i32 as f64 + 0.5) / 4294967296.0;
+        let v = ((word as i32 >> 3) as f64 + 0.5) / 536870912.0;
+        u + EXTRA * v
+    }
+}
+impl Dither for Treble {
+    #[inline(always)]
+    fn next(&mut self) -> f64 {
+        let word = self.random.next();
+        // SOURCE: own | docs/dsp/dither-notes.md "Alternating dither", three out of eight values refresh
+        self.last = if word & 7 < 3 { Self::fresh(word) } else { -self.last };
+        self.last
+    }
+}
+
+/// A uniform value 1 step wide plus 64 coin tosses of sigma = 1/6 step: sigma = 1/3 step in all, 1.1 dB quieter than the triangle.
+/// The uniform part keeps the mean exact, which a Gaussian of that size does not. The noise power moves by 2.8 dB.
+// SOURCE: own | design/published.py part 1: the size that gives both published levels of a player's "Gauss1"
+#[derive(Clone, Copy)]
+pub struct NarrowBell(pub Xoshiro);
+impl Dither for NarrowBell {
+    #[inline(always)]
+    fn next(&mut self) -> f64 {
+        const COIN: f64 = 1.0 / 24.0; // the number of ones in 64 bits has sigma 4; a 24th of that is 1/6
+        let ones = self.0.next().count_ones() as i32 - 32;
+        ones as f64 * COIN + self.0.uniform()
     }
 }

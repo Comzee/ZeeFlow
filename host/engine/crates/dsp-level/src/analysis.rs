@@ -6,7 +6,6 @@ use dsp_api::Resampler;
 use crate::lanes::dot;
 use crate::loudness::{Level, Peak};
 use crate::units::gain_to_db;
-use crate::volume::silence_if_broken;
 use std::f64::consts::PI;
 
 /// Channel weights for loudness.
@@ -57,18 +56,20 @@ pub struct Analyser {
     channels: Vec<Channel>,
     tenth: usize,       // samples in 100 ms
     filled: usize,
-    sum: f64,
+    interpolate: bool,
     result: Analysis,
 }
 
-struct Channel { weight: f64, shelf: Biquad, high_pass: Biquad, chain: Box<dyn Resampler>, meter: PeakMeter, work: Vec<f64>, clean: Vec<f64> }
+struct Channel { power: f64, weight: f64, shelf: Biquad, high_pass: Biquad, chain: Box<dyn Resampler>, meter: PeakMeter, work: Vec<f64>, clean: Vec<f64> }
 
 const BLOCK: usize = 1024;
 
 impl Analyser {
     /// One weight per channel, for instance `STEREO`. Peaks are found by an 8 times interpolation.
     pub fn new(rate_hz: u32, weights: &[f64]) -> Self {
-        Self::through(rate_hz, weights, || Box::new(Interpolator::new()))
+        let mut a = Self::through(rate_hz, weights, || Box::new(Interpolator::new()));
+        a.interpolate = true;
+        a
     }
 
     /// Finds the peak behind the real playback chain (filter, equaliser...), one from `chain` per channel. It is exact
@@ -77,9 +78,9 @@ impl Analyser {
         let channels = weights.iter().map(|&weight| {
             let chain = chain();
             let work = Vec::with_capacity(chain.max_output(BLOCK));
-            Channel { weight, shelf: Biquad::k_shelf(rate_hz), high_pass: Biquad::k_high_pass(rate_hz), chain, meter: PeakMeter::default(), work, clean: vec![0.0; BLOCK] }
+            Channel { power: 0.0, weight, shelf: Biquad::k_shelf(rate_hz), high_pass: Biquad::k_high_pass(rate_hz), chain, meter: PeakMeter::default(), work, clean: vec![0.0; BLOCK] }
         }).collect();
-        Analyser { channels, tenth: (rate_hz as usize + 5) / 10, filled: 0, sum: 0.0, result: Analysis::default() }
+        Analyser { channels, tenth: ((rate_hz as usize + 5) / 10).max(1), filled: 0, interpolate: false, result: Analysis::default() }
     }
 
     /// One slice per channel, all of one length.
@@ -90,23 +91,24 @@ impl Analyser {
             let n = BLOCK.min(len - done).min(self.tenth - self.filled);
             for (c, x) in self.channels.iter_mut().zip(input) {
                 let clean = &mut c.clean[..n];
-                for (y, x) in clean.iter_mut().zip(&x[done..]) { *y = silence_if_broken(*x); }
+                // SOURCE: own | docs/dsp/level-notes.md "Analysis boundaries". Same accepted domain as the library scan.
+                for (y, &v) in clean.iter_mut().zip(&x[done..]) { *y = if v.abs() <= 1e6 { v } else { 0.0 }; }
                 c.work.clear();
                 c.chain.process(clean, &mut c.work);
-                c.meter.feed(&c.work);
-                let mut power = 0.0;
+                c.meter.feed(&c.work, self.interpolate);
+                // SOURCE: own | docs/dsp/level-notes.md "Analysis boundaries". Fixed-order channel sums per tenth.
                 for &x in clean.iter() {
                     self.result.sample_peak = self.result.sample_peak.max(x.abs());
                     let y = c.high_pass.next(c.shelf.next(x));
-                    power += y * y;
+                    c.power += y * y;
                 }
-                self.sum += c.weight * power;
             }
             done += n;
             self.filled += n;
             if self.filled == self.tenth {
-                self.result.power.push(self.sum / self.tenth as f64);
-                (self.filled, self.sum) = (0, 0.0);
+                let sum: f64 = self.channels.iter_mut().map(|c| c.weight * std::mem::take(&mut c.power)).sum();
+                self.result.power.push(sum / self.tenth as f64);
+                self.filled = 0;
             }
         }
     }
@@ -115,8 +117,12 @@ impl Analyser {
         for c in &mut self.channels {
             c.work.clear();
             c.chain.flush(&mut c.work);
-            c.meter.feed(&c.work);
+            c.meter.feed(&c.work, self.interpolate);
             self.result.true_peak = self.result.true_peak.max(c.meter.peak);
+        }
+        // SOURCE: own | docs/dsp/level-notes.md "Analysis boundaries". Only the interpolator must include the source grid.
+        if self.interpolate {
+            self.result.true_peak = self.result.true_peak.max(self.result.sample_peak);
         }
         self.result
     }
@@ -157,7 +163,12 @@ impl Biquad {
 struct PeakMeter { last: [f64; 2], peak: f64 }
 
 impl PeakMeter {
-    fn feed(&mut self, x: &[f64]) {
+    fn feed(&mut self, x: &[f64], interpolate: bool) {
+        // SOURCE: own | docs/dsp/level-notes.md "Analysis boundaries". An arbitrary playback chain has no 8x grid.
+        if !interpolate {
+            for v in x { self.peak = self.peak.max(v.abs()); }
+            return;
+        }
         for &c in x {
             let [a, b] = self.last;
             let c = c.abs();
@@ -167,6 +178,7 @@ impl PeakMeter {
                 let top = if bend > 0.0 { b + (a - c) * (a - c) / (8.0 * bend) } else { b };
                 self.peak = self.peak.max(top);
             }
+            self.peak = self.peak.max(c);
             self.last = [b, c];
         }
     }

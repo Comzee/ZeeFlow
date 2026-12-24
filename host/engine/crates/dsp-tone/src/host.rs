@@ -3,7 +3,8 @@
 
 use crate::matrix::Matrix;
 use crate::output::OutputStage;
-use crate::setup::{MOST_CHANNELS, Pipe, Setup};
+use crate::section::{Curve, Shape};
+use crate::setup::{MOST_CHANNELS, Pipe, Setup, Stage};
 use crate::{Error, Result, err};
 use dsp_api::{About, Cost, Kind, LinkedProcess, Process, Registry};
 use std::path::Path;
@@ -49,6 +50,39 @@ impl LinkedProcess for AllChannels {
     }
 }
 
+fn leads_to(setup: &Setup, output: usize) -> bool {
+    setup.pipes.iter().any(|p| p.to.iter().any(|(ch, _)| *ch == output))
+}
+
+/// How many channels a setup is made for: as many as it names, and at least two if no pipe says where they go.
+fn channels_named(setup: &Setup) -> usize {
+    let pipes = setup.pipes.iter().flat_map(|p| p.from.iter().chain(&p.to)).map(|(ch, _)| *ch);
+    let rest = setup.crossfeed.iter().flat_map(|(l, r, _)| [*l, *r]).chain(setup.levels.iter().map(|(ch, _)| *ch)).chain(setup.correct.iter().flat_map(|c| c.outputs.clone()));
+    let named = pipes.chain(rest).map(|ch| ch + 1).max().unwrap_or(0);
+    if setup.pipes.is_empty() { named.max(2) } else { named }
+}
+
+/// The rate and the number of channels the listener is told the level for, and that level. Every stream is checked again at its own.
+// SOURCE: own | docs/dsp/tone-notes.md "Registration"
+fn preview(setup: &Setup) -> Result<(u32, usize, f64)> {
+    let channels = channels_named(setup);
+    let sections = || setup.pipes.iter().flat_map(|p| &p.stages).filter_map(|s| if let Stage::Eq(s) = s { Some(s.shape) } else { None });
+    let fixed = sections().find_map(|s| if let Shape::Raw { rate, .. } = s { rate } else { None });
+    let mut rates: Vec<u32> = fixed.map_or_else(|| setup.correct.iter().filter_map(|c| c.rate).collect(), |r| vec![r]);
+    if rates.is_empty() {
+        // The bilinear curve needs its frequencies below half the rate.
+        let highest = sections().map(|s| if let Shape::Standard { hz, .. } = s { hz } else { 0.0 }).fold(0.0, f64::max);
+        let mut rate = 44_100;
+        while setup.curve == Curve::Bilinear && rate as f64 <= 2.0 * highest && rate < 100_000_000 {
+            rate = (2 * rate).min(100_000_000);
+        }
+        rates.push(rate);
+    }
+    let mut made = rates.into_iter().map(|rate| all_channels(setup, rate, channels).map(|(_, trim_db)| (rate, channels, trim_db)));
+    let first = made.next().unwrap_or(err("no rate to try"));
+    first.or_else(|e| made.find_map(Result::ok).ok_or(e))
+}
+
 /// Whether any output gets something from an input of another number.
 fn mixes(setup: &Setup) -> bool {
     let apart = |p: &Pipe| p.from.iter().chain(&p.to).all(|(ch, _)| *ch == p.from[0].0);
@@ -56,7 +90,8 @@ fn mixes(setup: &Setup) -> bool {
 }
 
 /// The setup for `channels` channels at one rate, and what it takes off the level in dB (0 or less). A setup without a pipe
-/// passes every channel straight on, to its `level` and `correct` lines. One that follows the volume is refused: the host
+/// passes every channel straight on, to its `level` and `correct` lines. An output above the first two may stay silent if its
+/// input is used elsewhere, as in a mixdown to stereo. A setup that follows the volume is refused: the host
 /// tells a process nothing about the volume, and a boost that stays when the volume rises is dangerous.
 pub fn all_channels(setup: &Setup, rate: u32, channels: usize) -> Result<(AllChannels, f64)> {
     if !(1..=MOST_CHANNELS).contains(&channels) {
@@ -69,7 +104,9 @@ pub fn all_channels(setup: &Setup, rate: u32, channels: usize) -> Result<(AllCha
     if setup.pipes.is_empty() {
         setup.pipes = (0..channels).map(Pipe::plain).collect();
     }
-    if let Some(ch) = (0..channels).find(|ch| !setup.pipes.iter().any(|p| p.to.iter().any(|(c, _)| c == ch))) {
+    // A mixdown leaves the outputs above the first two silent on purpose: then the input of the same number goes somewhere else.
+    let used = |ch: usize| setup.pipes.iter().any(|p| p.from.iter().any(|(c, _)| *c == ch));
+    if let Some(ch) = (0..channels).find(|ch| !leads_to(&setup, *ch) && (*ch < 2 || !used(*ch))) {
         return err(format!("nothing leads to out{ch}, so it would be silent"));
     }
     let matrix = Matrix::new(&setup, rate, channels, channels, 0.0)?;
@@ -99,12 +136,24 @@ pub fn register(registry: &mut Registry, setups: &[(&str, &Path)]) -> Result<()>
             return err(format!("\"{name}\" cannot be the name of a tone setup: it is taken, or not 1 to 64 letters, digits, . _ or -"));
         }
         let setup = Setup::read(path).and_then(Setup::with_files).map_err(named)?;
-        let (_, trim_db) = all_channels(&setup, 44_100, 2).map_err(named)?;
+        let (rate, count, trim_db) = preview(&setup).map_err(named)?;
         let level = if trim_db < 0.0 { format!("takes {:.1} dB off so that nothing clips", -trim_db) } else { "keeps the level".into() };
         let linked = mixes(&setup);
         let order = if linked { " It mixes the channels: use a limiter for both channels behind it, such as limiter-patient." } else { "" };
         let file = path.file_name().unwrap_or_default().to_string_lossy();
-        let about = About::new(name, &format!("Your own setup from {file}; {level}.{order}"), Cost::Low);
+        let mut more: String = match count {
+            1 => " For 1 channel.".into(),
+            2 => String::new(),
+            _ => format!(" For {count} channels."),
+        };
+        let silent: Vec<String> = (0..count).filter(|ch| !setup.pipes.is_empty() && !leads_to(&setup, *ch)).map(|ch| format!("out{ch}")).collect();
+        if !silent.is_empty() {
+            more += &format!(" Silent: {}.", silent.join(", "));
+        }
+        if setup.testtone.is_some() {
+            more += " Plays pink noise instead of the music, and the volume control does not turn it down.";
+        }
+        let about = About::new(name, &format!("Your own setup from {file}; {level} at {rate} Hz.{more}{order}"), Cost::Low);
         if linked {
             registry.add_linked_process(name, Arc::new(move |s| Some(Box::new(all_channels(&setup, s.rate_hz, s.channels).ok()?.0) as Box<dyn LinkedProcess>)));
         } else {

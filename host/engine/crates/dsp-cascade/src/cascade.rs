@@ -5,12 +5,13 @@ use dsp_api::{Fir, Phase};
 use dsp_fir_tools::exact::{bessel_i0, sinc, sum};
 use dsp_fir_tools::stages::bridge;
 
-/// The -6 dB point of every doubling: 0.9455 of its lower rate's Nyquist frequency, whatever the length.
-// SOURCE: own | design/fit_public_curves.py, fitted to the Sautium HQPlayer atlas v1 (2026), https://sautium.net/hqplayer/atlas/ , CC BY 4.0
-const CUT: (u64, u64) = (1891, 2000);
+/// The -6 dB point of every doubling, as a share of its lower rate's Nyquist frequency, whatever the length.
+// SOURCE: own | docs/dsp/cascade-notes.md "The cascade": length, cut and window give the decay published by the Sautium HQPlayer atlas v1
+// (2026), https://sautium.net/hqplayer/atlas/ , CC BY 4.0, for a length of 256
+const CUT: (u64, u64) = (94_527, 100_000);
 /// Shape of the Kaiser window for 200 dB, and for each tap of a filter too short for that.
-// SOURCE: own | 21.08 from the same fit; 0.112: docs/dsp/cascade-notes.md "Short lengths"
-const BETA: f64 = 21.08;
+// SOURCE: own | 20.795 from the same place; 0.112: docs/dsp/cascade-notes.md "Short lengths"
+const BETA: f64 = 20.795;
 const BETA_PER_TAP: f64 = 0.112;
 /// Doublings of the full length; one short filter does the rest.
 // SOURCE: own | as in dsp_fir_tools::stages
@@ -54,12 +55,12 @@ impl Cascade {
         Some(stages)
     }
 
-    /// The filter of one doubling, or halving. It has `length + 1` taps, so that its centre falls on one.
+    /// The filter of one doubling, or halving. It has `length - 1` taps, so that its centre falls on one.
     pub fn doubling(&self, rising: bool) -> Option<Fir> {
         if !(32..=1 << 20).contains(&self.length) || !self.length.is_multiple_of(2) {
             return None;
         }
-        let half = self.length as u64 / 2;
+        let half = self.length as u64 / 2 - 1;
         let beta = (BETA_PER_TAP * self.length as f64).min(BETA);
         // SOURCE: common | windowed-sinc design with a Kaiser window
         let tap = |n: u64| {

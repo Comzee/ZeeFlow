@@ -6,6 +6,7 @@ use crate::filters::NoiseFilter;
 use dsp_api::{Modulator, Process, Resampler};
 use dsp_convolver::{Channel, Plan};
 use dsp_from_dsd::bits::unpack;
+use dsp_seam::{end_bytes, end_dsd};
 use std::sync::Arc;
 
 /// One byte of digital silence, 0110 1001. Its zeroth, first and second moments all vanish, so a stream may start or stop at any whole byte of it and leave almost nothing in the audio band.
@@ -40,6 +41,9 @@ pub const NUDGE_SECONDS: f64 = 0.010;
 
 /// Bytes handled at a time; the size has no influence on the output.
 const CHUNK: usize = 128;
+
+/// Samples of silence fed at a time behind the music.
+const ZEROS: usize = 1024;
 
 /// A gain that moves to a new value along a smooth curve.
 struct Gain { from: f64, to: f64, at: u32, ramp: u32 }
@@ -79,14 +83,23 @@ impl Gain {
     }
 }
 
-/// One raised-cosine bump, spread over `length` samples.
+/// A flat bump with raised-cosine ends, spread over `length` samples.
 struct Nudge { area: f64, at: u32, length: u32 }
 
 impl Nudge {
     fn add_to(&mut self, block: &mut [f64]) {
+        if self.at == self.length { return }
+        // SOURCE: own | docs/dsp/dsd-to-dsd-notes.md "A quieter correction". Half-sample cosine ramps each sum to half their length.
+        let rise = self.length / 10;
+        let level = self.area / (self.length - rise) as f64;
         for x in block.iter_mut().take((self.length - self.at) as usize) {
-            let turn = std::f64::consts::TAU * (self.at as f64 + 0.5) / self.length as f64;
-            *x += self.area * (1.0 - turn.cos()) / self.length as f64;
+            let edge = self.at.min(self.length - 1 - self.at);
+            *x += if edge < rise {
+                let angle = std::f64::consts::PI * (edge as f64 + 0.5) / rise as f64;
+                level * 0.5 * (1.0 - angle.cos())
+            } else {
+                level
+            };
             self.at += 1;
         }
     }
@@ -96,6 +109,7 @@ impl Nudge {
 pub struct Remodulator {
     source_hz: u32,
     fade: Gain,
+    turn_after: Option<usize>,
     nudge: Nudge,
     plan: Arc<Plan>,
     channel: Channel,
@@ -123,11 +137,12 @@ impl Remodulator {
         Some(Remodulator {
             source_hz: s.source_hz,
             fade: Gain::new(0.0, s.source_hz),
+            turn_after: None,
             nudge: Nudge { area: 0.0, at: 0, length: 0 },
             volume: Gain::new(10f64.powf(s.volume_db / 20.0), s.output_hz),
             limiter: None,
             raw: [0.0; CHUNK * 8],
-            ready: Vec::with_capacity(channel.max_output(CHUNK * 8) + channel.max_flush() + 16),
+            ready: Vec::with_capacity(channel.max_output(CHUNK * 8) + channel.max_flush() + ZEROS + 16),
             plan,
             channel,
             modulator,
@@ -148,19 +163,33 @@ impl Remodulator {
     pub fn set_volume_db(&mut self, db: f64) { self.volume.set(10f64.powf(db / 20.0)); }
 
     /// Fades the music in from the next input byte on.
-    pub fn play(&mut self) { self.fade.set(1.0); }
+    pub fn play(&mut self) {
+        self.turn_after = None;
+        self.fade.set(1.0);
+    }
+
+    /// A track shorter than two fades, announced before its first byte.
+    // SOURCE: own | docs/dsp/dsd-to-dsd-notes.md "Stops announced early". Use half the available bits on each side.
+    pub(crate) fn short_track(&mut self, bytes: usize) {
+        let half = 4 * bytes;
+        self.fade.ramp = half as u32;
+        self.turn_after = Some(half);
+    }
 
     /// Starts at full level, for a source that is already playing.
     pub fn play_at_once(&mut self) { self.fade.jump(1.0); }
 
     /// Fades the music out. The modulator runs on, so the pause is live silence and not a pattern at which a DAC could mute.
-    pub fn pause(&mut self) { self.fade.set(0.0); }
+    pub fn pause(&mut self) {
+        self.turn_after = None;
+        self.fade.set(0.0);
+    }
 
     /// True once the input has no more influence: it may stop, or belong to another track.
     pub fn silent(&self) -> bool { self.fade.settled() && self.fade.to == 0.0 }
 
     /// True from `pause` until the next `play`.
-    pub fn fading_out(&self) -> bool { self.fade.to == 0.0 }
+    pub fn fading_out(&self) -> bool { self.turn_after.is_some() || self.fade.to == 0.0 }
 
     /// Adds a smooth bump of this area, in samples of full scale, to the next 10 ms of input: far below hearing, but enough to bring the running sum of the output to where another stream has it.
     pub fn nudge(&mut self, area: f64) {
@@ -172,7 +201,20 @@ impl Remodulator {
         for bytes in input.chunks(CHUNK) {
             let raw = &mut self.raw[..bytes.len() * 8];
             unpack(bytes, raw);
-            self.fade.process(raw);
+            // SOURCE: own | docs/dsp/dsd-to-dsd-notes.md "Stops announced early". The midpoint can fall inside a byte.
+            if let Some(left) = self.turn_after {
+                let n = left.min(raw.len());
+                self.fade.process(&mut raw[..n]);
+                if left == n {
+                    self.turn_after = None;
+                    self.fade.set(0.0);
+                    self.fade.process(&mut raw[n..]);
+                } else {
+                    self.turn_after = Some(left - n);
+                }
+            } else {
+                self.fade.process(raw);
+            }
             self.nudge.add_to(raw);
             self.channel.process(raw, &mut self.ready);
             self.taken += bytes.len() as u64;
@@ -181,17 +223,44 @@ impl Remodulator {
     }
 
     /// The rest, up to the end of the last input byte. Without a limiter the stream then has exactly as many bytes as belong to its length. For another stream call `reset` after it.
+    ///
+    /// The bits stop at any point of their noise, which may be heard as a click if nothing of the same kind follows: for the end of the music there is [`end`](Remodulator::end).
     pub fn finish(&mut self, output: &mut Vec<u8>) {
+        let owed = self.drain(output);
+        output.truncate(output.len() - (self.given - owed) as usize);
+        self.given = owed;
+    }
+
+    /// The rest, and some 15 ms of live silence, so that the change to the pattern [`SILENCE`] is not heard. Let the music fade out before it, with [`pause`](Remodulator::pause). Then all is as after `reset`.
+    /// Nothing is allocated if `output` has room for `max_end`.
+    pub fn end(&mut self, output: &mut Vec<u8>) {
+        self.drain(output);
+        // The quiet end wants the music out and 2048 samples of silence behind it.
+        // SOURCE: own | docs/dsp/chain-changes.md "The end of a DSD stream"
+        for _ in 0..2048 / ZEROS {
+            self.feed_zeros(output);
+        }
+        let start = output.len();
+        output.resize(start + end_bytes(self.ratio.1), SILENCE);
+        end_dsd(&mut *self.modulator, self.ratio.1, &mut output[start..]);
+        self.reset();
+    }
+
+    /// Everything up to the last sample of the music, and what comes with it. Returns how much belongs to the music.
+    fn drain(&mut self, output: &mut Vec<u8>) -> u64 {
         let (source, out) = self.ratio;
         let owed = (self.taken as u128 * out as u128).div_ceil(source as u128) as u64 + self.limiter.as_ref().map_or(0, |l| l.delay()).div_ceil(8) as u64;
         self.channel.flush(&mut self.ready);
         self.modulate(output);
         while self.given < owed {
-            self.ready.resize((self.ready.len() + 1024).next_multiple_of(8), 0.0);
-            self.modulate(output);
+            self.feed_zeros(output);
         }
-        output.truncate(output.len() - (self.given - owed) as usize);
-        self.given = owed;
+        owed
+    }
+
+    fn feed_zeros(&mut self, output: &mut Vec<u8>) {
+        self.ready.resize((self.ready.len() + ZEROS).next_multiple_of(8), 0.0);
+        self.modulate(output);
     }
 
     fn modulate(&mut self, output: &mut Vec<u8>) {
@@ -213,7 +282,8 @@ impl Remodulator {
 
     /// As new: paused and silent. The volume stays.
     pub fn reset(&mut self) {
-        self.fade.jump(0.0);
+        self.fade = Gain::new(0.0, self.source_hz);
+        self.turn_after = None;
         self.nudge.length = 0;
         self.nudge.at = 0;
         self.channel.reset();
@@ -230,6 +300,11 @@ impl Remodulator {
     /// Room that `output` needs for `process` not to allocate.
     pub fn max_output(&self, input_bytes: usize) -> usize {
         self.channel.max_output(input_bytes * 8) / 8 + 2
+    }
+
+    /// Room that `output` needs for `end` not to allocate.
+    pub fn max_end(&self) -> usize {
+        (self.channel.max_flush() + self.look_ahead + self.limiter.as_ref().map_or(0, |l| l.delay()) + 4 * ZEROS) / 8 + end_bytes(self.ratio.1)
     }
 
     /// Input that was clipped, and times the loop had to start afresh, as the modulator counts them.

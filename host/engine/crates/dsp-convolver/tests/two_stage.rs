@@ -168,5 +168,14 @@ fn bridged_equals_one_stage_across_the_families() {
         println!("{from} to {to}: one stage and bridged differ by {error:.1} dB at most");
         assert!(error < -205.0, "{from} to {to}: {error:.1} dB");
     }
-    assert!(chain(&Doublings(steep), 48_000, 44_100, BRIDGED).is_err());
+    // SOURCE: own | resampling-notes.md "Reverse bridge". Compare on broadband noise including frequencies that fold.
+    for from in [48_000, 192_000, 352_800, 768_000, 3_072_000] {
+        let to = 44_100;
+        let pair = chain(&Doublings(steep), from, to, BRIDGED).unwrap();
+        let two = run(&pair.iter().collect::<Vec<_>>(), &Options::default(), &x);
+        let one = run(&[&steep.design(from, to).unwrap()], &Options::default(), &x);
+        let error = difference(&one, &two);
+        assert!(error < -205.0, "{from} to {to}: {error:.1} dB");
+    }
+    assert!(chain(&Doublings(steep), 44_100, 44_100, BRIDGED).is_err());
 }

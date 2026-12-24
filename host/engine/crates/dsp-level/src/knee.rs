@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-//! The quick limiter: back to the full level 0.2 s after a peak, or, with the long hold, after 4 s. Its gain is worked out
-//! once per millisecond, so it costs the same small time per sample at every rate.
+//! The quick limiter, back to the full level 0.2 s after a peak, and the steady one, which keeps it down for 4 s. The gain is
+//! worked out once per millisecond, so it costs the same small time per sample at every rate.
 //!
-//! How it works. The signal is cut into steps of 1 ms. The largest sample of a step says which gain it needs. A new lower
-//! gain is taken at once and held; then it returns along a smooth curve in 160 ms. A cubic B-spline through the gains of
-//! four neighbouring steps gives the gain of every sample.
+//! How it works. The signal is cut into steps of 1 ms. The largest sample of a step says which gain it needs. The lowest gain
+//! needed in the last 40 ms holds; when it runs out, the gain returns along a smooth curve in 160 ms. A cubic B-spline through
+//! the gains of four neighbouring steps gives the gain of every sample.
 //!
 //! Why nothing gets past. The gain of a sample is a mean of four step gains, and each of the four is kept at or below what
 //! the sample's own step needs. The delay of 5 ms is there so that they can be. The final clamp takes only the last bit.
@@ -14,12 +14,21 @@ use dsp_api::Process;
 
 const DELAY_HOPS: usize = 5;
 const RELEASE: usize = 160;
+/// The gain that a step needs holds for 40 more: longer than the 25 ms between two crests of a 20 Hz tone.
+/// SOURCE: own | docs/dsp/level-notes.md "Quick limiter"
+const HOLD: usize = 41;
+/// What `Memory` works in, 0.1 s, and how many of them it looks back.
+/// SOURCE: own | docs/dsp/level-notes.md "Holding a tone"
+/// SOURCE: public | a reduction by a lasting tone is still there 4 s later:
+/// Sautium, HQPlayer atlas, "Level tests" of the filter pages (CC BY 4.0), https://sautium.net/hqplayer/atlas/method/
+const BLOCK: usize = 100;
+const BLOCKS: usize = 41;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Hold {
     /// 40 ms, then 160 ms back: the level returns at once.
     Short,
-    /// 4.1 s, longer than a bar of music: the level stands still.
+    /// 4.1 s, longer than a bar of music, after every peak: the level stands still.
     Long,
 }
 
@@ -36,45 +45,75 @@ pub struct Meter {
 
 /// One channel, full scale 1.
 pub struct KneeLimiter {
-    hold: usize,
     hop: usize,
     audio: Box<[f64]>,
     cursor: usize,
     peak: f64,
     prior_peak: f64,
-    recent: [f64; 3],
     envelope: Envelope,
+    memory: Option<Memory>,
     knots: [f64; 4],
     span: Span,
     meter: Meter,
     over: bool,
 }
 
+/// The gain of a step: the lowest that it or one of the 40 before it needs, or on its way back from there. The lowest is
+/// looked up anew at each step; a clock started at the lowest would run out between the crests of a low tone.
+/// SOURCE: own | docs/dsp/level-notes.md "Quick limiter"
 struct Envelope {
+    needed: [f64; HOLD],
+    at: usize,
     start: f64,
     age: usize,
 }
 
 impl Envelope {
-    const REST: Self = Self { start: 1., age: 0 };
+    const REST: Self = Self { needed: [1.; HOLD], at: 0, start: 1., age: 0 };
 
-    fn step(&mut self, demand: f64, hold: usize) -> f64 {
-        self.age = (self.age + 1).min(hold + RELEASE);
-        let returning = if self.age <= hold {
-            self.start
-        } else if self.age == hold + RELEASE {
-            1.
-        } else {
-            let t = (self.age - hold) as f64 / RELEASE as f64;
-            self.start + (1. - self.start) * (t * t * (3. - 2. * t))
-        };
-        if demand <= returning {
-            self.start = demand;
+    fn step(&mut self, needed: f64, kept: f64) -> f64 {
+        self.needed[self.at] = needed;
+        self.at = (self.at + 1) % HOLD;
+        let bound = self.needed.iter().copied().fold(kept, f64::min);
+        self.age = (self.age + 1).min(RELEASE);
+        let t = self.age as f64 / RELEASE as f64;
+        let returning = if t == 1. { 1. } else { self.start + (1. - self.start) * (t * t * (3. - 2. * t)) };
+        if bound <= returning {
+            self.start = bound;
             self.age = 0;
-            demand
+            bound
         } else {
             returning
         }
+    }
+}
+
+/// Keeps every gain that was needed for the block it came in and `BLOCKS` more.
+/// SOURCE: own | docs/dsp/level-notes.md "Holding a tone"
+struct Memory {
+    /// The lowest gain of each of the last blocks.
+    seen: [f64; BLOCKS],
+    /// The lowest of `seen`.
+    kept: f64,
+    now: f64,
+    block: usize,
+    step: usize,
+}
+
+impl Memory {
+    const REST: Self = Self { seen: [1.; BLOCKS], kept: 1., now: 1., block: 0, step: 0 };
+
+    fn step(&mut self, needed: f64) -> f64 {
+        self.now = self.now.min(needed);
+        let kept = self.kept.min(self.now);
+        self.step += 1;
+        if self.step == BLOCK {
+            self.seen[self.block] = self.now;
+            self.kept = self.seen.iter().copied().fold(1., f64::min);
+            self.block = (self.block + 1) % BLOCKS;
+            (self.now, self.step) = (1., 0);
+        }
+        kept
     }
 }
 
@@ -92,12 +131,12 @@ fn demand(peak: f64, next: f64) -> f64 {
 impl KneeLimiter {
     pub fn new(rate_hz: u32, hold: Hold) -> Self {
         let hop = ((rate_hz as usize + 500) / 1000).max(1);
-        let hold = match hold { Hold::Short => 40, Hold::Long => 4100 };
         Self {
-            hold, hop,
+            hop,
             audio: vec![0.; DELAY_HOPS * hop].into_boxed_slice(),
             cursor: 0, peak: 0., prior_peak: 0.,
-            recent: [1.; 3], envelope: Envelope::REST,
+            envelope: Envelope::REST,
+            memory: match hold { Hold::Short => None, Hold::Long => Some(Memory::REST) },
             knots: [1.; 4], span: Span::new([1.; 4]),
             meter: Meter::default(), over: false,
         }
@@ -111,12 +150,9 @@ impl KneeLimiter {
         let needed = demand(self.prior_peak, self.peak);
         self.prior_peak = self.peak;
         self.peak = 0.;
-        let bound = self.recent.iter().copied().fold(needed, f64::min);
-        self.recent.rotate_left(1);
-        self.recent[2] = needed;
-
+        let kept = self.memory.as_mut().map_or(1., |m| m.step(needed));
         self.knots.rotate_left(1);
-        self.knots[3] = self.envelope.step(bound, self.hold - self.recent.len());
+        self.knots[3] = self.envelope.step(needed, kept);
         self.span = Span::new(self.knots);
     }
 
@@ -186,8 +222,8 @@ impl Process for KneeLimiter {
         self.cursor = 0;
         self.peak = 0.;
         self.prior_peak = 0.;
-        self.recent = [1.; 3];
         self.envelope = Envelope::REST;
+        self.memory = self.memory.as_ref().map(|_| Memory::REST);
         self.knots = [1.;4];
         self.span = Span::new(self.knots);
         self.meter = Meter::default();

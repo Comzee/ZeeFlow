@@ -9,11 +9,11 @@
 
 use crate::biquad::Biquad;
 use crate::fft::{bin, inverse};
-use crate::ir::Ir;
+use crate::ir::{Ir, smooth_step};
 use crate::phase::minimum_phase;
 use crate::{Result, err};
 use num_complex::Complex64 as C;
-use std::f64::consts::{FRAC_1_SQRT_2, PI, TAU};
+use std::f64::consts::{FRAC_1_SQRT_2, LN_2, PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind { LowPass, LowPass1, HighPass, HighPass1, BandPass, AllPass, Notch, Peak, LowShelf, HighShelf }
@@ -24,8 +24,27 @@ pub enum Width {
     Q(f64),
     /// Bandwidth in octaves: between the half-gain points of a peak, between the -3 dB points of the others.
     Octaves(f64),
-    /// Shelf slope, 1 = the steepest shelf that has no overshoot.
+    /// Slope. Of a shelf: 1 is the steepest that has no overshoot. Of a low-pass or high-pass: 1 is a Butterworth filter, more
+    /// has a peak at the corner.
     Slope(f64),
+}
+
+impl Width {
+    /// The Q this comes to for a section with a gain (0 dB for those without).
+    fn q(self, gain_db: f64) -> f64 {
+        match self {
+            Width::Q(q) => q,
+            // SOURCE: public | R. Bristow-Johnson, "Cookbook formulae for audio EQ biquad filter coefficients", "analog filter
+            // prototype" line for BW, https://webaudio.github.io/Audio-EQ-Cookbook/Audio-EQ-Cookbook.txt
+            Width::Octaves(bw) => 0.5 / (0.5 * LN_2 * bw).sinh(),
+            // SOURCE: public | R. Bristow-Johnson's cookbook (as above), relation between shelf slope S and Q
+            // SOURCE: own | the same relation without a gain, Q^2 = S / 2, for lp and hp: docs/dsp/tone-notes.md "Slope instead of Q"
+            Width::Slope(s) => {
+                let a = 10f64.powf(gain_db / 40.0);
+                1.0 / ((a + 1.0 / a) * (1.0 / s - 1.0) + 2.0).sqrt()
+            }
+        }
+    }
 }
 
 /// How the analog curve becomes a digital filter.
@@ -42,7 +61,8 @@ pub enum Curve {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Shape {
-    Standard { kind: Kind, hz: f64, q: f64, gain_db: f64 },
+    /// `q` is what `width` comes to at this gain; [`Section::new`] works it out.
+    Standard { kind: Kind, hz: f64, q: f64, gain_db: f64, width: Width },
     /// Any analog section: polynomials in s / (2 pi hz), highest power first.
     Analog { num: [f64; 3], den: [f64; 3], hz: f64 },
     /// Ready-made digital coefficients b0 b1 b2 / a0 a1 a2 (powers of 1/z), and the rate they were made for, if known.
@@ -68,21 +88,12 @@ impl Section {
         if !(gain_db.abs() <= 120.0) {
             return err(format!("a gain of {gain_db} dB is out of range (+-120 dB)"));
         }
-        let q = match width {
-            Width::Q(q) => q,
-            // SOURCE: public | R. Bristow-Johnson, "Cookbook formulae for audio EQ biquad filter coefficients", "analog filter
-            // prototype" line for BW, https://webaudio.github.io/Audio-EQ-Cookbook/Audio-EQ-Cookbook.txt
-            Width::Octaves(bw) => 0.5 / (0.5 * std::f64::consts::LN_2 * bw).sinh(),
-            // SOURCE: public | R. Bristow-Johnson's cookbook (as above), relation between shelf slope S and Q
-            Width::Slope(s) => {
-                let a = 10f64.powf(gain_db / 40.0);
-                1.0 / ((a + 1.0 / a) * (1.0 / s - 1.0) + 2.0).sqrt()
-            }
-        };
+        let gain_db = if matches!(kind, Kind::Peak | Kind::LowShelf | Kind::HighShelf) { gain_db } else { 0.0 };
+        let q = width.q(gain_db);
         if !(0.01..=1000.0).contains(&q) {
             return err(format!("{width:?} is out of range (it must give a Q between 0.01 and 1000)"));
         }
-        Ok(Section { shape: Shape::Standard { kind, hz, q, gain_db }, keep_phase: false })
+        Ok(Section { shape: Shape::Standard { kind, hz, q, gain_db, width }, keep_phase: false })
     }
 
     /// RIAA playback curve, 0 dB at 1 kHz; `subsonic` adds the 20 Hz pole of the withdrawn IEC amendment.
@@ -110,7 +121,7 @@ impl Section {
             Shape::Raw { .. } => None,
             Shape::Analog { num, den, hz } => Some((num, den, hz)),
             // SOURCE: public | the prototypes H(s) of R. Bristow-Johnson's cookbook (reference above); band-pass with 0 dB peak
-            Shape::Standard { kind, hz, q, gain_db } => {
+            Shape::Standard { kind, hz, q, gain_db, .. } => {
                 let (a, k) = (10f64.powf(gain_db / 40.0), 1.0 / q);
                 let ra = a.sqrt();
                 let plain = [1.0, k, 1.0];
@@ -157,15 +168,36 @@ impl Section {
         }
         let (num, den, hz) = self.prototype().expect("only raw sections have no prototype");
         let w0 = TAU * hz / rate;
-        if let Shape::Standard { kind: Kind::AllPass, q, .. } = self.shape {
-            return Ok([all_pass(w0, q), Biquad::IDENTITY]);
-        }
         if curve == Curve::Bilinear {
             if w0 >= PI {
                 return err(format!("{hz} Hz is above half the sampling rate; the bilinear curve cannot do that"));
             }
-            let z = |p: [f64; 3]| bilinear(p, (0.5 * w0).tan());
-            return Ok([Biquad::from_z(z(num), z(den)), Biquad::IDENTITY]);
+            if let Shape::Standard { kind, gain_db, width: Width::Octaves(bw), .. } = self.shape {
+                // The bilinear transform narrows a band near the top of the range; the cookbook widens it by as much beforehand.
+                // SOURCE: public | R. Bristow-Johnson's cookbook (as above), "digital filter" line for BW: 1/Q = 2 sinh(ln(2)/2 BW w0/sin(w0))
+                let q = Width::Octaves(bw * w0 / w0.sin()).q(0.0);
+                return Section { shape: Shape::Standard { kind, hz, q, gain_db, width: Width::Q(q) }, ..*self }.design(rate, curve);
+            }
+            let t = (0.5 * w0).tan();
+            // First-order sections have a pole and a zero in common at half the sampling rate; they are cancelled here.
+            // SOURCE: own | docs/dsp/tone-notes.md "Bilinear coefficients"
+            let delta = |p: [f64; 3]| {
+                if num[0] == 0.0 && den[0] == 0.0 {
+                    let (b, c) = (p[1], p[2] * t);
+                    [b + c, b + 3.0 * c, 2.0 * c]
+                } else {
+                    bilinear(p, t)
+                }
+            };
+            let ([b0, b1, b2], [a0, a1, a2]) = (delta(num), delta(den));
+            let bq = Biquad { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+            if !bq.is_stable() {
+                return err("bilinear pole too close to the band edge");
+            }
+            return Ok([bq, Biquad::IDENTITY]);
+        }
+        if let Shape::Standard { kind: Kind::AllPass, q, .. } = self.shape {
+            return Ok([all_pass(w0, q), Biquad::IDENTITY]);
         }
         if curve == Curve::Exact {
             return Ok([exact_core(num, den, w0).0, Biquad::IDENTITY]);
@@ -182,22 +214,43 @@ const LONGEST: f64 = (1u64 << 22) as f64;
 // SOURCE: own | the shortest with an error under 0.0002 dB: docs/dsp/tone-notes.md "Sections that follow the analog curve"
 const REMAINDER_TAPS: usize = 192;
 const REMAINDER_FFT: usize = 4096;
+/// From this part of the band up the phase of an all-pass goes over to that of its digital section: 20.5 kHz at 44.1 kHz.
+// SOURCE: own | docs/dsp/tone-notes.md "Sections that follow the analog curve"
+const TOP: f64 = 0.93;
 
-/// What [`Curve::Exact`] sections still lack against their analog curves, all together, as a short minimum-phase filter.
-/// `None` where nothing is missing (below 1e-9 dB).
-// SOURCE: common | minimum phase from a log magnitude by the cepstrum
+/// What [`Curve::Exact`] sections still lack against their analog curves, all together, as a short filter: minimum phase for
+/// what is missing in level and, for all-passes, the missing phase itself. `None` where nothing is missing (below 1e-9 dB).
+// SOURCE: common | minimum phase from a log magnitude by the cepstrum; a filter from its sampled spectrum
 // SOURCE: own | one filter for all: docs/dsp/tone-notes.md "Sections that follow the analog curve"
 pub fn remainder(sections: &[Section], rate: u32) -> Option<Ir> {
     let mut log = vec![0.0; REMAINDER_FFT / 2 + 1];
-    for (num, den, hz) in sections.iter().filter(|s| !matches!(s.shape, Shape::Standard { kind: Kind::AllPass, .. })).filter_map(|s| s.prototype()) {
-        let left = exact_core(num, den, TAU * hz / rate as f64).1;
-        log.iter_mut().enumerate().for_each(|(k, l)| *l += left(bin(k, REMAINDER_FFT)));
+    let mut turn = vec![0.0; REMAINDER_FFT / 2 + 1];
+    for s in sections {
+        let Some((num, den, hz)) = s.prototype() else { continue };
+        let w0 = TAU * hz / rate as f64;
+        if let Shape::Standard { kind: Kind::AllPass, q, .. } = s.shape {
+            let own = all_pass(w0, q);
+            let mut last = 0.0;
+            for (k, t) in turn.iter_mut().enumerate() {
+                let w = bin(k, REMAINDER_FFT);
+                let left = (s.analog(w / TAU * rate as f64) / own.response(w)).arg();
+                last += left - last - TAU * ((left - last) / TAU).round();
+                *t += last * (1.0 - smooth_step(w, TOP * PI, PI));
+            }
+        } else {
+            let left = exact_core(num, den, w0).1;
+            log.iter_mut().enumerate().for_each(|(k, l)| *l += left(bin(k, REMAINDER_FFT)));
+        }
     }
-    if log.iter().all(|l| l.abs() < 1e-10) {
+    if log.iter().chain(&turn).all(|l| l.abs() < 1e-10) {
         return None;
     }
     let phase = minimum_phase(&log, REMAINDER_FFT);
-    let mut taps = inverse(log.iter().zip(phase).map(|(l, p)| C::from_polar(l.exp(), p)).collect(), REMAINDER_FFT);
+    let mut taps = inverse(log.iter().zip(phase).zip(&turn).map(|((l, p), t)| C::from_polar(l.exp(), p + t)).collect(), REMAINDER_FFT);
+    // SOURCE: own | phase errors under a thousandth of a degree are left: docs/dsp/tone-notes.md "Sections that follow the analog curve"
+    if turn.iter().any(|t| t.abs() > 1.7e-5) {
+        return Some(Ir::from_circular(rate, &taps, REMAINDER_FFT / 2, 1e-5));
+    }
     taps.truncate(REMAINDER_TAPS);
     // SOURCE: common | half a cosine over the last quarter
     for (i, t) in taps.iter_mut().enumerate() {
@@ -209,7 +262,7 @@ pub fn remainder(sections: &[Section], rate: u32) -> Option<Ir> {
     Some(Ir { rate, taps, lead: 0 })
 }
 
-/// Every root s at z = e^s, right at 0 Hz, and the natural log of what is missing at `w` radians per sample.
+/// Every root s inside the band at z = e^s, right at 0 Hz, and the natural log of what is missing at `w` radians per sample.
 // SOURCE: common | matched z-transform
 // SOURCE: own | the remainder taken root by root, so that no two nearly equal curves are divided: docs/dsp/tone-notes.md
 // "Sections that follow the analog curve"
@@ -221,23 +274,29 @@ fn exact_core(num: [f64; 3], den: [f64; 3], w0: f64) -> (Biquad, impl Fn(f64) ->
     };
     let (zeros, poles) = (scaled(num), scaled(den));
     let lead = |p: [f64; 3]| p.into_iter().find(|c| *c != 0.0).unwrap_or(0.0);
-    let part = |all: &Roots, w: f64| all.iter().map(|r| mapping_error2(*r, *r, w)).product::<f64>();
+    // The image of a root above the band would lie inside it: such a root is left to the remainder.
+    // SOURCE: own | docs/dsp/tone-notes.md "Bilinear coefficients"
+    let mapped = |r: &C| r.im.abs() <= PI;
+    let part = move |all: &Roots, w: f64| all.iter().map(|r| {
+        if mapped(r) { mapping_error2(*r, *r, w) } else { C::new(-r.re, w - r.im).norm_sqr().recip() }
+    }).product::<f64>();
     let at_dc = part(&poles, 0.0) / part(&zeros, 0.0);
     let gain = lead(num) / lead(den) * w0.powi(poles.n as i32 - zeros.n as i32) * at_dc.sqrt();
     let quadratic = |all: &Roots| {
         let mut e = [C::new(-1.0, 0.0); 2];
-        all.iter().enumerate().for_each(|(i, r)| e[i] = expm1(*r));
+        all.iter().filter(|r| mapped(r)).enumerate().for_each(|(i, r)| e[i] = expm1(*r));
         (-(e[0] + e[1]).re, (e[0] * e[1]).re)
     };
     let ((n1, n2), (a1, a2)) = (quadratic(&zeros), quadratic(&poles));
     (Biquad { b0: gain, b1: gain * n1, b2: gain * n2, a1, a2 }, move |w| 0.5 * (part(&poles, w) / part(&zeros, w) / at_dc).ln())
 }
 
-/// Digital polynomial in 1/z of an analog one, prewarped to be exact at the frequency whose tan(w/2) is `t`.
+/// Digital polynomial in d = z - 1 of an analog one, prewarped to be exact at the frequency whose tan(w/2) is `t`.
 // SOURCE: common | bilinear transform s = (1/t)(1 - 1/z)/(1 + 1/z)
 fn bilinear(p: [f64; 3], t: f64) -> [f64; 3] {
     let (a, b, c) = (p[0], p[1] * t, p[2] * t * t);
-    [a + b + c, 2.0 * (c - a), a - b + c]
+    // SOURCE: own | a d^2 + b d (2 + d) + c (2 + d)^2: docs/dsp/tone-notes.md "Bilinear coefficients"
+    [a + b + c, 2.0 * b + 4.0 * c, 4.0 * c]
 }
 
 /// An all-pass has no magnitude to match, only phase: exact phase and exact group delay at its frequency.
@@ -470,6 +529,23 @@ fn factor(p: f64, q: f64) -> Option<[f64; 3]> {
 }
 
 /// Peak of the product of the wanted curves, in dB: what a set of sections needs as headroom.
+// SOURCE: own | 1/240 octave apart from 0.5 Hz to 50 kHz, and around the centre of each band as finely as it is narrow; then a ternary
+// search round the highest point: docs/dsp/tone-notes.md "Loudness"
 pub fn peak_gain_db(sections: &[Section]) -> f64 {
-    (0..=4000).map(|i| 0.5 * 100_000f64.powf(i as f64 / 4000.0)).map(|f| sections.iter().map(|s| crate::to_db(s.analog(f).norm())).sum::<f64>()).fold(f64::MIN, f64::max)
+    let level = |f: f64| sections.iter().map(|s| crate::to_db(s.analog(f).norm())).sum::<f64>();
+    let grid = (0..=4000).map(|i| 0.5 * 100_000f64.powf(i as f64 / 4000.0));
+    // Two narrow bands side by side are highest between their centres: so not the centre alone, but four bandwidths either way.
+    let around = sections.iter().filter_map(|s| if let Shape::Standard { hz, q, .. } = s.shape { Some((hz, q)) } else { None });
+    let around = around.flat_map(|(hz, q)| (-64..=64).map(move |i| hz * (i as f64 / (16.0 * q.max(1.0))).exp()));
+    let mut hz: Vec<f64> = grid.chain(around).collect();
+    hz.sort_by(f64::total_cmp);
+    let (top, mut most) = hz.iter().map(|f| level(*f)).enumerate().fold((0, f64::MIN), |best, x| if x.1 > best.1 { x } else { best });
+    let (mut a, mut b) = (hz[top.saturating_sub(1)], hz[(top + 1).min(hz.len() - 1)]);
+    for _ in 0..24 {
+        let (c, d) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
+        let (at_c, at_d) = (level(c), level(d));
+        most = most.max(at_c).max(at_d);
+        if at_c < at_d { a = c } else { b = d }
+    }
+    most
 }

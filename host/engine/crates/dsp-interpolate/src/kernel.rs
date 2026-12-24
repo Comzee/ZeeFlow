@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-//! The one interpolation formula behind every filter of this crate:
+//! The interpolation formula for the sinh-windowed filters:
 //!
 //! ```text
 //! y(t) = sum over n of  x[n] * sinc(t - n) * sinh(beta * sqrt(1 - u^2)) / sinh(beta),   u = (t - n) / half

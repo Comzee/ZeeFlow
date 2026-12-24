@@ -32,13 +32,14 @@ fn streaming_does_not_allocate() {
         pipe in0 > lshelf f=100 g=4 > out0
         pipe in1 > peak f=1000 q=2 g=-3 > delay 0.2ms > out1
         crossfeed out0 out1 preset=2
-        loudness out0 out1
+        loudness out0 out1 from=-60 to=-20 > lshelf f=80 s=0.5 g=20 > hshelf f=5000 s=1 g=6
         level out0 distance=2m gain=-1dB
         level out1 distance=2.3m
         correct out0 out1 \"m.txt\"";
     let setup = Setup::parse(text, &dir).unwrap();
     let mut matrix = Matrix::new(&setup, 96_000, 2, 2, 0.0).unwrap();
     let mut stage = OutputStage::new(&setup, 96_000, 2).unwrap();
+    let mut tone = OutputStage::new(&Setup::parse("testtone level=-30dB each=1s", &dir).unwrap(), 96_000, 2).unwrap();
     let mut bits = dsd_alignment(&setup, 2, 2_822_400);
     std::fs::remove_dir_all(&dir).unwrap();
     let (a, b) = (Noise(1).vec(4096), Noise(2).vec(4096));
@@ -50,6 +51,7 @@ fn streaming_does_not_allocate() {
         for block in [4096, 1000, 1] {
             matrix.process(&[&a[..block], &b[..block]], &mut [&mut x[..block], &mut y[..block]]);
             stage.process(&mut [&mut x[..block], &mut y[..block]]);
+            tone.process(&mut [&mut x[..block], &mut y[..block]]);
         }
         bits.iter_mut().for_each(|d| d.process(&mut dsd));
         matrix.set_volume(-round as f64);
@@ -61,5 +63,5 @@ fn streaming_does_not_allocate() {
     }
     let calls = CALLS.with(|c| c.get()) - before;
     assert_eq!(calls, 0, "allocations while streaming");
-    assert!(x.iter().any(|v| *v != 0.0));
+    assert!(x.iter().chain(&y).any(|v| *v != 0.0));
 }

@@ -77,12 +77,16 @@ impl<T: Real> Prepared<T> {
     pub fn new(fir: &Fir, plan: &Plan, pool: &mut Pool) -> Result<Self, String> {
         let (up, down) = (fir.up as usize, fir.down as usize);
         let stages = plan.stages(branch_taps(fir))?;
-        let bytes: usize = stages.iter().map(|s| up * down * s.partitions * s.transform * std::mem::size_of::<T>()).sum();
+        // SOURCE: own | convolver-notes.md "Dimensions". A cycle stores several blocks even for a short FIR.
+        let bytes = crate::measure::plan_bytes::<T>(fir, plan)?;
+        let blocks = if let Plan::Even { blocks, .. } = *plan { blocks } else { 1 };
+        if stages[0].transform as u128 * blocks as u128 * up.max(down) as u128 * std::mem::size_of::<T>() as u128 > LARGEST as u128 {
+            return Err("cycle too large".into());
+        }
         if bytes > LARGEST {
             return Err(format!("plan {plan}: its filter spectra would take {} MB; use shorter transforms", bytes >> 20));
         }
         let banks = stages.into_iter().map(|s| Bank::new(fir, s, pool)).collect();
-        let blocks = if let Plan::Even { blocks, .. } = *plan { blocks } else { 1 };
         Ok(Prepared { up, down, overlap: plan.overlap(), blocks, banks })
     }
 

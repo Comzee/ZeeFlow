@@ -16,11 +16,11 @@ A CD can hold samples that all fit and a waveform between them that does not. Up
 
 | Name | What you gain | What you pay | ns per sample, 705.6 kHz |
 | --- | --- | --- | --- |
-| **`limiter-patient`** | one gain for left and right, so the image stands still; back 0.2 s after one stray peak; steady level when peaks keep coming | dense, clipped music plays 1 to 4 dB softer; a peak on one side turns both down | 3.5 idle, 3.6 busy |
-| `limiter-patient-separate` | the same, each channel by itself: 0.2 to 0.4 dB louder on dense music | the image leans by up to 2 to 3 dB while one side is turned down | 5.4 idle, 5.8 busy |
-| `limiter-quick` | keeps the most level | the level moves on every loud beat; in the densest track 2.7 % of moments are over the masking threshold | 1.4 idle, 2.0 busy |
-| `limiter-steady` | never moves with the beat | one single peak turns the music down for 4 s | 1.4 idle, 2.0 busy |
-| `limiter` ([basic parts](../../host/engine/crates/dsp-basic/src/limiter.rs)) | the simplest code, 1.5 ms delay instead of 5 | moves on every beat too | 4.1 idle, 5.0 busy |
+| **`limiter-patient`** | one gain for left and right, so the image stands still; back 0.2 s after one stray peak; steady level when peaks keep coming | dense, clipped music plays 1 to 4 dB softer; a peak on one side turns both down | 1.5 idle, 1.7 busy |
+| `limiter-patient-separate` | the same, each channel by itself: 0.2 to 0.4 dB louder on dense music | the image leans by up to 2 to 3 dB while one side is turned down | 1.7 idle, 2.0 busy |
+| `limiter-quick` | keeps the most level | the level moves on every loud beat; in the densest track 2.7 % of moments are over the masking threshold | 1.1 idle, 1.8 busy |
+| `limiter-steady` | never moves with the beat, least distortion on dense music | one single peak turns its side down for 4 s | 1.1 idle, 1.8 busy |
+| `limiter` ([basic parts](../../host/engine/crates/dsp-basic/src/limiter.rs)) | the simplest code, 1.5 ms delay instead of 5 | moves on every beat too | 3.9 idle, 5.0 busy |
 | none | no delay, no change of level | peaks are cut off, which is distortion | 0 |
 
 All five let nothing past full scale, change no bit while nothing goes over, and allocate nothing while they run. The first four delay by 5 ms, which the player takes off again.
@@ -32,8 +32,8 @@ All five let nothing past full scale, change no bit while nothing goes over, and
 | | Distortion | Level | Moves | Distortion | Level | Moves | Distortion |
 | **`limiter-patient`** | **−9.3 dB** | −3.6 dB | 0.6 dB | −15.2 dB | −1.1 dB | 0.4 dB | −19 dB |
 | `limiter-patient-separate` | −8.8 | −3.2 | 0.7 | −15.5 | −0.9 | 0.5 | −20 |
-| `limiter-steady` | −6.6 | −3.4 | 0.8 | −15.0 | −0.9 | 0.4 | −19 |
-| `limiter-quick` | +3.5 | −1.0 | 1.1 | −4.2 | −0.2 | 0.3 | −19 |
+| `limiter-steady` | −10.1 | −3.5 | 0.7 | −18.2 | −1.0 | 0.3 | −19 |
+| `limiter-quick` | +3.5 | −1.1 | 1.0 | −4.2 | −0.2 | 0.3 | −19 |
 | `limiter` | +2.8 | −0.5 | 0.6 | −6.6 | −0.1 | 0.2 | −20 |
 | cutting off | +3.9 | 0.0 | 0.0 | −16.1 | 0.0 | 0.0 | −40 |
 
@@ -53,13 +53,13 @@ All five let nothing past full scale, change no bit while nothing goes over, and
 | Pop, right side 3 dB softer | 0.0 / 0.8 | never / never | −0.6 / −0.3 | −16.0 / −18.9 |
 
 With one side softer the separate limiter leaves 2 to 4 dB less distortion and up to 1.1 dB more level, because it does not touch the soft side; with one gain the balance stays. With mono, or one channel silent, `limiter-patient` does exactly what the limiter for one channel does. In the player it stands before the quantiser, and for DSD before the modulator.
-The separate one suits two independent channels, such as two mono recordings side by side. The quick, the steady and the basic limiter work on each channel by itself; in the dance track their gains differ by up to 4.4, 3.0 and 3.1 dB.
+The separate one suits two independent channels, such as two mono recordings side by side. The quick, the steady and the basic limiter work on each channel by itself; in the dance track their gains differ by up to 4.4, 1.6 and 3.1 dB.
 
 ### The volume
 
 | Type | A change takes | A full mute of a loud bass note | ns per sample, still / moving |
 | --- | --- | --- | --- |
-| **`volume::Volume`** | 100 ms | 19 dB or more under the threshold of hearing | 0.3 / 5 |
+| **`volume::Volume`** | 100 ms | 19 dB or more under the threshold of hearing | 0.2 / 5 |
 | `fader::Fader` | 10 ms | a soft tick, 44 to 51 dB over the threshold in quiet | 0.3 / 1.4 |
 | a jump, for comparison | 0 | a click, 58 to 61 dB over | |
 
@@ -80,7 +80,11 @@ One library of 1243 tracks, [measured by us](../research/dsp/11-level-headroom-e
 2. **A true peak known** (from a scan): minus the peak, minus 0.3 dB. `LevelSettings` does this by itself and turns down only the tracks that need it. The 0.3 dB is there because four filters gave the same track peaks up to 0.6 dB apart. A scan through your own filter needs no margin.
 3. **The limiter was busy:** turn down by what `deepest_db()` says. Then the same music passes untouched.
 
-Also here: loudness by the broadcast standard, true peak, ReplayGain and Opus tags, one gain per track or per album, level differences between PCM and DSD for ten DAC families, polarity, and a counter for finished DSD (`sacd::DsdWindows`) that checks the peak rule of the Super Audio CD.
+`Analyser::new` estimates the true peak on an eightfold grid. `Analyser::through` measures the largest **output sample** of a chain you supply, including the tail. Allow room for reconstruction in the DAC.
+
+`LevelSettings` accepts ReplayGain and Opus tags or a scan. Track and album each fall back to the other for missing loudness and for a missing peak, independently. One album gain preserves the differences between tracks. A peak guard using individual track peaks can still turn one track down further. The default target is −18 LUFS. A missing loudness gives −6.3 dB when levelling is on.
+
+The fixed settings give −3.0523 and −6.0626 dB. Two zero ends bypass the gain stage, with mute still available. There are PCM offsets for ten DAC families, polarity reversal and a counter for finished DSD (`sacd::DsdWindows`) that checks the peak rule of the Super Audio CD.
 
 ## What protects your speakers
 
@@ -89,7 +93,7 @@ Each line is held by a test ([`tests/safety.rs`](../../host/engine/crates/dsp-le
 - **At the start** a limiter gives 5 ms of silence, then music that is limited from its first sample. `fade_in` lets a volume come up from zero.
 - **At a rate change** the program makes new parts for the new rate; they start empty. After a jump in the track, `reset` clears the old music to the last sample.
 - **Broken samples** (not a number, infinite) become silence. Absurdly large ones are limited like any other, so the limiters never pass full scale. A volume may, so put it before the limiter.
-- **Senseless settings** never make it louder. A ceiling that is no number lets nothing through; a volume ignores a command that is no number; a loudness figure that is no number mutes.
+- **Senseless settings** never make it louder. A ceiling that is no number lets nothing through; a volume ignores a command that is no number; a loudness figure or an end of the volume range that is no number mutes.
 - **A damaged tag** cannot blast: no track is turned up by more than 12 dB, whatever its loudness tag says.
 - **What it does not do:** full scale is still loud. If your amplifier has no volume of its own, set the upper end of the volume range so that full scale is bearable.
 
@@ -108,7 +112,11 @@ Each line is held by a test ([`tests/safety.rs`](../../host/engine/crates/dsp-le
 
 ### The quick and the steady limiter
 
-The same idea with 1 ms steps, a fixed hold (40 ms or 4.1 s) and a fixed return of 160 ms. The turn-down starts gently: a step just before a peak is already lowered a little, more so the higher the peak. The steps are fixed in time, so the cost per sample is the same at every rate.
+The same idea with 1 ms steps, a fixed hold and a fixed return of 160 ms. `limiter-quick` holds the lowest gain that was needed in the last 40 ms. `limiter-steady` also looks back 4 s in blocks of 0.1 s, so every reduction holds for 4.1 to 4.2 s. The turn-down starts gently: a step just before a peak is already lowered a little, more so the higher the peak. The steps are fixed in time, so the cost per sample hardly depends on the rate.
+
+A tone at a quarter of the source rate with every sample at full scale is 3.01 dB over between the samples. With faded ends `limiter-steady` turns it down by 3.01 dB, and a half-scale impulse 4 s later by 3.01 dB too. If the tone starts at once, a steep filter overshoots there, and the reduction is 3.15 dB at 16 times the rate and 3.21 dB at 8 times.
+
+`KneeLimiter::meter` counts samples over full scale and runs of them. The patient limiter counts events that are its shortest hold apart, and reports the first over even if the block ends part way through a step. A channel that is left out of a call goes on in silence.
 
 ### The volume
 
@@ -133,22 +141,21 @@ with full scale at 110 dB SPL. `Fader`: a B-spline through the averages of what 
 | Level of DSD against PCM per DAC; the two fixed volumes and "both ends 0 = bypass" as settings | [HQPlayer's manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, sections 2.14 and 4.2 |
 | Threshold of hearing; masking in the study | ISO 389-7:2005; Bark scale and straight slopes, textbook |
 
-These parts do the same jobs as HQPlayer's publicly documented volume control, soft-knee limiter, limited counter, adaptive gain and PCM gain compensation. One [public measurement](https://sautium.net/hqplayer/atlas/) of it (the level still down 4 s after a tone) is matched by `limiter-steady`; `limiter-patient` is back after 0.25 s.
+These parts do the same jobs as HQPlayer's publicly documented volume control, soft-knee limiter, limited counter, adaptive gain and PCM gain compensation. One [public measurement](https://sautium.net/hqplayer/atlas/) of it (the level still down 4 s after a tone) is matched by `limiter-steady`; `limiter-patient` is within 0.12 dB of full level by then.
 
-## Two versions
+## Which limiter, which volume
 
 | | Limiter | Volume | Checked against |
 | --- | --- | --- | --- |
 | Recommended | `limiter-patient`, stereo link, SACD peaks | `Volume`, 100 ms | 80-bit direct calculation, within 4·10⁻¹⁴ |
-| Quick | `limiter-quick`, `limiter-steady` | `Fader`, 10 ms | exact fractions, within 2·10⁻¹⁶ |
+| Quick | `limiter-quick`, `limiter-steady` | `Fader`, 10 ms | the limiters: a slow calculation from the rules, within 10⁻¹³; `Fader`: exact fractions, within 2·10⁻¹⁶ |
 
-`limiter-patient` is the recommended start for two figures: on dense overs it distorts 13 dB less than `limiter-quick`, and it is back sooner than `limiter-steady`, whose distortion is within 3 dB. After a
-single peak in a quiet tone it kept the level down for 4.3 s, `limiter-patient` for 0.25 s. At 705.6 kHz the quick and the steady one take 0.15 % of a core per channel, `limiter-patient` 0.25 %.
+`limiter-patient` is the recommended start for two reasons: on dense overs it distorts 13 dB less than `limiter-quick`, and left and right have one gain. `limiter-steady` distorts 1 to 3 dB less on the dense tracks, on each side by itself. After a single peak it keeps the level down for 4.4 s, `limiter-patient` for 0.26 s. At 705.6 kHz each of them takes 0.12 to 0.14 % of a core per channel.
 
 ## Open
 
 - Recorded music: the figures come from six synthetic tracks and a simple masking model. `limiter_study.py` can be run on real masters.
-- Listening comparisons; every version is there to try.
+- Listening comparisons.
 - Speed on ARM boards.
 - The share of tracks over full scale in **your** library.
 - Peaks between the samples inside the DAC. At 16 times the CD rate at most 0.04 dB is left to find; at lower rates more.

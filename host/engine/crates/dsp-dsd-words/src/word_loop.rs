@@ -60,6 +60,9 @@ pub struct WordLoop<W: Words> {
     trip: f64,
     free: usize,
     dither_width: f64,
+    quiet_extra: f64,
+    quiet: f64,
+    previous: f64,
     seed: u64,
     fresh: W,
 
@@ -104,6 +107,12 @@ impl<W: Words> WordLoop<W> {
             trip: 1.0 + step / 2.0 + ladder.margin,
             free: ladder.free,
             dither_width: spec.dither * step,
+            // SOURCE: own | docs/dsp/dsd-words-notes.md "Quiet two-bit words". One step at rest on the two shapes with persistent lines.
+            quiet_extra: if matches!(spec.name, "seven-double" | "seven-steady") && spec.dither > 0.0 {
+                (1.0 - spec.dither).max(0.0) * step
+            } else { 0.0 },
+            quiet: 1.0,
+            previous: 0.0,
             seed,
             fresh: words.clone(),
             sums: Default::default(),
@@ -133,7 +142,7 @@ impl<W: Words> WordLoop<W> {
     }
 
     #[inline(always)]
-    fn word(&mut self, input: &[f64]) -> usize {
+    fn word(&mut self, input: &[f64], width: f64) -> usize {
         // Turn the sums on by one word and take in the input, each bit at its own time.
         let mut sums = (Bank::default(), Bank::default());
         for m in 0..MODES {
@@ -162,7 +171,7 @@ impl<W: Words> WordLoop<W> {
         }
 
         // SOURCE: public | S. P. Lipshitz, R. A. Wannamaker, J. Vanderkooy, "Quantization and Dither: A Theoretical Survey", JAES 40(5), 1992: uniform dither one step wide makes the mean error zero
-        let word = self.words.choose(want + self.dither_width * self.dither.uniform(), self.rung >= self.free);
+        let word = self.words.choose(want + width * self.dither.uniform(), self.rung >= self.free);
         let leave = &self.leave[word];
         for m in 0..MODES {
             self.sums.0[m] = sums.0[m] - leave.0[m];
@@ -195,7 +204,9 @@ impl<W: Words> WordLoop<W> {
     #[inline(always)]
     fn run(&mut self, input: &[f64], output: &mut [u8]) {
         for (x, out) in input.chunks_exact(8).zip(output) {
-            let mut x: [f64; 8] = std::array::from_fn(|n| x[n]);
+            // SOURCE: own | docs/dsp/dsd-words-notes.md "Small inputs". Ignore magnitudes below 2^-256 before floating-point arithmetic.
+            const TINY: u64 = (1023 - 256) << 52;
+            let mut x: [f64; 8] = std::array::from_fn(|n| if x[n].abs().to_bits() < TINY { 0.0 } else { x[n] });
             // written this way round so that a NaN counts as too loud
             if x.iter().fold(0, |bad, v| bad + !(v.abs() <= CEILING) as u32) > 0 {
                 self.tame(&mut x);
@@ -203,9 +214,19 @@ impl<W: Words> WordLoop<W> {
                 self.clipping = false;
             }
             let x = x.map(|v| v * FULL_SCALE);
+            // SOURCE: own | docs/dsp/dsd-words-notes.md "Quiet two-bit words". One decision per byte, independent of caller blocks.
+            let mut width = self.dither_width;
+            if W::BITS == 2 && self.quiet_extra > 0.0 {
+                let peak = x.iter().fold(0.0_f64, |p, v| p.max(v.abs()));
+                // SOURCE: own | docs/dsp/dsd-words-notes.md "Quiet two-bit words". Half a turn of drift over the rise time.
+                let slow = (x[7] - self.previous).abs() < 1.0 / (1 << 24) as f64;
+                self.previous = x[7];
+                self.quiet = if slow && peak < 1.0 / 256.0 { (self.quiet + 1.0 / 2048.0).min(1.0) } else { 0.0 };
+                width += self.quiet * self.quiet_extra;
+            }
             let mut byte = 0;
             for word in x.chunks_exact(W::BITS) {
-                byte = byte << W::BITS | self.word(word);
+                byte = byte << W::BITS | self.word(word, width);
             }
             *out = byte as u8;
         }
@@ -255,6 +276,8 @@ impl<W: Words> Modulator for WordLoop<W> {
         self.rung = 0;
         self.staying = 0;
         self.clipping = false;
+        self.quiet = 1.0;
+        self.previous = 0.0;
         self.overloads = 0;
         self.calmed = 0;
     }

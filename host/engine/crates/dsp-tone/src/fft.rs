@@ -6,12 +6,22 @@ use num_complex::Complex64 as C;
 use rustfft::FftPlannerScalar;
 use std::f64::consts::TAU;
 
-/// Bins 0 ..= n/2 of the spectrum of `x`, padded with zeros to `n`.
+/// Bins 0 ..= n/2 of the spectrum of `x`, padded with zeros to an even `n`.
+// SOURCE: common | the transform of a real sequence from a complex one of half the length, which holds the even samples as real
+// and the odd ones as imaginary parts: half the memory, which counts with millions of taps
 pub fn forward(x: &[f64], n: usize) -> Vec<C> {
-    let mut v: Vec<C> = x.iter().take(n).map(|x| C::new(*x, 0.0)).collect();
-    v.resize(n, C::new(0.0, 0.0));
-    FftPlannerScalar::new().plan_fft_forward(n).process(&mut v);
-    v.truncate(n / 2 + 1);
+    let half = n / 2;
+    let at = |i: usize| x.get(i).copied().unwrap_or(0.0);
+    let mut v = Vec::with_capacity(half + 1);
+    v.extend((0..half).map(|i| C::new(at(2 * i), at(2 * i + 1))));
+    FftPlannerScalar::new().plan_fft_forward(half).process(&mut v);
+    v.push(v[0]);
+    for k in 0..=half / 2 {
+        let (a, b) = (v[k], v[half - k].conj());
+        let (even, odd) = (0.5 * (a + b), C::from_polar(0.5, -bin(k, n)) * C::new(0.0, -1.0) * (a - b));
+        v[k] = even + odd;
+        v[half - k] = (even - odd).conj();
+    }
     v
 }
 

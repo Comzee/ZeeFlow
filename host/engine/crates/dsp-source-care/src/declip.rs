@@ -4,7 +4,7 @@
 //! full scale by design.
 
 use dsp_api::Process;
-use crate::clip::{ClipFinder, Limiting};
+use crate::clip::{ClipFinder, Limiting, MAX_LIFT_DB, SAME};
 use crate::blocks::Blocks;
 use crate::dsp::{dot, family, from_db, sane};
 
@@ -62,10 +62,14 @@ impl Process for Declip {
             frame[hop..].copy_from_slice(input);
             change.copy_within(hop.., 0);
             change[hop..].fill(0.0);
-            solver.missing.clear();
-            solver.missing.extend((0..frame.len()).filter(|&i| finder.is_clipped(frame[i])));
+            if !solver.resonance(frame) {
+                solver.missing.clear();
+                solver.missing.extend((0..frame.len()).filter(|&i| finder.is_clipped(frame[i])));
+                if !solver.missing.is_empty() {
+                    solver.rebuild(frame);
+                }
+            }
             if !solver.missing.is_empty() {
-                solver.rebuild(frame);
                 for &i in &solver.missing {
                     change[i] += fade[i] * (solver.x[i] - frame[i]);
                 }
@@ -115,6 +119,53 @@ impl Solver {
         }
     }
 
+    /// A single sustained partial has a second-order model that can be identified even when
+    /// there are no reliable triples. Accept it only if it predicts the entire observed frame.
+    // SOURCE: own | docs/dsp/source-care-notes.md "Reliable pairs", identity, checks and tolerances
+    fn resonance(&mut self, frame: &[f64]) -> bool {
+        let peak = frame.iter().map(|v| v.abs()).fold(0.0, f64::max);
+        if peak <= SAME { return false; }
+        self.missing.clear();
+        self.missing.extend((0..frame.len()).filter(|&i| frame[i].abs() == peak));
+        if self.missing.len() < 3 { return false; }
+
+        // Ignore only leading and trailing silence, including the overlap padding.
+        let begin = frame.iter().position(|&x| x != 0.0).unwrap_or(0);
+        let end = frame.iter().rposition(|&x| x != 0.0).unwrap_or(0) + 1;
+        let mut seed = None;
+        let (mut count, mut p, mut q, mut pq, mut pp) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (i, pair) in frame[begin..end].windows(2).enumerate() {
+            let (x, y) = (pair[0], pair[1]);
+            if x.abs() < peak && y.abs() < peak {
+                seed.get_or_insert(begin + i);
+                let (u, v) = (x * y, (x - y).powi(2));
+                count += 1.0;
+                p += u;
+                q += v;
+                pq += u * v;
+                pp += u * u;
+            }
+        }
+        let variance = count * pp - p * p;
+        if count < ORDER as f64 || variance <= 0.0 { return false; }
+        let a = 2.0 + (count * pq - p * q) / variance;
+        if !(a.abs() < 2.0) { return false; }
+        let Some(i) = seed else { return false };
+        self.x[i..i + 2].copy_from_slice(&frame[i..i + 2]);
+        for j in (begin..i).rev() { self.x[j] = a * self.x[j + 1] - self.x[j + 2]; }
+        for j in i + 2..end { self.x[j] = a * self.x[j - 1] - self.x[j - 2]; }
+        let mut restored = false;
+        for (&v, y) in frame[begin..end].iter().zip(&mut self.x[begin..end]) {
+            if !y.is_finite() || (y.clamp(-peak, peak) - v).abs() > SAME { return false; }
+            if v.abs() == peak {
+                let height = *y * v.signum();
+                restored |= height > peak + SAME;
+                *y = height.clamp(peak, MAX_RISE * peak) * v.signum();
+            }
+        }
+        restored
+    }
+
     /// Fills `self.x` with the frame, its `missing` samples replaced. SOURCE: own | docs/dsp/source-care-notes.md "Declipping" (active set)
     fn rebuild(&mut self, frame: &[f64]) {
         self.x.copy_from_slice(frame);
@@ -124,8 +175,11 @@ impl Solver {
             self.free.extend_from_slice(&self.missing);
             // Active set: samples that come out under the ceiling are put on it, the others are solved again.
             for _ in 0..4 {
-                if self.free.is_empty() || !self.solve(&b) {
-                    break;
+                if self.free.is_empty() { break; }
+                // SOURCE: own | docs/dsp/source-care-notes.md "Reliable pairs". A failed solve has already zeroed its unknowns.
+                if !self.solve(&b) {
+                    self.x.copy_from_slice(frame);
+                    return;
                 }
                 let before = self.free.len();
                 let x = &mut self.x;
@@ -204,7 +258,7 @@ impl Solver {
                 y -= v * rhs[r - back];
             }
             let v = row[ORDER] - dot(&row[..ORDER], &row[..ORDER]);
-            if v <= 0.0 {
+            if !v.is_finite() || v <= 0.0 {
                 return false;
             }
             row[ORDER] = v.sqrt();
@@ -229,11 +283,11 @@ impl Solver {
 /// ceiling by the mean excess the scan estimated. An estimate of an average, not a reconstruction: off by default.
 /// SOURCE: own | docs/dsp/source-care-notes.md "Limited masters", design/delimit_study.py
 pub struct PeakLift {
-    what: Limiting,
     touch: f64,
     ring: Vec<f64>,
-    lift: Vec<f64>,
-    shape: Vec<f64>,
+    future: std::collections::VecDeque<usize>,
+    since: usize,
+    gains: Vec<f64>,
     at: usize,
 }
 
@@ -243,40 +297,49 @@ const LIFT_REACH: usize = 64;
 impl PeakLift {
     pub fn new(rate: u32, what: Limiting) -> Self {
         let half = LIFT_REACH * family(rate).1 as usize;
-        let shape = (0..=half).map(|i| 0.5 + 0.5 * (std::f64::consts::PI * i as f64 / half as f64).cos()).collect();
-        PeakLift { what, touch: what.ceiling * from_db(-0.1), ring: vec![0.0; 2 * half + 1], lift: vec![0.0; 2 * half + 1], shape, at: 0 }
+        // SOURCE: own | docs/dsp/source-care-notes.md "Nearest peak". Bad scans leave the delayed signal alone.
+        let valid = what.ceiling.is_finite() && what.ceiling > 0.0 && what.mean_excess_db.is_finite();
+        let rise = if valid { what.mean_excess_db.clamp(0.0, MAX_LIFT_DB) } else { 0.0 };
+        let gains = (0..=half).map(|i| {
+            let lift = 0.5 + 0.5 * (std::f64::consts::PI * i as f64 / half as f64).cos();
+            from_db(lift * rise)
+        }).collect();
+        PeakLift {
+            touch: if rise > 0.0 { what.ceiling * from_db(-0.1) } else { f64::INFINITY },
+            ring: vec![0.0; half + 1], future: std::collections::VecDeque::with_capacity(half + 1),
+            since: half, gains, at: 0,
+        }
     }
 }
 
 impl Process for PeakLift {
     fn process(&mut self, block: &mut [f64]) {
+        // SOURCE: own | docs/dsp/source-care-notes.md "Nearest peak". The maximum of decreasing lobes is the nearest one.
         let n = self.ring.len();
-        let half = self.shape.len() - 1;
         for v in block {
-            // write the newest sample, mark the lift around it, play the sample `half` back
             let x = sane(*v);
             self.ring[self.at] = x;
-            if x.abs() >= self.touch {
-                for (i, s) in self.shape.iter().enumerate() {
-                    for at in [(self.at + i) % n, (self.at + n - i) % n] {
-                        self.lift[at] = self.lift[at].max(*s);
-                    }
-                }
-            }
-            let play = (self.at + n - half) % n;
-            let lift = std::mem::take(&mut self.lift[play]);
-            *v = if lift > 0.0 { self.ring[play] * from_db(lift * self.what.mean_excess_db) } else { self.ring[play] };
+            if x.abs() >= self.touch { self.future.push_back(self.at); }
             self.at = (self.at + 1) % n;
+            if self.future.front() == Some(&self.at) {
+                self.future.pop_front();
+                self.since = 0;
+            } else {
+                self.since = (self.since + 1).min(n - 1);
+            }
+            let distance = self.future.front().map_or(self.since, |&i| self.since.min((i + n - self.at) % n));
+            *v = self.ring[self.at] * self.gains[distance];
         }
     }
 
     fn reset(&mut self) {
         self.ring.fill(0.0);
-        self.lift.fill(0.0);
+        self.future.clear();
+        self.since = self.delay();
         self.at = 0;
     }
 
     fn delay(&self) -> usize {
-        self.shape.len() - 1
+        self.ring.len() - 1
     }
 }

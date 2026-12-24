@@ -22,6 +22,8 @@ pub enum Shape {
     Butterworth { order: i32, corner: f64 },
     /// Recursive low-pass: fourth-order Bessel with its corner at `corner`, then `averages` two-point averages.
     Recursive { corner: f64, averages: usize },
+    /// Symmetric anti-aliasing for monotone steps, with a matching positive byte stage.
+    Smooth,
     /// Sliding average of `bits` bits with weights cos^`power`.
     Weights { power: i32, bits: f64 },
 }
@@ -38,15 +40,18 @@ const fn row(name: &'static str, shape: Shape, phase: Phase) -> Recipe { Recipe 
 const fn sinc(pass: f64, stop: f64, atten: f64) -> Shape { Sinc { pass, stop, atten, window: Kaiser } }
 const fn gauss(pass: f64, stop: f64, atten: f64) -> Shape { Sinc { pass, stop, atten, window: Gauss } }
 
-/// Half the output rate at DSD64 (176.4 kHz / 2). Every conversion but the first has its full attenuation here, so nothing
-/// folds; the first keeps what folds onto 0-20 kHz 114 dB down.
+/// Half the output rate at DSD64 (176.4 kHz / 2). Every conversion but the first two has its full attenuation here, so nothing
+/// folds; the first keeps what folds onto 0-20 kHz 114 dB down, the second 137.
 const HALF: f64 = 88.2;
 
 /// Conversions: the low-pass that lets 15 of every 16 samples be dropped. "No conversion" is `None`, not a row.
-pub const CONVERSIONS: [Recipe; 16] = [
+pub const CONVERSIONS: [Recipe; 17] = [
     row("recursive", Recursive { corner: 60.0, averages: 7 }, Minimum),
+    // SOURCE: own | docs/dsp/from-dsd-notes.md "Positive conversion"
+    row("smooth", Shape::Smooth, Linear),
     row("steep", sinc(75.0, HALF, 120.0), Linear),
-    row("compact", sinc(65.0, HALF, 110.0), Linear),
+    // SOURCE: own | docs/dsp/from-dsd-notes.md "What folds": 110 dB let folded noise through at every rate, 150 does not, and the edge moves by 1.5 kHz
+    row("compact", sinc(62.0, HALF, 150.0), Linear),
     row("sinc-64k", LongSinc { bit_taps: 1 << 16, stop: HALF, atten: 200.0 }, Linear),
     row("sinc-1m", LongSinc { bit_taps: 1 << 20, stop: HALF, atten: 200.0 }, Linear),
     row("clean-lin", sinc(80.0, HALF, 160.0), Linear),
@@ -64,9 +69,12 @@ pub const CONVERSIONS: [Recipe; 16] = [
 ];
 
 /// Noise filters: what is left of the band above the music, for the ultrasonic noise of the DSD modulator.
-pub const NOISE_FILTERS: [Recipe; 16] = [
+pub const NOISE_FILTERS: [Recipe; 17] = [
     row("sacd-50k", Butterworth { order: 5, corner: 50.0 }, Linear),
     row("flat-floor", Butterworth { order: 5, corner: 30.0 }, Linear),
+    // SOURCE: public | the aim, a slope close to that of the noise so that the floor becomes roughly flat: J. Laako, 10 March 2023, https://community.roonlabs.com/t/244327/115
+    // SOURCE: own | order and corner: docs/dsp/from-dsd-notes.md "The slopes"
+    row("even-floor", Butterworth { order: 6, corner: 29.0 }, Linear),
     row("steep-floor", Butterworth { order: 8, corner: 30.0 }, Linear),
     row("deep-floor", Butterworth { order: 9, corner: 24.7 }, Linear),
     row("average", Weights { power: 0, bits: 32.0 }, Linear),
@@ -96,8 +104,26 @@ impl Recipe {
             LongSinc { bit_taps, stop, atten } => {
                 design::kaiser_sinc_of_length((bit_taps - BYTE_STAGE_TAPS) / step as usize + 1, stop / rate, atten)
             }
-            Butterworth { order, corner } => design::from_magnitude(design::butterworth(order, corner / rate)),
+            // Made at the bit rate and sampled, so that the slope is the same at both rates: a bilinear transform at 1/8 would bend it by 5 dB at 80 kHz.
+            // SOURCE: common | impulse invariance (Oppenheim and Schafer, Discrete-Time Signal Processing); what it folds is 50 dB under the response: docs/dsp/from-dsd-notes.md "The slopes"
+            Butterworth { order, corner } => design::every(step as usize, &design::from_magnitude(design::butterworth(order, corner / DSD64_KHZ))),
             Recursive { corner, averages } => design::bessel_with_averages(corner / rate, averages), // minimum phase by nature
+            // SOURCE: own | docs/dsp/from-dsd-notes.md "Positive conversion". Three pairs of zeros around 176.4 kHz.
+            Shape::Smooth => {
+                let stride = 8 / step as usize;
+                let mut taps = vec![1.0];
+                for j in 0..3 {
+                    let offset = 20.0 * (std::f64::consts::PI * (j as f64 + 0.5) / 6.0).cos();
+                    let c = (std::f64::consts::TAU * offset * 8.0 / DSD64_KHZ).cos();
+                    let mut section = vec![0.0; 2 * stride + 1];
+                    section[0] = 0.5 / (1.0 + c);
+                    section[stride] = c / (1.0 + c);
+                    section[2 * stride] = section[0];
+                    taps = design::convolve(&taps, &section);
+                }
+                symmetrise(&mut taps);
+                taps
+            }
             Weights { power, bits } => design::weighted_average(power, bits / step as f64),
         };
         match (self.phase, self.shape) {
@@ -107,12 +133,21 @@ impl Recipe {
     }
 }
 
+// SOURCE: common | orthogonal projection onto symmetric FIRs, removing last-bit differences in summation order
+fn symmetrise(taps: &mut [f64]) {
+    for i in 0..taps.len() / 2 {
+        let j = taps.len() - 1 - i;
+        let mean = (taps[i] + taps[j]) * 0.5;
+        (taps[i], taps[j]) = (mean, mean);
+    }
+}
+
 /// A conversion and a noise filter as one finite filter, so the signal passes a single filter whatever is chosen. With a
 /// conversion it takes 1/8 of the bit rate to 1/16; without, it stays at the bit rate. Its taps sum to 1.
 pub fn fir(conversion: Option<Recipe>, noise: Option<Recipe>) -> Fir {
     let step = if conversion.is_some() { 8 } else { 1 };
     let parts: Vec<Recipe> = conversion.into_iter().chain(noise).collect();
-    let taps = parts.iter().map(|r| r.taps(step)).reduce(|a, b| design::convolve(&a, &b)).unwrap_or_else(|| vec![1.0]);
+    let mut taps = parts.iter().map(|r| r.taps(step)).reduce(|a, b| design::convolve(&a, &b)).unwrap_or_else(|| vec![1.0]);
     let phase = match parts[..] {
         [a] => a.phase,
         [a, b] if a.phase != b.phase => Phase::Intermediate,
@@ -120,5 +155,12 @@ pub fn fir(conversion: Option<Recipe>, noise: Option<Recipe>) -> Fir {
         _ => Linear,
     };
     let name = parts.first().map_or("none", |r| r.name);
-    Fir { name, up: 1, down: if step == 8 { 2 } else { 1 }, centre: design::centre_of_gravity(&taps), taps, phase }
+    // SOURCE: common | exact group delay of symmetric FIRs, including half-integer centres
+    let centre = if phase == Linear {
+        symmetrise(&mut taps);
+        (taps.len() - 1) as f64 / 2.0
+    } else {
+        design::centre_of_gravity(&taps)
+    };
+    Fir { name, up: 1, down: if step == 8 { 2 } else { 1 }, centre, taps, phase }
 }

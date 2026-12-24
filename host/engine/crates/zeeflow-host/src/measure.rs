@@ -78,11 +78,12 @@ fn write(path: &PathBuf, mark: &str, speeds: &Speeds) {
 
 /// Gives the engine what is known, and measures the rest on a thread of its own whenever nothing has played for a while.
 /// `cpu`: a processor the DSP is pinned to. Without one the figures are only shown: a slower processor may have made them.
-pub fn in_the_background(engine: Arc<Mutex<CoreEngine>>, registry: Registry, path: PathBuf, cpu: Option<usize>) {
+pub fn in_the_background(engine: Arc<Mutex<CoreEngine>>, registry: Registry, path: PathBuf, step: Option<dsp_dsd_rate::Method>, cpu: Option<usize>) {
     let work = move || {
         let pinned = cpu.is_some_and(|cpu| place::pin(0, cpu).is_ok());
         place::be_nice();
-        let mark = mark();
+        // Another way up to DSD costs something else.
+        let mark = step.map_or_else(mark, |way| format!("{}, {way:?}", mark()));
         let engine = || engine.lock().unwrap_or_else(|p| p.into_inner());
         let idle = || {
             let s = engine().status();

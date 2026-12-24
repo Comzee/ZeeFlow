@@ -5,8 +5,9 @@
 //! sender (`tests/alloc.rs` counts). It copies the next words out of the ring into a buffer made before the stream started.
 //! When the ring is short it makes up the rest with silence (in DSD a pattern, not zeros) and counts that, except for a target that preloads.
 
+use crate::line::step;
 use crate::ring::{Block, Kind};
-use crate::shared::Shared;
+use crate::shared::{Shared, leaving};
 use engine_sender::{Event, EventKind, Format, Listener, Pull, Reason, Source};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::*;
@@ -101,6 +102,21 @@ impl PullSource {
 }
 
 impl PullSource {
+    /// The next moment of the music, turned down to nothing. No more than that is taken, so that the place is right from which it goes on.
+    fn fade_out(&mut self, want: usize) -> usize {
+        // SOURCE: own | docs/dsp/README.md "Changes while music plays": what a stop leaves
+        let words = want.min(self.sh.fade_words.load(Relaxed) as usize);
+        let got = self.take(words);
+        for (i, w) in self.scratch[..got * 4].chunks_exact_mut(4).enumerate() {
+            let gain = 1.0 - step((i / FRAME_WORDS * FRAME_WORDS + FRAME_WORDS) as f64 / words as f64);
+            let x = i32::from_le_bytes([w[0], w[1], w[2], w[3]]) as f64 * gain;
+            w.copy_from_slice(&(x.round() as i32).to_le_bytes());
+        }
+        self.scratch[got * 4..words * 4].fill(0);
+        self.sh.leaving.store(leaving::DONE, Release);
+        words * 4
+    }
+
     /// Fills the buffer; how many bytes of it, `None` at the end.
     fn fill(&mut self, hint_bytes: usize) -> Option<usize> {
         let resets = self.sh.ring.resets();
@@ -112,6 +128,11 @@ impl PullSource {
         }
         let bytes = (hint_bytes / FRAME_BYTES).clamp(1, SCRATCH_BYTES / FRAME_BYTES) * FRAME_BYTES;
         let want = bytes / 4;
+        match self.sh.leaving.load(Acquire) {
+            leaving::ASKED => return Some(self.fade_out(want)),
+            leaving::DONE => return None,
+            _ => {}
+        }
         let mut got = self.take(want);
         self.wake_worker();
         if got == want || self.ended && got > 0 {
@@ -173,6 +194,8 @@ impl Listener for Events {
         let c = &self.sh.counters;
         match event.reason {
             Reason::LocalStop => {}
+            // Turned down for a stop, which comes next.
+            Reason::SourceEnd if self.sh.leaving.load(Acquire) != leaving::NO => {}
             Reason::SourceEnd => c.played_out.store(event.count, Release),
             reason => {
                 // The reason first: the worker reads it last.

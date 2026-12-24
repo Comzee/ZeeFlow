@@ -47,7 +47,7 @@ for beta in (22, 28, 32, 36):
     print(f'   {beta}: {lobe:7.1f} | {(b - a) * 512 / 44.1:5.1f}')
 (low, high), _, _ = edges(ramp(32), 512, .9535)
 print(f'3. -0.1 dB at {low:.3f}, -100 dB from {high:.3f} kHz: length, highest lobe, ringing above -60 / -100 / -140 dB in ms')
-for name, window in (('Kaiser, beta 27.2', kaiser(27.2)), ('parabola, beta 32', ramp(32)), ('cosine, beta 35.2', twin(35.1963, 3.73925))):
+for name, window in (('Kaiser, beta 27.2', kaiser(27.2)), ('parabola, beta 32', ramp(32)), ('cosine, beta 32.6', twin(32.61755, 3.74496))):
     (a, b), _, _ = edges(window, 512, .9535)
     length = 2 * round(512 * (b - a) / (high - low) / 2)
     cut = .9535 + (low + high - sum(edges(window, length, .9535)[0])) / 44.1

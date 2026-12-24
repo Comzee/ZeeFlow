@@ -15,13 +15,17 @@ impl ClockFollower {
     /// `seconds`: how long it takes to settle, roughly. Longer is smoother; 10 to 60 suits crystal clocks.
     pub fn new(seconds: f64) -> Self {
         // SOURCE: common | a critically damped loop has settled to about 10 % after 4 time constants
-        ClockFollower { speed: 4.0 / seconds, drift: 0.0 }
+        // SOURCE: own | interpolate-notes.md "Clock faults". Invalid settling time disables correction.
+        let speed = 4.0 / seconds;
+        let valid = speed > 0.0 && (speed * speed).is_finite();
+        ClockFollower { speed: if valid { speed } else { 0.0 }, drift: 0.0 }
     }
 
     /// `excess`: seconds of music in the buffer above the wanted fill. `interval`: seconds since the last call.
     pub fn update(&mut self, excess: f64, interval: f64) -> f64 {
         let limit = |d: f64| d.clamp(-MOST_DRIFT, MOST_DRIFT);
-        if excess.is_finite() {
+        // SOURCE: own | interpolate-notes.md "Clock faults". A lost reading must not poison the integral.
+        if excess.is_finite() && interval.is_finite() && interval > 0.0 {
             self.drift = limit(self.drift + self.speed * self.speed * excess * interval);
             return limit(self.drift + 2.0 * self.speed * excess);
         }

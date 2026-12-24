@@ -81,38 +81,95 @@ Its poles crowd together near 1, down to a distance of 1.6·10⁻¹² (a corner 
 
 ## Beside the published curves
 
-Digitised from plots, ±1.5 to 2 dB, 0 to 20 kHz / peak. Archimago measured [through a DAC in 2019](http://archimago.blogspot.com/2019/02/measurements-look-at-hqplayer-325.html) and [digitally in 2022](http://archimago.blogspot.com/2022/02/using-mele-mini-pc-for.html). The 2022 plots do not state their rate; 192 kHz is inferred from the shape of one curve. The LNS15 row is GoldenSound's plot ([above](#slope-5-and-the-published-fifteenth-order-curve)): the in-band figure is that of a four-pole fit to it.
+Archimago measured the dithers and shapers of a well-known player [through a DAC and an ADC in 2019](http://archimago.blogspot.com/2019/02/measurements-look-at-hqplayer-325.html), with a tone, and [digitally in 2022](http://archimago.blogspot.com/2022/02/using-mele-mini-pc-for.html). We read the plots to ±1.5 dB (2019) and ±0.3 dB (2022): [`published.csv`](../../host/engine/crates/dsp-dither/design/published.csv). The LNS15 row is GoldenSound's plot of 2024 ([above](#slope-5-and-the-published-fifteenth-order-curve)).
 
-| Public name | Rate, kHz | Published | `shelf-*`, `slope-4/15` | `peak-1`, `fir-4`, `deep-*`, `slope-5` |
+**The 2022 plots are digital silence at 192 kHz.** The page does not say so; it follows from the data. A curve fixed in frequency / rate fits 2019 and 2022 together only near 192 kHz (`tilt-4`: misfit 22 at 192 kHz, 37 at 176.4, 32 at 210). In silence a dither narrower than two steps rounds to 0 most of the time, which explains why the levels of the flat dithers differ from those of 2019.
+
+Difference between option and published curve, dB rms over all readings, measured on the running code with the publisher's rate, word length and input. `tests/noise.rs` checks the last column:
+
+| Public name | Plot | `shelf-*`, `slope-4/15`, plain dithers | `peak-1`, `fir-4`, `deep-*`, `gaussian` | Closest |
 | --- | --- | --- | --- | --- |
-| NS1 | 88.2 | −7.2 / 13.5 | −2.1 / 6.0 | −6.0 / 13.5 |
-| NS4 | 88.2 | −4.9 / 9.1 | −5.2 / 8.0 | −7.6 / 9.6 |
-| NS4 | 192, 2022 | −6.3 / 2.5 | −17.2 / 8.0 | |
-| NS5 | 352.8 | −9.1 / 5.8 | −30.4 / 5.0 | −35.4 / 6.9 |
-| NS9 | 192, 2022 | +3.8 / 12.0 | −25.9 / 8.0 | |
-| NS9 | 352.8 | −12.4 / 8.8 | −52.3 / 8.0 | −34.7 / 11.9 |
-| LNS15 | 705.6 | −48.1 / 16.0 | −49.2 / 9.8 | −48.0 / 16.1 |
+| RPDF | 88.2 kHz, 2019 | `rectangular` 3.9 | | `wide-rect` 0.3 |
+| | 192 kHz, 2022 | no noise at all | | 0.1 |
+| TPDF | 88.2 / 352.8 / 192 | | | `triangular` 0.3 / 0.5 / 0.2 |
+| Gauss1 | 88.2, 2019 | `bell` 2.9 | `gaussian` 4.6 | `bell-narrow` 0.7 |
+| | 192, 2022 | 4.0 | 5.8 | 0.3 |
+| shaped | 88.2, 2019 | `triangular-high` 3.1 | | `treble` 1.1 |
+| | 192, 2022 | 12.4 | | 0.7 |
+| NS1 | 88.2, 2019 | `shelf-1` 5.6 | `peak-1` 3.7 | `rise-1` 0.9 |
+| NS4 | 88.2, 2019 | `slope-4` 5.1 | `fir-4` 2.6 | `tilt-4` 0.5 |
+| | 192, 2022 | 13.5 | 2.6 | 0.2 |
+| NS5 | 88.2, 2019 | `shelf-5` 6.8 | not offered | `step-5` 0.8 |
+| | 352.8, 2019 | 5.4 | `deep-5` 6.2 | 0.5 |
+| | 192, 2022 | 17.1 | not offered | 0.3 |
+| NS9 | 88.2, 2019 | `shelf-9` 11.9 | not offered | `step-9` 1.3 |
+| | 352.8, 2019 | 2.7 | `deep-9` 10.5 | 0.4 |
+| | 192, 2022 | 13.2 | 18.7 | 0.3 |
+| LNS15 | 192, 2022 | `slope-15` 9.3 | | `slope-5` 0.2 |
+| | 705.6, 2024 | 6.4 | | 0.4 |
 
-The published in-band values at 352.8 kHz may be the noise of the converters used, so the true ones could be lower.
+The options in the first two columns shape more or make less noise in all.
 
-**Remarks on public claims**
+The same shapers by level, dB in 0 to 20 kHz / at the peak. The options are calculated from their filters. The published in-band value of LNS15 is that of a four-pole fit to the plot:
 
-- **Rectangular dither** one step wide must measure 1.8 dB below triangular. The 2019 test shows 2.3 dB above. A rectangle two steps wide gives +2.2 dB, so that is probably what was used. It avoids distortion, but its noise still varies by 3 dB.
-- **The published Gaussian (−1.6 dB) and "shaped" (−2.5 dB in all) dithers are too quiet to be clean.** Below the total of triangular dither, mean and power of the error cannot both be independent of the signal (Wannamaker, theorem 4.11). A Gaussian that quiet has sigma 0.31, 3.9 dB of noise modulation, and distortion near −116 dBFS at 16 bits.
-- The 2022 levels (+6.1, −2.8, −15 dB) contradict the 2019 ones and cannot all come from one rounding step, whose own error is −4.8 dB.
-- "Correcting the linearity errors of ladder DACs" holds for the lowest bits, which the setting leaves unused. Errors of the upper bits stay.
-- That more than 24-bit resolution in the audio band is possible with few bits is true digitally: `slope-15` with 20 bits at 705.6 kHz has −179 dBFS, triangular with 24 bits −154. No analogue output reaches either.
+| Public name | Rate, kHz | Published | `shelf-*`, `slope-4/15` | `peak-1`, `fir-4`, `deep-*`, `slope-5` | `rise-1`, `tilt-4`, `step-*` |
+| --- | --- | --- | --- | --- | --- |
+| NS1 | 88.2 | −7.2 / 13.5 | −2.1 / 6.0 | −6.0 / 13.5 | −7.0 / 18.9 |
+| NS4 | 88.2 | −4.9 / 9.1 | −5.2 / 8.0 | −7.6 / 9.6 | −5.0 / 8.9 |
+| NS4 | 192, 2022 | −6.3 / 2.5 | −17.2 / 8.0 | −7.8 / 9.6 | −8.3 / 8.9 |
+| NS5 | 352.8 | −9.1 / 5.8 | −30.4 / 5.0 | −35.4 / 6.9 | −11.9 / 5.7 |
+| NS9 | 192, 2022 | +3.8 / 12.0 | −25.9 / 8.0 | −31.3 / 11.9 | +0.9 / 8.8 |
+| NS9 | 352.8 | −12.4 / 8.8 | −52.3 / 8.0 | −34.7 / 11.9 | −23.9 / 8.8 |
+| LNS15 | 705.6 | −48.1 / 16.0 | −49.2 / 9.8 | −48.0 / 16.1 | |
+
+The published in-band values at 352.8 kHz may be the noise of the converters used, so the true ones could be lower. The plotted peaks are the highest points visible. The calculated peaks include the whole upper band. For example, at 88.2 kHz `rise-1` reaches +14.1 at 42 kHz where the readings end, then +18.9 at 44.1 kHz.
+
+## Dither levels
+
+A rectangle of width w steps has variance w²/12. With a busy input whose fractional part is uniform and independent from sample to sample, rounding adds another 1/12. Against triangular the level is (1 + w²)/3 in power. At w = 1 and 2 this gives −1.76 and +2.22 dB. The 2019 measurement is about +2.4. The second width, `wide-rect`, keeps the mean exact and makes the power 0.5 at zero and 0.25 at half a step. Its +3.01 dB on silence fits the trace of 2022, +3.00.
+
+**One rule explains the flat dithers: a span of ±1 step for each** ([`published.py`](../../host/engine/crates/dsp-dither/design/published.py) part 1). A rectangle two steps wide has +3.0 dB in silence and +2.2 with a signal; published +3.0 and +2.3. A Gaussian of sigma 1/3 step has −2.7 and −1.1; published −2.7 and −1.5. But a Gaussian that small distorts: a mean error of up to 0.036 step. `bell-narrow` has the same size and levels without that. It is a uniform value one step wide plus 64 coin tosses of sigma 1/6 step. The uniform part alone keeps the mean exact, whatever is added to it. The noise power still moves, by 2.8 dB.
+
+## Alternating dither
+
+The 2019 shaped trace stays about 4 dB below triangular through most of the band, then rises near 32 kHz at 88.2 kHz. On the 2022 plot it climbs from about −17 dB to −8. A stationary coloured dither can do both if the input changes. Here is one construction.
+
+Draw U and V independently and uniformly between −½ and ½. Start with d = U + wV. At each sample, with probability p negate the last d, otherwise draw a fresh one. The marginal distribution stays the same. U removes mean error at every input. A lag of k has correlation (−p)ᵏ since a single refresh breaks the dependence. Its spectrum, normalised to unit mean, is
+
+    C(f) = (1 − p²) / (1 + 2p cos(2πf) + p²),     f in cycles per sample.
+
+On silence, rounding preserves the sign change, and a nonzero word has probability E|wV| = w/4. The relative spectrum is w C. For a busy input as defined above it is [1 + (1 + w²) C]/3. At p = ½ and w = 0.09 the RMS difference to the 2019 trace was 1.23 dB in the search. We chose p = ⅝, the next eighth. This brought it down to 1.00 dB. Then C(0) = 3/13 and w = 0.09 gives −16.83 dB at zero frequency on silence and −7.78 at 79 kHz at 192 kHz. With independently refreshed V at every sample, w = 0.1 gave only about 4 dB of rise at p = 0.6. The two draws in `treble` refresh together.
+
+This gives a quiet floor that moves. At a half step the error power is about 0.25, over ten times the value at zero. For a steady floor choose `triangular-high`.
+
+## Fixed shapes
+
+Four designs are fits to public spectra. The unit of frequency is the sample rate. The plots at 88.2 and 352.8 kHz show that the steps of the fifth and ninth orders move by four to one with the rate. All sections start with 1. The parameters are stored directly in [design.rs](../../host/engine/crates/dsp-dither/src/design.rs). They are one solution, with no claim to identify another implementation.
+
+- **`rise-1`** uses (1 − 0.08/z)/(1 + 0.9/z), fitted to the 2019 plot. The strong negative pole buys the rise of 5 dB between 40 and 42 kHz. With triangular drive, fitting one real pole of magnitude at most 0.9 and one real zero gave 2.29 dB RMS and a 22 dB peak. With rectangular drive and pole −0.9 the RMS for zeros 0, 0.08 and 0.10 is 1.04, 0.85 and 0.84 dB. We took the smaller of the two near ties for a lower peak. The white drive of variance 1/6 is a busy-input estimate. A fresh stream produces exactly zero on silence. Arbitrary input can change the noise power.
+- **NS4, NS5 and NS9 average 0 dB**, as with triangular dither, and `tilt-4`, `step-5` and `step-9` have it. `tilt-4` fits four zeros without poles. `step-5` needs five zeros and five poles. `step-9` needs nine zeros and two poles; three zeros and three poles do nearly as well, so the curve does not show the order. The fits are least squares over the plots of 2019 and 2022 together, weighted by the reading errors (`published.py` part 2).
+- **NS9 is above triangular dither to 20 kHz at 192 kHz**, by 1 to 4 dB on average, and far lower at 352.8. That is why `step-9` is not for the rates `shelf-9` is for.
+
+For the 2019 plot at 88.2 kHz the fits add the measured 24-bit floor to the shaped noise. At 352.8 kHz they assume a floor 13 dB below triangular dither. These floors hide deep zeros.
+
+The lowest rate for `treble` and the four fixed shapes is 88.2 kHz, the lowest with a published curve. The [listening choices](dither.md#the-choices) account for what falls in the audio band.
+
+## Clipped crests
+
+If an integer word w exceeds the rail and only y can be sent, the difference w − y is lost. Adding that many steps at the next sample makes the resulting error a first difference while there is room to repay it. That reduces low-frequency error. Clipping stays outside the feedback loop. The normal filter and random stream evolve exactly as if all words fitted.
+
+The correction is for shapers from 176.4 kHz. In a 16-bit sweep of full-scale tones at 20, 997 and 20,000 Hz, the change through 20 kHz at 96 kHz and below was at most 0.2 dB. At 705.6 kHz with `shelf-9` and 997 Hz, allowing 0, 1, 2, 4 and 8 lost steps gave −121.4, −125.7, −130.8, −136.4 and −136.5 dBFS. We kept four. Any further loss is discarded, even at sustained full scale.
+
+The next sample must be on the same side of zero and at least half scale. This admits the next sample at the crest of a sinusoid up to one sixth of the rate, including 20 kHz at 176.4 kHz, and drops corrections at steps into quiet passages. Reject a correction if it would put the word further than 16.5 steps from the input. That is 1.5 times the bound of 11 on the sum of the absolute impulse response checked in the stability test. A reset clears the correction. Some error remains at full scale, so it still pays to leave headroom.
 
 ## Checks
 
-- **Words**: ten options, then sixteen, against separate 60-digit arithmetic (`reference.py`): all equal. An earlier check with 110 digits and three word lengths (7,680 words) was equal too.
-- **Low level** (16 bits): a −110 dBFS tone, a tenth of a step, comes out at −110.0 ± 0.3 dBFS with every dither and shaper, harmonics lost in the noise. Rounding alone returns silence at −110.
-- **Constant inputs** of 0, 1/256, 1/4, 1/3 and 1/2 step: no line more than 2 dB above the noise (`no_idle_tones`). Noise power at 0, 1/4 and 1/2 step is equal within 1 %, except `rectangular`: 0, 0.19 and 0.25 step².
-- **Music-like signal** (noise bursts eight times a second with a bass tone): the same noise as with a tone, within 0.1 dB, for every shaper. A tone at 20 kHz near full scale changes nothing either.
-- **Full scale**: at exactly 0 dBFS the noise in 0 to 20 kHz (16 bits) rises to −18 (`shelf-5`, `deep-5`), −16 and −14 (`shelf-9`, `deep-9`), −15 and −13 dB (`slope-15`, `slope-5`), because the clipped crests are not shaped.
-- **Largest error in steps**, for any input for ever, is 1.5 times the sum of the filter's impulse response: `shelf-1` 3.0, `fir-4` 5.0, `slope-4` 6.2, `shelf-5` 7.1, `peak-1` 7.1, `deep-5` 8.0, `slope-15` 9.7, `shelf-9` 12.6, `slope-5` 13.5, `deep-9` 16.2. 0.01 dB of a 16-bit word is 37 steps.
-- **Garbage**: NaN, infinities, random bit patterns, tiny numbers, square waves above full scale, then music: the error keeps to these bounds during and after.
-- A **window warning** for your own measurements: a Blackman-Harris window does not end at zero, and leaks enough to lift the deepest part of `slope-5` by 64 dB. A Hann window to the third power does not.
+- The 176 cases in `reference.py` compare 264,000 words from twenty modes with independent 60-digit arithmetic. The three other modes, `wide-rect`, `treble` and `rise-1`, have tests of the spectrum with a busy input and of the noise on silence.
+- At 16 bits, a sine with an amplitude of 0.4 step at about 1 kHz gave 0.398 to 0.402 with the linear dithers and shapers at 192 or 352.8 kHz. `rounding` returned zero.
+- With headroom the triangular shapers have fixed error power. At zero, a quarter and half a step the powers in step² for `rise-1` were 0, 1.44 and 0.27, for `bell-narrow` 0.13, 0.20 and 0.25.
+- Two hours of silence after overload in each mode at its lowest standard rate left the power in the final two million samples within 0.5 % of the first two million. `rounding`, `rectangular` and `rise-1` gave zero in both.
+- At the twelve standard rates from 44.1 to 1536 kHz, the sum of |h| is below 11 for every shaper in a 100,000-sample impulse test. Before crest correction the error is bounded by that sum times 1.5 steps with triangular drive and 1 with rectangular. Even 0.01 dB below full scale leaves 37 steps at 16 bits.
+- A four-term Blackman-Harris window leaks enough to lift the lowest part of `slope-5` by 64 dB. For very deep measurements use a Hann window cubed.
 
 ## The ladder model
 
@@ -130,6 +187,8 @@ tried two other made-up faults. A smooth bend that vanishes on the 20-bit grid w
 - One fourth-order shelf for the 88.2 kHz job: as good in 0 to 20 kHz, 6 dB worse as the ear weighs it. With so little room the noise must follow the ear, hence two steps.
 - One fifteenth-order shelf instead of a slope: either a cliff at 20 kHz or 5 dB more noise in band.
 - Three rectangular values instead of `bell`: as clean, less Gaussian (largest gap 0.012 instead of 0.007).
+- A true Gaussian of 1/3 step instead of `bell-narrow`: the same levels, but a mean error of up to 0.036 step.
+- Two zeros and two poles for `tilt-4`, three and three for `step-5`, nine zeros without poles for `step-9`: clearly worse fits.
 - The usual exact way to make Gaussian numbers (ziggurat): needs tables, and its time varies from sample to sample.
 - A Gaussian of half a step, the textbook width: a mean error of 0.0023 step and 0.2 dB of noise modulation. 0.65 step is the first in steps of 0.05 that keeps both under 0.0001 step and 0.01 dB.
 - Taking out the whole-number part before the loop, so that small feedback values are never added to a 31-bit number. It works; computing the error from the output gives the same words, and is faster.
@@ -138,5 +197,5 @@ tried two other made-up faults. A smooth bend that vanishes on the 20-bit grid w
 ## Open
 
 - Shaping that follows the music was not tried.
-- Dither runs on in digital silence. Some players mute it after a while.
+- The generator runs in digital silence. There is no timed mute.
 - Where a player's `slope` should rise depends on the DAC's own output filter. A shaper made for one measured DAC could do better than any here ([our survey](../research/dsp/06-dither-noise-shaping/optimal-high-rate-shapers.md)).

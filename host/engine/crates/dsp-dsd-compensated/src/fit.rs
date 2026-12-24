@@ -33,18 +33,20 @@ pub fn fit_curve(t: &mut Tuning, paths: usize) {
         for i in 0..4 { for j in 0..5 { normal[i][j] += row[i] * row[j]; } }
         let bit = k + late;
         let y = if bytes[bit / 8] >> (7 - bit % 8) & 1 == 1 { 1.0 } else { -1.0 };
-        advance(&mut x, &t.filter.gains, u - y);
+        advance(&mut x, &t.filter.gains, *u, y);
     }
     t.curve.copy_from_slice(&solve(normal));
 }
 
-/// One step of the loop filter of `design.rs` for a single path.
-fn advance(x: &mut [f64], gains: &[f64], drive: f64) {
+/// One step of the loop filter of `design.rs` for a single path, in the order in which the running loop rounds.
+/// SOURCE: own | docs/dsp/dsd-compensated-notes.md "Compensation": nothing corrects this copy, and a difference in the last digit grows with the
+/// fourth power of time in a filter with five integrators at 0 Hz
+fn advance(x: &mut [f64], gains: &[f64], u: f64, bit: f64) {
     let mut feed = x[0];
-    x[0] += drive;
+    x[0] = x[0] + u - bit;
     for (pair, g) in x[1..].chunks_exact_mut(2).zip(gains) {
         let next = pair[1];
-        pair[0] += feed - g * next;
+        pair[0] = pair[0] + feed - g * next;
         pair[1] += pair[0];
         feed = next;
     }

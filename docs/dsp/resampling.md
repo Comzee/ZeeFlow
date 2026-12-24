@@ -13,8 +13,8 @@ engine picks the fastest way by itself.
 | Choice | Setting | What you gain | What you pay |
 | --- | --- | --- | --- |
 | one stage | `Stages::One` (what `resamplers` does) | exactly the filter you chose, at every rate it offers | slow towards DSD rates and across the families |
-| **two stages** | `TWO_STAGE`, `TWO_STAGE_FOR_DSD` | 6 to 50 times faster towards DSD256 | a difference of at most −225 dB from one stage, for any signal |
-| **bridged** | `BRIDGED` | the filter need only offer doublings, and still goes from 44.1 to 48, 192 or 768 kHz; at 768 kHz it is also the fastest | up to half the speed of two stages at DSD rates; at most −277 dB from one stage |
+| **two stages** | `TWO_STAGE`, `TWO_STAGE_FOR_DSD` | 6 to 50 times faster towards DSD256 | down to −225 dB difference from one stage in the comparison below |
+| **bridged** | `BRIDGED` | the filter need only offer doublings, and still goes from 44.1 to 48, 192 or 768 kHz; at 768 kHz it is also the fastest | up to half the speed of two stages at DSD rates; about −277 dB from one stage in the upward comparison below |
 | short blocks | `max_block` | the sound comes sooner: 93, 23 or 6 ms instead of 0.2 s and more | see "Short blocks" |
 
 **Recommended:** one stage up to 705.6/768 kHz inside a family; `BRIDGED` from one family to the other; `TWO_STAGE_FOR_DSD` for DSD, or the stages of [the DSD part](dsd-oversampling.md) after 16x.
@@ -49,6 +49,8 @@ Above about 64 taps per output the engine works in blocks, by transform. A milli
 
 This wait comes on top of the filter's own delay, which for that filter is 743 ms, so a short block only makes sense with a short or minimum-phase filter. Files play just as well with long blocks. If a long filter must answer in milliseconds, take [the adjustable convolver](convolver.md): the same million taps at 6 ms run at 35 times real time there.
 
+Even a forced transform observes `max_block`. When no transform fits, the plan uses direct sums. Preparation refuses invalid centres, taps of magnitude 10¹⁰⁰ or more, and excessive [dimensions](resampling-notes.md#plan-limits). A refusal is reported before playback.
+
 ## How it works
 
 ### Direct running
@@ -76,6 +78,8 @@ but the same track could then give different last bits on different days. Method
 Positions are whole numbers, so nothing drifts: after an hour of 44.1 → 48 kHz the tone is still in phase and the count exact. The filter's delay is taken off, so output m belongs to source time m·M/L, and n samples give exactly ⌈n·L/M⌉. The delay is seldom a whole number of outputs (at
 160/147 it can end on any of 147 fractions); fewer than M zeros in front of the taps move it onto one. `Timing::Whole` keeps delay and tail, for measuring.
 
+The count applies to the whole conversion. A stage going down can owe part of a sample to the next call. Any early results after a later rise wait in the channel until enough input has arrived. A single sample through ÷3 then ×3 gives one sample. `reset` forgets all waiting results.
+
 **Gapless:** tracks of one rate are fed one after the other without `flush`; the result is bit for bit that of one long track.
 
 ### The light second filter
@@ -100,7 +104,7 @@ that from the taps the program uses, behind a first filter with a −279 dB stop
 ### The bridge
 
 It asks the filter for 8x and computes the output instants from there, whatever they are: 352.8 → 768 kHz is 320/147, 352.8 → 48 kHz is 20/147. It does not filter. Going to 48 kHz it relies on the chosen filter having removed everything above 24 kHz; a gentle filter that still lets 26 kHz through would
-put it at 22 kHz, as it would in one stage. Upwards only: for the way down the chosen filter must cut at the *new* limit.
+put it at 22 kHz, as it would in one stage. Going down, `BRIDGED` asks for the opposite conversion, then reverses the order and exchanges the input and output factors. Thus 48 → 44.1 kHz goes by way of 352.8 kHz, and a design that offers only doublings can handle both directions. The chosen filter must cut at the *new* limit. See [reverse bridge](resampling-notes.md#reverse-bridge).
 
 ### Going down
 
@@ -129,29 +133,9 @@ NaN, infinity, anything above +240 dBFS and anything below −2000 dBFS becomes 
 | Zeros in front to align the delay | new here: "Exact time" |
 | Reversing a filter for the way down | textbook (transposition) |
 
-## Two versions, and why this one
-
-We made two versions with the same skeleton: dot products for short filters, spectra with repeating and folding for long ones, a cost estimate between them. Same input, same taps, per output sample, measured by one program:
-
-| Taps, ratio | Version A | Version B |
-| --- | --- | --- |
-| 2048, 16/1 | 6.9 ns | 18 ns |
-| a million, 16/1 | 23 to 44 ns | 43 to 59 ns |
-| a million, 1/1 | 55 ns | 528 ns |
-| a million, 160/147 | 218 ns | 754 ns |
-| a million, 1/16 | 0.6 µs | 6.9 µs |
-| a million, 2560/147 | 147 ns | 127 ns |
-| Worst error, all cases | −292 dB | −291 dB |
-| Tables shared by channels | yes | no |
-| Delay taken off | yes, for every ratio | reported, may be a fraction |
-
-The engine is version A: the sound is the same, and with an equal limit on the block it takes the same time and memory where B is at its best. B's bridge, its way of going between the families and its bound went in, because A had nothing like them. What else B taught us is in the [notes](resampling-notes.md).
-
-Mended here: `flush` could stop the program for a filter with fewer taps than the ratio when delay and tail were kept. Added: filters at one rate as a `Process`.
-
 ## What is not known
 
 - Speed on ARM, or on an x86 processor without AVX2. The loops for those are tested for correctness only.
 - The bits are the same on every run, but not on every computer: the transform library and the vector type follow the processor. The differences lie below −290 dB.
 - Transforms work in bursts: a million taps do 0.2 s of music at once. The host's buffer hides that.
-- Tracks of different rates are joined at the next output sample; the ringing of one does not run into the other.
+- Tracks of different rates are joined at the next output sample; the ringing of one does not run into the other. [`Seam`](chain-changes.md) adds the two.

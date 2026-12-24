@@ -103,7 +103,8 @@ fn a_tone_goes_the_whole_way() {
             assert_eq!(y.len() as u64, (frames as u64 * output as u64).div_ceil(source as u64));
             let middle = y.len() / 3..2 * y.len() / 3;
             // what the chosen filter does to the level is its own business
-            let chosen = KAISER.design(source, if output < 2_000_000 { output } else { intermediate_rate(source).unwrap() }).unwrap();
+            // SOURCE: own | docs/dsp/dsd-oversampling-notes.md "Choosing the rate"
+            let chosen = KAISER.design(source, if output < 2_000_000 { output } else { dsp_dsd_rate::first_rate(source, output).unwrap() }).unwrap();
             let level = gain(&chosen, 0, hz / source as f64);
             let error = middle.map(|m| (y[m] - level * (TAU * (hz * (m as f64 - late) / output as f64).fract()).sin()).abs()).fold(0.0, f64::max);
             // the images this small filter leaves are the only thing there is
@@ -170,5 +171,74 @@ fn double_rate_only() {
             println!("{method:?} {hz}: kept {:.4} dB, image {:.0} dB", db(whole(0, f)), db(whole(1, -f)));
             assert!(db(whole(1, -f)) < most, "{method:?} {hz}");
         }
+    }
+}
+
+// SOURCE: own | docs/dsp/dsd-oversampling-notes.md "Unusual ratios" and "Choosing the rate"
+#[test]
+fn large_prime_ratios_and_short_first_stages() {
+    use dsp_dsd_rate::first_rate;
+    assert_eq!(first_rate(192_000, 12_288_000), Some(3_072_000));
+    assert_eq!(first_rate(192_000, 2_822_400), Some(1_536_000));
+    assert_eq!(first_rate(768_000, 2_822_400), Some(3_072_000));
+    assert_eq!(first_rate(u32::MAX, 2_822_400), None);
+    assert_eq!(first_rate(0, 2_822_400), None);
+    for method in METHODS {
+        for source in [8_000, 44_099, 48_001, 191_999] {
+            let target = 12_288_000;
+            let from = first_rate(source, target).unwrap();
+            let chain = steps(method, source, from, target).unwrap();
+            let plan = Plan::new(&chain.iter().collect::<Vec<_>>(), &Options::default()).unwrap();
+            let mut channel = plan.channel();
+            let mut y = Vec::new();
+            let f = 0.45 * source as f64;
+            let x: Vec<_> = (0..4096).map(|i| (TAU * f * i as f64 / from as f64).sin()).collect();
+            for s in &x { channel.process(std::slice::from_ref(s), &mut y); }
+            channel.flush(&mut y);
+            assert_eq!(y.len(), (x.len() * target as usize).div_ceil(from as usize));
+            for i in y.len()/4..y.len()*3/4 {
+                let ideal = (TAU * f * (i as f64 - channel.delay()) / target as f64).sin();
+                assert!((y[i] - ideal).abs() < 3e-11, "{source} at {i}");
+            }
+        }
+    }
+}
+
+// SOURCE: own | docs/dsp/dsd-oversampling-notes.md "Choosing the rate"
+#[test]
+fn high_rate_pcm_also_reaches_dsd64() {
+    for source in [1_411_200, 1_536_000] {
+        for method in METHODS {
+            let make = filter(Arc::new(KAISER), method, Options::default());
+            for dsd in dsd_rates() {
+                let mut c = make(source, dsd, 1).unwrap().remove(0);
+                let mut y = Vec::new();
+                c.process(&[1.0; 2048], &mut y);
+                c.flush(&mut y);
+                assert_eq!(y.len() as u64, (2048 * dsd as u64).div_ceil(source as u64));
+                assert!(y[y.len()/4..3*y.len()/4].iter().all(|x| (x-1.0).abs() < 1e-6));
+            }
+        }
+    }
+}
+
+// SOURCE: own | docs/dsp/dsd-oversampling-notes.md "Choosing the rate"
+#[test]
+fn a_filter_with_a_lower_limit_can_still_be_used() {
+    struct Limited;
+    impl FirDesign for Limited {
+        fn name(&self) -> &'static str { "limited" }
+        fn design(&self, source: u32, target: u32) -> Option<Fir> {
+            if target == 4 * source { KAISER.design(source, target) } else { None }
+        }
+    }
+    for method in METHODS {
+        let make = filter(Arc::new(Limited), method, Options::default());
+        let mut up = make(192_000, 12_288_000, 1).unwrap().remove(0);
+        let mut y = Vec::new();
+        up.process(&[1.0; 1024], &mut y);
+        up.flush(&mut y);
+        assert_eq!(y.len(), 1024 * 64);
+        assert!((y[y.len() / 2] - 1.0).abs() < 1e-6);
     }
 }

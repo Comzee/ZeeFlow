@@ -6,13 +6,13 @@
 //! values, and the phase found from it is put on the exact magnitude.
 
 use crate::gaussian::{Bell, DEEP};
-use rustfft::{FftPlannerScalar, num_complex::Complex};
+use dsp_fir_tools::{exact::{cos_turn, ln, sin_turn}, wide::Fft};
 use std::f64::consts::PI;
 
-/// Level added to the magnitude before the logarithm: -300 dB, as deep as the filter goes anyway. A higher floor rings
-/// a little less, but then sound at about that level comes before the filter begins and would have to be kept.
-// SOURCE: own | design/02_phase_and_length.py (b), docs/dsp/gauss-notes.md "Phase"
-const FLOOR: f64 = 1e-15;
+/// Level added to the magnitude before the logarithm: -326 dB, below everything that is left of the filter. A higher floor
+/// rings a little less, but then sound at about that level comes before the filter begins and would have to be kept.
+// SOURCE: own | design/12_floor.py: the floor at which ringing and group delay are the published ones, docs/dsp/gauss-notes.md "Phase"
+const FLOOR: f64 = 5e-17;
 
 /// The minimum phase is that of a filter at four times the sample rate. The filter is built over a stretch of at least 50
 /// `sigma`, twice what is kept, and its cepstrum over four times that.
@@ -38,22 +38,23 @@ pub fn taps(bell: &Bell, q: f64, density: u32, gain: f64) -> (Vec<f64>, usize) {
     let spectrum = spectrum(bell, q, build);
     let (before, after) = ((before(q) * bell.sigma) as usize, (AFTER * bell.sigma) as usize);
     let mut taps = vec![0.0; (before + after) * density];
-    // One inverse transform per position between two samples: the same band-limited function, read a little later.
-    let fft = FftPlannerScalar::new().plan_fft_inverse(2 * build);
-    let mut row = vec![Complex::default(); 2 * build];
-    let mut scratch = vec![Complex::default(); fft.get_inplace_scratch_len()];
+    // One transform per position between two samples: the same band-limited function, read a little later. Its result is
+    // real, so a forward transform of the mirrored spectrum serves as the inverse one.
+    let fft = Fft::new(2 * build);
+    let mut row = vec![(0.0, 0.0); 2 * build];
     for p in 0..density {
-        row.fill(Complex::default());
-        for (k, &s) in spectrum.iter().enumerate() {
-            let turn = 2.0 * PI * (k * p) as f64 / (build * density) as f64;
-            row[k] = s * Complex::cis(turn);
+        row.fill((0.0, 0.0));
+        for (k, &(size, turn)) in spectrum.iter().enumerate() {
+            let turn = turn.wrapping_add(fraction((k * p) as f64 / (build * density) as f64));
+            let (re, im) = (size * cos_turn(turn), size * sin_turn(turn));
+            row[k] = (re, -im);
             if k > 0 {
-                row[2 * build - k] = row[k].conj();
+                row[2 * build - k] = (re, im);
             }
         }
-        fft.process_with_scratch(&mut row, &mut scratch);
+        fft.run(&mut row);
         for n in 0..before + after {
-            taps[n * density + p] = row[2 * ((n + build - before) % build)].re;
+            taps[n * density + p] = row[2 * ((n + build - before) % build)].0;
         }
     }
     let scale = gain / taps.iter().sum::<f64>();
@@ -61,34 +62,38 @@ pub fn taps(bell: &Bell, q: f64, density: u32, gain: f64) -> (Vec<f64>, usize) {
     (taps, before * density)
 }
 
-/// Magnitude and phase on a grid of `1 / build` of the sample rate, up to where the magnitude has vanished.
+/// An angle in turns as a fraction of 2^64, for [`cos_turn`].
+fn fraction(turns: f64) -> u64 {
+    ((turns - turns.floor()) * 2f64.powi(64)) as u64
+}
+
+/// Magnitude and phase (as a [`fraction`]) on a grid of `1 / build` of the sample rate, up to where the magnitude has vanished.
 // SOURCE: public | Damera-Venkata, Evans, McCaslin, "Design of Optimal Minimum Phase Digital FIR Filters Using Discrete Hilbert Transforms", IEEE Trans. SP 48(5), 2000, eqs. 9, 16-17, https://users.ece.utexas.edu/~bevans/papers/2000/minPhase/minPhase.pdf
 // SOURCE: public | the blend q: SoX rate effect, options -M -I -L -p (manual); as described in docs/research/dsp/04-phase-time-domain-apodizing/phase-and-minimum-phase.md section 6
-fn spectrum(bell: &Bell, q: f64, build: usize) -> Vec<Complex<f64>> {
+fn spectrum(bell: &Bell, q: f64, build: usize) -> Vec<(f64, u64)> {
     let span = SPAN * build;
     let m = OVER * span;
     let nyquists = |k: usize| k.min(m - k) as f64 * 2.0 / span as f64;
-    let mut planner = FftPlannerScalar::new();
-    let mut c: Vec<Complex<f64>> =
-        (0..m).map(|k| Complex::new((bell.response(nyquists(k)) + FLOOR).ln(), 0.0)).collect();
-    planner.plan_fft_inverse(m).process(&mut c);
+    let fft = Fft::new(m);
+    // Real and even, so its forward transform is also the inverse one.
+    let mut c: Vec<(f64, f64)> = (0..m).map(|k| (ln(bell.response(nyquists(k)) + FLOOR), 0.0)).collect();
+    fft.run(&mut c);
     // Fold the even cepstrum onto positive times. Its first moment is the delay of low frequencies.
     let mut delay = 0.0;
     for (n, v) in c.iter_mut().enumerate() {
         let weight = if n == 0 || n == m / 2 { 1.0 } else if n < m / 2 { 2.0 } else { 0.0 };
-        *v = Complex::new(v.re * weight / m as f64, 0.0);
-        delay += n as f64 * v.re;
+        *v = (v.0 * weight / m as f64, 0.0);
+        delay += n as f64 * v.0;
     }
     // Its last digits are rounding noise. A millionth of a sample is close enough, and then every tap is well defined.
     let delay = (delay * 1048576.0).round() / 1048576.0;
-    planner.plan_fft_forward(m).process(&mut c);
+    fft.run(&mut c);
     let last = ((bell.cut_nyquists() + (DEEP + 1.0) * bell.width()) * build as f64 / 2.0).ceil() as usize;
     (0..=last.min(build - 1))
         .map(|k| {
             let j = k * SPAN;
             // Taking the low-frequency delay out puts it at time zero for every q.
-            let phase = c[j].im + 2.0 * PI * j as f64 / m as f64 * delay;
-            Complex::from_polar(bell.response(nyquists(j)), q * phase)
+            (bell.response(nyquists(j)), fraction(q * (c[j].1 / (2.0 * PI) + j as f64 / m as f64 * delay)))
         })
         .collect()
 }

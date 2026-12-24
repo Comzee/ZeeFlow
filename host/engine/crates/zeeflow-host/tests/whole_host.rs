@@ -338,6 +338,48 @@ fn size(x: &[f64], hz: f64, rate: f64) -> f64 {
     2.0 * f64::hypot(s, c) / n
 }
 
+/// The DSD of one channel, first bit first, out of the words the receiver wrote.
+fn dsd_bytes(words: &[i32], way: &str, channel: usize) -> Vec<u8> {
+    let words = words.iter().skip(channel).step_by(2);
+    if way == "native" {
+        return words.flat_map(|w| w.to_le_bytes()).collect();
+    }
+    let frame = |(i, w): (usize, &i32)| {
+        let [_, late, early, marker] = w.to_le_bytes();
+        assert_eq!(marker, [0x05, 0xFA][i % 2], "the marker of frame {i}");
+        [early, late]
+    };
+    words.enumerate().flat_map(frame).collect()
+}
+
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn dsd_inside_a_flac_file_arrives_bit_for_bit() {
+    // One second of any bits, in frames that carry the marks of DoP.
+    let frames = 176_400;
+    let mut seed = 1u32;
+    let mut noise = || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (seed >> 16) as u16
+    };
+    let samples: Vec<i32> = (0..2 * frames).map(|i| i32::from_le_bytes([0, noise() as u8, noise() as u8, [0x05, 0xFA][i / 2 % 2]]) >> 8).collect();
+    let track = encode_samples(&Spec::new(176_400, 24, 2, frames), samples.clone(), Lies::default());
+    for way in ["native", "dop"] {
+        let output = format!("max_rate_hz = 192000\nbits = 24\nfilter = \"deep-linear\"\nprocesses = [\"limiter-patient\"]\nvolume_min_db = -3\nvolume_max_db = -3\nvolume_start_db = -3\ndsd = \"{way}\"\nformat = \"follow\"\ndop_input = true\ndirect_dsd = true");
+        let mut rig = Rig::new(&format!("direct-{way}"), &output, &["--once"]);
+        rig.start(&[&track.bytes]);
+        let words = rig.finish();
+        for channel in 0..2 {
+            let got = dsd_bytes(&words, way, channel);
+            let want: Vec<u8> = samples.iter().skip(channel).step_by(2).flat_map(|s| [(s >> 8) as u8, *s as u8]).collect();
+            // The sender puts 100 ms of silence before the music and 20 ms after it.
+            let lead = 176_400 / 10 * 2;
+            assert!(got[lead..lead + want.len()] == want, "{way}: other bits");
+            assert!(got[..lead].iter().chain(&got[lead + want.len()..]).all(|b| *b == 0x69), "{way}: silence around the music");
+        }
+    }
+}
+
 #[test]
 #[ignore = "needs the real sender: see the head of the file"]
 fn dsd_arrives_native_and_inside_pcm() {
@@ -350,19 +392,8 @@ fn dsd_arrives_native_and_inside_pcm() {
         // The host ends the noise without a click in 17,704 bytes of each channel, 12.5 ms. The sender puts 100 ms of silence before all that and 20 ms after it.
         let ending = 17_704 * 8 / (11_289_600 / frame_hz);
         assert_eq!(words.len() / 2, frame_hz + ending + frame_hz / 10 + frame_hz / 50, "{way}");
-        let bytes = |channel: usize| -> Vec<u8> {
-            let words = words.iter().skip(channel).step_by(2);
-            if way == "native" {
-                return words.flat_map(|w| w.to_le_bytes()).collect();
-            }
-            words.enumerate().flat_map(|(i, w)| {
-                let [_, late, early, marker] = w.to_le_bytes();
-                assert_eq!(marker, [0x05, 0xFA][i % 2], "the marker of frame {i}");
-                [early, late]
-            }).collect()
-        };
         for (channel, hz) in [1000.0, 3000.0].into_iter().enumerate() {
-            let bits: Vec<f64> = bytes(channel).iter().flat_map(|b| (0..8).rev().map(move |i| if b >> i & 1 == 1 { 1.0 } else { -1.0 })).collect();
+            let bits: Vec<f64> = dsd_bytes(&words, way, channel).iter().flat_map(|b| (0..8).rev().map(move |i| if b >> i & 1 == 1 { 1.0 } else { -1.0 })).collect();
             let (rate, lead) = (11_289_600.0, 1_128_960);
             assert!(size(&bits[..lead / 2], hz, rate) < 1e-4, "{way}: it does not begin with silence");
             // Half of full scale at -20 dB, at 50 % modulation for full scale.
@@ -377,13 +408,20 @@ fn dsd_arrives_native_and_inside_pcm() {
 fn a_tone_setup_from_the_config_is_heard() {
     // Beside the config, as its relative path says. 1 kHz is left, 3 kHz is right: only left has the bell.
     std::fs::write(Path::new(env!("CARGO_TARGET_TMPDIR")).join("my.tone"), "pipe in0 > peak f=1000 q=1 g=-6 > out0\npipe in1 > out1\n").unwrap();
-    let mut rig = Rig::new("tone", "max_rate_hz = 44100\nbits = 24\nvolume_max_db = 0\nvolume_start_db = 0\nprocesses = [\"my-room\", \"limiter\"]\n[tone]\nmy-room = \"my.tone\"", &["--once"]);
-    rig.start(&[&tones(44_100, 44_100).bytes]);
-    let words = rig.finish();
-    for (channel, hz, want) in [(0, 1000.0, 0.5 * 10f64.powf(-6.0 / 20.0)), (1, 3000.0, 0.5)] {
-        let x: Vec<f64> = words.iter().skip(channel).step_by(2).map(|w| *w as f64 / 2_147_483_648.0).collect();
-        let level = size(&x, hz, 44_100.0);
-        assert!((level / want - 1.0).abs() < 0.001, "{hz} Hz: {level}, not {want}");
+    // Behind the volume at the output's rate, and ahead of the filter at the file's.
+    for (name, rate, lists) in [
+        ("tone", 44_100, "max_rate_hz = 44100\nprocesses = [\"my-room\", \"limiter\"]"),
+        ("tone-ahead", 352_800, "max_rate_hz = 384000\nfilter = \"deep-linear\"\nsource_processes = [\"my-room\"]\nprocesses = [\"limiter\"]"),
+    ] {
+        let mut rig = Rig::new(name, &format!("bits = 24\nvolume_max_db = 0\nvolume_start_db = 0\n{lists}\n[tone]\nmy-room = \"my.tone\""), &["--once"]);
+        rig.start(&[&tones(44_100, 44_100).bytes]);
+        let words = rig.finish();
+        assert_eq!(words.len(), 2 * rate, "{name}: the length of the music");
+        for (channel, hz, want) in [(0, 1000.0, 0.5 * 10f64.powf(-6.0 / 20.0)), (1, 3000.0, 0.5)] {
+            let x: Vec<f64> = words.iter().skip(channel).step_by(2).map(|w| *w as f64 / 2_147_483_648.0).collect();
+            let level = size(&x, hz, rate as f64);
+            assert!((level / want - 1.0).abs() < 0.001, "{name}, {hz} Hz: {level}, not {want}");
+        }
     }
 }
 

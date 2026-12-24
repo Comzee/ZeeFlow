@@ -93,6 +93,12 @@ pub fn from_magnitude(magnitude: impl Fn(f64) -> f64) -> Vec<f64> {
     normalised(side[1..=half].iter().rev().chain(&side[..=half]).copied().collect())
 }
 
+/// Every `step`-th tap of a symmetric filter, counted from the middle one: the same filter for a lower rate.
+pub fn every(step: usize, taps: &[f64]) -> Vec<f64> {
+    let first = (taps.len() / 2) % step;
+    normalised(taps[first..].iter().step_by(step).copied().collect())
+}
+
 /// Number of leading taps to keep so that the rest sum, in absolute value, to less than 1e-10 (-200 dB).
 fn kept_length(taps: &[f64]) -> usize {
     let mut left_out = 0.0;

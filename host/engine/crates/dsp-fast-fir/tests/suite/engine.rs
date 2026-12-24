@@ -88,3 +88,34 @@ fn the_named_options_run_a_filter() {
     assert_eq!((short.0, exact.0, short.1.len()), ("short-wait", "exact", 16_000));
     assert!(short.1.iter().zip(&exact.1).all(|(a, b)| (a - b).abs() < 1e-12));
 }
+
+// SOURCE: own | convolver-notes.md "Dimensions". Exercise invalid plans without asking the allocator.
+#[test]
+fn huge_dimensions_and_bad_delays_are_refused() {
+    use dsp_fast_fir::{plan::Plan, stream::FastFir};
+    let f = random_fir(3, 2, 50);
+    for plan in ["save:64:32:18446744073709551615", "graded-save:16:4611686018427387904"] {
+        if let Ok(p) = plan.parse::<Plan>() { assert!(FastFir::<f64>::new(&f, p, 1).is_err()); }
+    }
+    for bad in [Fir { centre: f64::MAX, ..f.clone() }, Fir { up: u32::MAX, ..f }] {
+        assert!(FastFir::<f64>::new(&bad, Plan::Direct, 1).is_err());
+    }
+}
+
+// SOURCE: own | convolver-notes.md "Aligned tails". Compare the unreduced definition with the reduced bank.
+#[test]
+fn common_factors_keep_the_correct_tap_residue() {
+    let x = noise(123, 13);
+    for centre in [1.0, 2.5, 5.0, 93.0] {
+        let f = Fir { centre, ..random_fir(12, 18, 101) };
+        for plan in ["direct", "add:64:32:3", "graded-save:16:4"] {
+            let y = run(&f, Settings { plan: Some(plan.parse().unwrap()), ..Settings::default() }, &x, 1);
+            assert_eq!(y.len(), (x.len()*12).div_ceil(18));
+            for (j, v) in y.iter().enumerate() {
+                let t = j*18 + centre.round() as usize;
+                let want = x.iter().enumerate().filter_map(|(i,x)| Some(x*f.taps.get(t.checked_sub(i*12)?)?)).sum::<f64>();
+                assert!((v-want).abs()<1e-12, "{plan} {centre} {j}");
+            }
+        }
+    }
+}

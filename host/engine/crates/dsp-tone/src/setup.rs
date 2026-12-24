@@ -16,7 +16,8 @@ use crate::ir::Ir;
 use crate::loudness::LoudnessSpec;
 use crate::phase::FirPhase;
 use crate::section::{Curve, Kind, Section, Shape, Width, BUTTERWORTH_Q};
-use crate::{eqfile, err, from_db, Error, Result};
+use crate::testtone::TestTone;
+use crate::{eqfile, err, from_db, read_text, unmarked, Error, Result};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -79,6 +80,10 @@ pub struct Level {
 pub struct Correct {
     pub outputs: Vec<usize>,
     pub measured: PathBuf,
+    /// Applies at this output rate only, in Hz.
+    // SOURCE: public | corrections are kept per output format: J. Laako, HQPlayer Desktop manual 6.3.0, 2026, section 7, p. 47,
+    // https://signalyst.com/hqplayer-desktop/
+    pub rate: Option<u32>,
     pub target: Option<PathBuf>,
     pub spec: CorrectionSpec,
     /// What the two files held, once [`Setup::with_files`] has read them.
@@ -107,12 +112,16 @@ pub struct Setup {
     pub sharp: bool,
     /// Leave the level as written, even if tones go over full scale.
     pub no_trim: bool,
+    /// Take off enough for every signal there can be, not only for steady tones.
+    pub trim_peaks: bool,
     pub curve: Curve,
     pub pipes: Vec<Pipe>,
     pub crossfeed: Vec<(usize, usize, CrossfeedSpec)>,
     pub loudness: Vec<(Vec<usize>, LoudnessSpec)>,
     pub correct: Vec<Correct>,
     pub levels: Vec<(usize, Level)>,
+    /// Noise in place of the music.
+    pub testtone: Option<TestTone>,
 }
 
 /// Most inputs, outputs or pipes.
@@ -120,9 +129,18 @@ pub struct Setup {
 pub const MOST_CHANNELS: usize = 128;
 
 impl Setup {
+    /// Each loudness control may use all the room that the volume leaves, so two on one output would use it twice.
+    // SOURCE: own | docs/dsp/tone-notes.md "Loudness"
+    pub(crate) fn one_loudness_each(&self) -> Result<()> {
+        let outs: Vec<usize> = self.loudness.iter().flat_map(|(outs, _)| outs.iter().copied()).collect();
+        match outs.iter().enumerate().find(|(i, ch)| outs[..*i].contains(ch)) {
+            Some((_, ch)) => err(format!("out{ch} has two loudness controls: together they would go over full scale, because each uses all the room the volume leaves; put the bands of both into one")),
+            None => Ok(()),
+        }
+    }
+
     pub fn read(path: &Path) -> Result<Setup> {
-        let text = std::fs::read_to_string(path).or_else(|e| err(format!("{}: {e}", path.display())))?;
-        Setup::parse(&text, path.parent().unwrap_or(Path::new("."))).or_else(|e| err(format!("{}, {e}", path.display())))
+        Setup::parse(&read_text(path)?, path.parent().unwrap_or(Path::new("."))).or_else(|e| err(format!("{}, {e}", path.display())))
     }
 
     /// The same setup with the contents of all its files inside. What is built from it never looks at the disk again, so its
@@ -141,7 +159,7 @@ impl Setup {
     /// File names in the text are relative to `folder`.
     pub fn parse(text: &str, folder: &Path) -> Result<Setup> {
         let mut setup = Setup::default();
-        for (n, line) in text.lines().enumerate() {
+        for (n, line) in unmarked(text).lines().enumerate() {
             tokens(line).and_then(|t| setup.line(&t, folder)).map_err(|e| Error(format!("line {}: {e}", n + 1)))?;
         }
         if setup.pipes.len() > MOST_CHANNELS {
@@ -155,8 +173,11 @@ impl Setup {
         match word.as_str() {
             "options" => {
                 let mut a = Args::new(rest);
-                let limit = a.value("prering", TIME)?;
-                let strict = a.yes("strict")?;
+                let given = a.value("prering", TIME)?;
+                let limit = given.filter(|t| *t >= 0.0);
+                // SOURCE: public | a negative time means no limit: HQPlayer Desktop manual 6.3.0, p. 46
+                // Without a limit nothing is left for the wall to do.
+                let strict = a.yes("strict")? && (limit.is_some() || given.is_none());
                 match (a.text("fir").as_deref(), limit, strict) {
                     (None | Some("off"), None, false) => {}
                     (Some("minimum"), None, false) => self.fir = Some(FirPhase::Minimum),
@@ -175,9 +196,10 @@ impl Setup {
                 }
                 match a.text("trim").as_deref() {
                     None => {}
-                    Some("auto") => self.no_trim = false,
-                    Some("off") => self.no_trim = true,
-                    Some(other) => return err(format!("trim={other}: auto or off are possible")),
+                    Some("auto") => (self.no_trim, self.trim_peaks) = (false, false),
+                    Some("peaks") => (self.no_trim, self.trim_peaks) = (false, true),
+                    Some("off") => (self.no_trim, self.trim_peaks) = (true, false),
+                    Some(other) => return err(format!("trim={other}: auto, peaks or off are possible")),
                 }
                 match a.text("curve").as_deref() {
                     None => {}
@@ -225,7 +247,7 @@ impl Setup {
                 }
                 spec.check()?;
                 self.loudness.push((outs, spec));
-                Ok(())
+                self.one_loudness_each()
             }
             "correct" => {
                 let mut a = Args::new(rest);
@@ -242,11 +264,12 @@ impl Setup {
                         Some("measured") => CorrectionPhase::Measured,
                         Some(other) => return err(format!("phase={other}: minimum, linear or measured are possible")),
                     },
-                    limit: a.value("prering", TIME)?,
+                    limit: a.value("prering", TIME)?.filter(|t| *t >= 0.0),
                 };
                 let target = a.text("target").map(|t| folder.join(t));
                 let measured = a.file(folder)?;
-                self.correct.push(Correct { outputs, measured, target, spec, held: None });
+                let rate = a.rate()?;
+                self.correct.push(Correct { outputs, measured, rate, target, spec, held: None });
                 a.done()
             }
             "level" => {
@@ -259,7 +282,14 @@ impl Setup {
                 self.levels.extend(outs.into_iter().map(|o| (o, level.clone())));
                 a.done()
             }
-            other => err(format!("\"{other}\" is unknown; a line starts with options, pipe, crossfeed, loudness, correct or level")),
+            "testtone" => {
+                let mut a = Args::new(rest);
+                let tone = TestTone { level_db: a.need("level", DB)?, each: a.value("each", TIME)? };
+                tone.check()?;
+                self.testtone = Some(tone);
+                a.done()
+            }
+            other => err(format!("\"{other}\" is unknown; a line starts with options, pipe, crossfeed, loudness, correct, level or testtone")),
         }
     }
 }
@@ -362,6 +392,14 @@ impl Args {
     fn need(&mut self, key: &str, units: Units) -> Result<f64> {
         self.value(key, units)?.map_or(err(format!("{key}= is missing")), Ok)
     }
+    /// `rate=`: whole hertz, to be compared with the rate of a stream.
+    fn rate(&mut self) -> Result<Option<u32>> {
+        match self.value("rate", HZ)? {
+            None => Ok(None),
+            Some(r) if r.fract() == 0.0 && (1000.0..=100_000_000.0).contains(&r) => Ok(Some(r as u32)),
+            Some(r) => err(format!("rate={r}: whole Hz from 1000 to 100000000 are possible")),
+        }
+    }
     fn yes(&mut self, key: &str) -> Result<bool> {
         match self.text(key).as_deref() {
             None | Some("no") => Ok(false),
@@ -422,14 +460,15 @@ fn stage(tokens: &[String], folder: &Path) -> Result<Stage> {
         let hz = a.need("f", HZ)?;
         let gain = if gainful { a.need("g", DB)? } else { 0.0 };
         let (q, bw, s) = if first_order { (None, None, None) } else { (a.value("q", NONE)?, a.value("bw", NONE)?, a.value("s", NONE)?) };
-        let sloped = matches!(kind, Kind::LowShelf | Kind::HighShelf);
+        let shelf = matches!(kind, Kind::LowShelf | Kind::HighShelf);
+        let pass = matches!(kind, Kind::LowPass | Kind::HighPass);
         let width = match (q, bw, s) {
             (Some(q), None, None) => Width::Q(q),
-            (None, Some(bw), None) if !sloped => Width::Octaves(bw),
-            (None, None, Some(s)) if sloped => Width::Slope(s),
-            (None, None, None) if first_order || sloped || matches!(kind, Kind::LowPass | Kind::HighPass) => Width::Q(BUTTERWORTH_Q),
+            (None, Some(bw), None) if !shelf => Width::Octaves(bw),
+            (None, None, Some(s)) if shelf || pass => Width::Slope(s),
+            (None, None, None) if first_order || shelf || pass => Width::Q(BUTTERWORTH_Q),
             (None, None, None) => return err(format!("{name} needs q= or bw=")),
-            _ => return err(format!("{name}: give one of q=, {}", if sloped { "s= (slope)" } else { "bw= (octaves)" })),
+            _ => return err(format!("{name}: give one of q=, {}", if shelf { "s= (slope)" } else if pass { "bw= (octaves), s= (slope)" } else { "bw= (octaves)" })),
         };
         let mut section = Section::new(*kind, hz, width, gain)?;
         section.keep_phase = keep(&mut a)?;
@@ -441,7 +480,7 @@ fn stage(tokens: &[String], folder: &Path) -> Result<Stage> {
                 for (c, key) in c.iter_mut().zip(["b0", "b1", "b2", "a0", "a1", "a2"]) {
                     *c = a.need(key, NONE)?;
                 }
-                let rate = a.value("rate", HZ)?.map(|r| r as u32);
+                let rate = a.rate()?;
                 let shape = Shape::Raw { b: [c[0], c[1], c[2]], a: [c[3], c[4], c[5]], rate };
                 let section = Section { shape, keep_phase: keep(&mut a)? };
                 section.design(rate.unwrap_or(1) as f64, Curve::Analog)?;
@@ -489,10 +528,14 @@ fn stage(tokens: &[String], folder: &Path) -> Result<Stage> {
 impl std::fmt::Display for Section {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.shape {
-            Shape::Standard { kind, hz, q, gain_db } => {
+            Shape::Standard { kind, hz, gain_db, width, .. } => {
                 write!(f, "{} f={hz}", kind_name(kind))?;
                 if !matches!(kind, Kind::LowPass1 | Kind::HighPass1) {
-                    write!(f, " q={q}")?;
+                    match width {
+                        Width::Q(q) => write!(f, " q={q}")?,
+                        Width::Octaves(bw) => write!(f, " bw={bw}")?,
+                        Width::Slope(s) => write!(f, " s={s}")?,
+                    }
                 }
                 if matches!(kind, Kind::Peak | Kind::LowShelf | Kind::HighShelf) {
                     write!(f, " g={gain_db}")?;

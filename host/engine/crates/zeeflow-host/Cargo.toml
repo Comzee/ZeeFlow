@@ -26,6 +26,7 @@ dsp-level = { path = "../dsp-level" }
 dsp-long-sinc = { path = "../dsp-long-sinc" }
 dsp-plateau = { path = "../dsp-plateau" }
 dsp-short = { path = "../dsp-short" }
+dsp-source-care = { path = "../dsp-source-care" }
 dsp-tone = { path = "../dsp-tone" }
 engine-control = { path = "../control" }
 engine-core = { path = "../core" }

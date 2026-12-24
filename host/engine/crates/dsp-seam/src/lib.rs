@@ -9,5 +9,5 @@
 mod filter;
 mod quiet_end;
 
-pub use filter::{Next, Seam, Through};
+pub use filter::{Next, Seam};
 pub use quiet_end::{end as end_dsd, end_bytes, SILENCE_BYTE};

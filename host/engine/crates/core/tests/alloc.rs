@@ -37,7 +37,7 @@ static GLOBAL: Counting = Counting;
 fn main() {
     for (output, name, format) in [(PLAIN, "plain", None), (FULL, "full", None), (FULL, "linked", None), (FULL, "dsd", Some("dsd256"))] {
         let mut list = outputs();
-        list[1].dsd = Some(engine_core::DsdOutput { wire: engine_sender::Format::DsdU32, highest: 256, modulator: "simple-2".into() });
+        list[1].dsd = Some(engine_core::DsdOutput { wire: engine_sender::Format::DsdU32, highest: 256, both_families: true, modulator: "simple-2".into(), direct: false });
         if name == "linked" {
             list[1].processes.push("swap".into());
         }

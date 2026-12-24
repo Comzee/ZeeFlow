@@ -123,7 +123,7 @@ impl Speed {
         }
         let blocks = if let Plan::Even { blocks, .. } = plan { *blocks as f64 } else { 1.0 };
         // Spectra of the filter and of the input share the caches; the input's take `1 / up` of the room.
-        let fetch = at(&self.fetch, bytes + bytes / fir.up as usize);
+        let fetch = at(&self.fetch, bytes.saturating_add(bytes / fir.up as usize));
         let per_frame: f64 = stages
             .iter()
             .map(|s| {
@@ -146,14 +146,21 @@ impl Speed {
 /// Bytes of the filter's spectra under a plan.
 pub fn plan_bytes<T: Real>(fir: &Fir, plan: &Plan) -> Result<usize, String> {
     let stages = plan.stages(branch_taps(fir))?;
-    let branches = fir.up as usize * fir.down as usize;
-    Ok(stages.iter().map(|s| branches * s.partitions * s.transform * std::mem::size_of::<T>()).sum())
+    // SOURCE: own | convolver-notes.md "Dimensions". Count all phases and partitions without wrapping.
+    let branches = fir.up as u128 * fir.down as u128;
+    let mut bytes = 0u128;
+    for s in stages {
+        bytes += branches * s.partitions as u128 * s.transform as u128 * std::mem::size_of::<T>() as u128;
+        if bytes > usize::MAX as u128 { return Err("spectrum dimensions overflow".into()); }
+    }
+    Ok(bytes as usize)
 }
 
 /// Every sensible plan within the limits.
 // SOURCE: own | docs/dsp/convolver-notes.md "Measuring and choosing"
 pub fn candidates<T: Real>(fir: &Fir, limits: &Limits) -> Vec<Plan> {
     let taps = branch_taps(fir);
+    if taps == 0 { return Vec::new(); }
     let wait = limits.wait / fir.down as usize;
     let mut plans = vec![Plan::Direct];
     let overlap = Overlap::Save;

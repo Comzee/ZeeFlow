@@ -1,44 +1,31 @@
 # SPDX-License-Identifier: MIT
-"""How the lengths and depths in src/half_band.rs were chosen, and what other windows would give.
-Run: python3 half_band_choice.py > half_band_choice.out
-"""
+"""Three ways to finish a half-band, and what each does to its images.   python3 half_band_choice.py   (needs numpy and scipy)
+
+Length and taper come from ../../dsp-classic-sinc/design/fit.py, which holds them against published measurements. Here: the taps as they are;
+each output phase divided by its own sum, which takes away the images of a constant input; one common gain for all but the taps that return
+the source samples, which is what src/half_band.rs does. From 44.1 to 705.6 kHz."""
+import os, sys
 import numpy as np
-from scipy.signal.windows import dpss
-from scipy.special import i0
-from printed import figures, PRINTED
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../dsp-classic-sinc/design'))
+from fit import CODE, taps
 
-CHOSEN = {'half-band-34': (17, 100), 'half-band-64': (32, 133), 'half-band-128': (64, 158), 'half-band-248': (124, 192), 'half-band-256': (128, 203)}
-
-def beta(depth_db):
-    """SOURCE: public | docs/research, window method: the beta whose window is this deep"""
-    d = depth_db / 20 * np.log(10); b = d
-    for _ in range(60): b = d + np.log(2 / (np.pi * np.sqrt(2 * b / np.pi)))
-    return b
-
-def windowed(window, width, up):
-    n = np.arange(-width * up + 1, width * up); h = np.sinc(n / up) * window(n / (width * up))
-    return h * up / h.sum()
-
-def kaiser(depth): b = beta(depth); return lambda x: i0(b * np.sqrt(1 - x * x)) / i0(b)
-def slepian(depth): return lambda x: dpss(len(x), beta(depth) / np.pi)
-
-def margins(name, make):
-    """Smallest margin over the four rate pairs for each printed figure; positive = as good or better.
-    Hz for the frequencies, dB, and ms for ringing (printed to 0.1 ms, so half a unit is allowed)."""
-    worst = {}
-    for source, p in PRINTED[name].items():
-        up = 16 if source < 50000 else 8; r = figures(make(up), up, source, 0)
-        m = {'-0.1dB': r['f01'] - 1e3 * p[0], '-3dB': r['f3'] - 1e3 * p[1], '100dB': 1e3 * p[3] - r['f100'], 'images': r['image'] - p[5],
-             'ring60': p[8] + .05 - r['pre60'], 'ring100': p[9] + .05 - r['pre100'], 'ring140': p[10] + .05 - r['pre140']}
-        for k, v in m.items(): worst[k] = min(worst.get(k, 1e9), v)
-    return worst
-
-def show(label, m): print(f'{label:26s}' + ' '.join(f"{k} {v:+8.3f}" for k, v in m.items()) + ('' if min(m.values()) >= 0 else '   short of a printed figure'))
-
-print('Smallest margin over 44.1, 48, 88.2 and 96 kHz against the printed figures (Hz, Hz, Hz, dB, ms, ms, ms)')
-for name, (width, depth) in CHOSEN.items():
-    print(f'\n{name}: beta {beta(depth):.3f}')
-    show(f' {width}, {depth} dB (chosen)', margins(name, lambda up: windowed(kaiser(depth), width, up)))
-    for w, d in ((width, depth - 6), (width, depth + 6), (width - max(1, width // 16), depth)):
-        show(f' {w}, {d} dB', margins(name, lambda up: windowed(kaiser(d), w, up)))
-    show(f' {width}, Slepian, same width', margins(name, lambda up: windowed(slepian(depth), width, up)))
+UP, RATE = 16, 44100
+print(f'{"":14s} images of tones up to 20 kHz, strongest | of a constant, strongest | level error of a constant | -0.1 dB at')
+for name, (kind, length, cut, *shape) in CODE.items():
+    if not name.startswith('half'):
+        continue
+    raw = taps(kind, length, cut, *shape, up=UP)
+    middle = len(raw) // 2
+    phase = (np.arange(len(raw)) - middle) % UP
+    each, common = raw.copy(), raw.copy()
+    for p in range(UP):
+        each[phase == p] /= each[phase == p].sum()
+    common[phase == 0] = 0
+    common[middle] = 1
+    common[phase != 0] *= (UP - 1) / common[phase != 0].sum()
+    for label, h in (('as they are', raw * UP / raw.sum()), ('phase by phase', each), ('common gain', common)):
+        n = 1 << 20
+        H = 20 * np.log10(np.abs(np.fft.rfft(h, n)) / UP + 1e-20)
+        f = np.arange(len(H)) * RATE * UP / n
+        near = np.min([np.abs(f - k * RATE) for k in range(1, UP // 2 + 1)], axis=0)
+        print(f'{name:14s} {label:15s} {H[near <= 20000].max():7.1f} dB | {H[near < 1].max():7.1f} dB | {H[0]:.1e} dB | {np.interp(0.1, -H[:np.argmax(H < -1)], f[:np.argmax(H < -1)]):.1f} Hz')

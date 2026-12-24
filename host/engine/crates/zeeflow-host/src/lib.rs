@@ -26,10 +26,12 @@ pub fn parts() -> Registry {
     dsp_interpolate::register(&mut r, &convolver);
     dsp_dither::register(&mut r);
     dsp_level::register(&mut r);
+    dsp_source_care::register(&mut r, &convolver);
+    dsp_source_care::register_repairs(&mut r);
     dsp_dsd_compensated::register(&mut r);
     dsp_dsd_follow::register(&mut r);
     dsp_dsd_words::register(&mut r);
-    r.set_dsd_step(Arc::new(dsd_step));
+    set_dsd_step(&mut r, dsp_dsd_rate::Method::SpreadComb);
     r
 }
 
@@ -42,9 +44,11 @@ pub fn add_tone(r: &mut Registry, setups: &[(String, String)], folder: &std::pat
     Ok(paths.iter().map(line).collect())
 }
 
-/// From the chosen filter's rate to the DSD rate.
-fn dsd_step(source_hz: u32, from_hz: u32, dsd_hz: u32, channels: usize) -> Option<Vec<Box<dyn Resampler>>> {
-    let steps = dsp_dsd_rate::steps(dsp_dsd_rate::Method::SpreadComb, source_hz, from_hz, dsd_hz)?;
-    let plan = dsp_convolver::Plan::new(&steps.iter().collect::<Vec<_>>(), &dsp_convolver::Options::default()).ok()?;
-    Some((0..channels).map(|_| Box::new(plan.channel()) as Box<dyn Resampler>).collect())
+/// The way from the chosen filter's rate to the DSD rate.
+pub fn set_dsd_step(r: &mut Registry, method: dsp_dsd_rate::Method) {
+    r.set_dsd_step(Arc::new(move |source_hz, from_hz, dsd_hz, channels| {
+        let steps = dsp_dsd_rate::steps(method, source_hz, from_hz, dsd_hz)?;
+        let plan = dsp_convolver::Plan::new(&steps.iter().collect::<Vec<_>>(), &dsp_convolver::Options::default()).ok()?;
+        Some((0..channels).map(|_| Box::new(plan.channel()) as Box<dyn Resampler>).collect())
+    }));
 }

@@ -5,8 +5,8 @@
 //! up to one edge width. The filter then stays fixed, so nothing changes during the music and all channels are treated
 //! alike. The argument is in docs/dsp/gauss-notes.md, "What adaptive can mean".
 
-use crate::family::{CLEAN, Filter};
-use crate::gaussian::{Bell, NYQUIST};
+use crate::family::{CLEAN, Filter, Shape};
+use crate::gaussian::NYQUIST;
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -49,7 +49,7 @@ impl Survey {
     /// The next samples of one channel, as many as you like.
     pub fn observe(&mut self, samples: &[f64]) {
         for &x in samples {
-            self.heard[self.filled] = if x.is_finite() { x.clamp(-4.0, 4.0) } else { 0.0 };
+            self.heard[self.filled] = crate::polyphase::finite(x).clamp(-4.0, 4.0);
             self.filled += 1;
             if self.filled == FRAME {
                 self.filled = 0;
@@ -96,7 +96,7 @@ impl Survey {
 
     /// `bell-clean` for this recording.
     pub fn filter(&self) -> Filter {
-        let lower = |b: Bell| Bell { cut: b.cut - (self.strength() * b.width() * NYQUIST as f64).round() as u32, ..b };
+        let lower = |s: Shape| Shape { cut: s.cut - (self.strength() * s.bell(16).width() * NYQUIST as f64).round() as u32, ..s };
         Filter { base: lower(CLEAN.base), hires: lower(CLEAN.hires), ..CLEAN }
     }
 }

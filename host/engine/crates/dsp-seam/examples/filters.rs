@@ -34,11 +34,11 @@ fn main() {
         print!("{:22} to {:22}", pair[0], pair[1]);
         let mut slowest = 0.0f64;
         for fade in [0, 44, 220, 882] {
-            let (mut s, mut y) = (Seam::new(make(&pair[0]), RATIO, RATIO * 882), Vec::new());
-            let next = make(&pair[1]);
+            let (mut s, mut y) = (Seam::new(Next::new(make(&pair[0]), RATIO, 1, 0, RATIO * 882)), Vec::new());
+            let next = Next::new(make(&pair[1]), RATIO, 1, fade, RATIO * 882);
             for p in x[..44_103].chunks(1764) { s.feed(p, &mut y); }
             let t = Instant::now();
-            assert!(s.change(Next { filter: next, ratio: RATIO, fade }).is_ok());
+            assert!(s.change(next).is_ok());
             slowest = slowest.max(t.elapsed().as_secs_f64() * 1e3);
             for p in x[44_103..].chunks(1764) { let t = Instant::now(); s.feed(p, &mut y); slowest = slowest.max(t.elapsed().as_secs_f64() * 1e3); }
             s.end(&mut y);

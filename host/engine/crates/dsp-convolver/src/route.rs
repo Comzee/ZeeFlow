@@ -14,7 +14,7 @@ pub enum Stages {
     /// light one does the rest. When no factor of 2 is left for the light one, this is `One`.
     Two { at_least: u32 },
     /// The chosen filter raises the rate `first` times, a [`light::bridge`] computes the output from there, at any ratio. So a
-    /// filter that is only made for doublings also goes from 44.1 to 48, 192 or 768 kHz. Upwards only.
+    /// filter that is only made for doublings also goes from 44.1 to 48, 192 or 768 kHz. On the way down the stages run in reverse order.
     Bridged { first: u32 },
 }
 
@@ -25,7 +25,7 @@ pub const TWO_STAGE: Stages = Stages::Two { at_least: 8 };
 // SOURCE: public | same manual, section 4.6, e.g. p. 33: "two stages with minimum 16x intermediate rate"
 pub const TWO_STAGE_FOR_DSD: Stages = Stages::Two { at_least: 16 };
 
-/// Any rate above the source's from a filter that is only made for doublings.
+/// Cross a rate family in either direction with a filter made only for doublings.
 // SOURCE: own | why 8: docs/dsp/resampling.md "The bridge"
 pub const BRIDGED: Stages = Stages::Bridged { first: 8 };
 
@@ -35,6 +35,8 @@ pub fn light_factor(source_hz: u32, output_hz: u32, stages: Stages) -> u32 {
     let Stages::Two { at_least } = stages else { return 1 };
     let (low, high) = (source_hz.min(output_hz) as u64, source_hz.max(output_hz) as u64);
     // the light filter is exact up to 1/8 of the intermediate rate, so the first stage is never below 8x
+    // SOURCE: own | resampling-notes.md "Plan limits". With zero on both sides the divisibility loop has no end.
+    if low == 0 { return 1; }
     let floor = low * at_least.max(8) as u64;
     let mut factor = 1u64;
     while high % (2 * factor) == 0 && high / (2 * factor) >= floor {
@@ -45,8 +47,14 @@ pub fn light_factor(source_hz: u32, output_hz: u32, stages: Stages) -> u32 {
 
 /// The filters to run one after the other for this conversion.
 pub fn chain(design: &dyn FirDesign, source_hz: u32, output_hz: u32, stages: Stages) -> Result<Vec<Fir>, PlanError> {
+    if source_hz == 0 || output_hz == 0 { return Err(PlanError::Empty); }
     let ask = |from, to| design.design(from, to).ok_or(PlanError::NotOffered { source_hz: from, output_hz: to });
     if let Stages::Bridged { first } = stages {
+        // SOURCE: common | transposition of cascaded interpolation and decimation. See resampling-notes.md "Reverse bridge".
+        if output_hz < source_hz {
+            let forward = chain(design, output_hz, source_hz, stages)?;
+            return Ok(forward.iter().rev().map(reversed).collect());
+        }
         let not_offered = PlanError::NotOffered { source_hz, output_hz };
         // the bridge is exact for signals oversampled 8 times
         let middle = source_hz.checked_mul(first.max(8)).filter(|_| output_hz > source_hz).ok_or(not_offered)?;
@@ -57,6 +65,8 @@ pub fn chain(design: &dyn FirDesign, source_hz: u32, output_hz: u32, stages: Sta
         return Ok(vec![ask(source_hz, middle)?, light::bridge(up, down).ok_or(not_offered)?]);
     }
     let factor = light_factor(source_hz, output_hz, stages);
+    // SOURCE: own | resampling-notes.md "Plan limits". 16 weights per phase, the same table budget as the bridge.
+    if factor > 1 << 20 { return Err(PlanError::BadTaps); }
     Ok(if factor == 1 {
         vec![ask(source_hz, output_hz)?]
     } else if output_hz > source_hz {
@@ -83,6 +93,6 @@ pub fn reversed(fir: &Fir) -> Fir {
 
 /// `up / down` in lowest terms for a pair of rates.
 pub fn ratio(source_hz: u32, output_hz: u32) -> (u32, u32) {
-    let g = gcd(source_hz as usize, output_hz as usize) as u32;
+    let g = gcd(source_hz as usize, output_hz as usize).max(1) as u32;
     (output_hz / g, source_hz / g)
 }

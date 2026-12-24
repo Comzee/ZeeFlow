@@ -89,10 +89,26 @@ modulator can look worse at 685.6 kHz than the crude one's, because the loop's o
 - **Half-bands**, folded: 11 multiplications against 9, seven passes. **Recursive half-bands**: cheaper still, but they bend the phase.
 - **Two steps inside a family** for hi-res sources (4 and then 32): 9.5 multiplications instead of 15 on paper, the same time in practice.
 - **Six points at 8x** for the polynomial leave an image at −144 dB, twelve −268 dB.
-- **Down from a higher DSD rate** is refused, but for DSD64 between the families (3.072 → 2.8224 MHz): further down it would fold back what the chosen filter left.
+- **Down from an arbitrary higher DSD rate** risks folding back what the chosen filter left. The short 4× case below assumes the first filter has cut everything above the original Nyquist frequency.
 
 ## Remarks on public claims
 
 - "Minimum 16x" (HQPlayer's [manual](https://signalyst.com/hqplayer-desktop/) 6.3.0, section 4.6) is no condition for quality; from 8x or 4x the same purity costs 2 to 6 taps more.
 - "From 192 dB to 300 dB" for its filters (HQPlayer's author, [Roon forum, 2021-10-09](https://community.roonlabs.com/t/92296/114)): the [Sautium atlas](https://sautium.net/hqplayer/atlas/) confirms at least 165 dB for the deep ones, the floor of that measurement. More can only be seen in a 64-bit output, as here.
 - US patent 7,890,563 (sample-rate conversion with coefficients shared across channels) was looked at and does not concern this. We know of no other, and made no legal search.
+
+## Choosing the rate
+
+At 48 and 192 kHz, 16 times the source gives 768 kHz and 3.072 MHz, the examples from [J. Laako](https://community.roonlabs.com/t/261032/1115). At 8 kHz the compact rule would ask the first filter for 128×. The Kaiser design refuses this. Asking for 16× gives 128 kHz and preserves the same 1/32 band as 44.1 to 705.6 kHz.
+
+Where 16× exceeds the output, halve it until it fits or the first rate is four times the source. The comb needs at least four because its widest band is 1/8, half the source divided by four. Sometimes even this is above the final rate. With 1.4112 MHz PCM to 2.8224 MHz DSD, for example, the first filter removes images at 5.6448 MHz and the second takes alternate samples. This is safe for the original band if the source rate is at most the output rate. The same assumption is needed for a step across families which goes slightly down. The selected filter determines the rejection outside the original band. A filter with a long transition can let some of that through.
+
+## Unusual ratios
+
+For rates A to B the numerator after reduction is B / gcd(A,B). It counts phases. Through 640 phases the direct comb designer is practical. Its pair convolutions cost roughly the square of this number. A Lagrange table costs only the number of phases times the number of neighbours. It also works with one phase for plain decimation.
+
+For a large numerator take the lowest clock B obtainable by halving the output while staying at or above the intermediate rate, or the output itself for a short ratio. If needed raise A by successive doublings until the reduced numerator is at most 65,536. Each doubling removes a factor of two from the numerator while it is even. The odd part of either DSD clock is small. The main table then occupies at most 65,536 × 40 × 8 bytes (20 MiB) plus alignment to a whole number of output samples. This is a design budget for one table. The plan has its own work buffers. Make up any large remaining power of two in factors of 128, the 16× to 2048× step already used with CD sources, leaving a final step of at most 640 phases.
+
+For 44,099 Hz to 12.288 MHz the first rate is 705,584 Hz. The bridge is 768,000 Hz. The fraction reduces to 48,000 / 44,099 and the final step is 16×. The small correction at the first rate undoes only the combs. A comb with order n has n(up − 1) + 1 taps, so its order can be recovered directly from the table. Each polynomial stage meets its own error bound without correction.
+
+`large_prime_ratios_and_short_first_stages` feeds the second stage one sample at a time at 90 % of source Nyquist. With 8,000, 44,099, 48,001 and 191,999 Hz to 12.288 MHz it checks the length and a pointwise error below 3·10⁻¹¹ after allowing for delay. `high_rate_pcm_also_reaches_dsd64` takes 1.4112 and 1.536 MHz PCM through both stages to all twelve DSD clocks.

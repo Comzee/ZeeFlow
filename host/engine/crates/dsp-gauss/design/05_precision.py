@@ -20,7 +20,7 @@ def fft(a, sign):                            # radix 2 on object arrays
     o = o * W[sign][:: len(W[sign]) * 2 // n][: n // 2]
     return np.concatenate([e + o, e - o])
 W = {}
-st = mp.mpf(16); width = 1 / (mp.pi * st); cut = 1 - mp.nint(mp.mpf("7.9413") * width * 10**6) / 10**6; F = mp.mpf(10) ** -15
+st = mp.mpf(256 - 2 / 2) / (2 * mp.mpf("7.843")); width = 1 / (mp.pi * st); cut = mp.mpf(27) / 32; F = mp.mpf("5e-17")   # family.rs at 2 taps per sample, and phase.rs
 Phi = lambda z: mp.erfc(z / mp.sqrt(2)) / 2
 E = lambda x: Phi((x - cut) / width) - Phi((x + cut) / width)
 def exact(q, span, over=4, build=1024, density=2):
@@ -59,8 +59,9 @@ L = np.longdouble
 from scipy.special import ndtr
 def response(h, x, up):                      # x in source Nyquists
     n = np.arange(len(h)).astype(L); return np.array([abs(np.sum(h * np.cos(np.arccos(L(-1)) * n * v / up)) - 1j * np.sum(h * np.sin(np.arccos(L(-1)) * n * v / up))) for v in x]) / up
-for name, sig, z in (("bell-long", 32, 7.0345), ("bell-clean", 4.7534 / np.pi / .12, 4.7534), ("bell-gentle-linear", 16, 7.9413), ("bell-gentle-blend", 16, 7.9413), ("bell-gentle-minimum", 16, 7.9413)):
-    h, up, _ = taps(name, 44100, 705600); w = 1 / (np.pi * sig); c = round(1 - z * w, 6)
+GENTLE = (256 - 2 / 16) / (2 * 7.843), 27 / 32
+for name, sig, c in (("bell-long", (512 - 2 / 16) / (2 * 8.0154), .930272), ("bell-clean", (160 - 2 / 16) / (2 * 6.3873), .88), ("bell-gentle-linear", *GENTLE), ("bell-gentle-blend", *GENTLE), ("bell-gentle-minimum", *GENTLE)):
+    h, up, _ = taps(name, 44100, 705600); w = 1 / (np.pi * sig)
     x = np.concatenate([np.linspace(0, c + 9 * w, 150), np.linspace(1.05, 16, 60)]).astype(L)
     H = response(h.astype(L), x, up); T = ndtr((c - x.astype(float)) / w); p = x < c - 7 * w
     print(f"{name:20} pass band within {float(np.abs(20*np.log10(H[p])).max()):.1e} dB of flat; largest error anywhere {float(20*np.log10(np.abs(H-T).max())):.1f} dB; stop band {float(20*np.log10(H[x>1.04].max())):.1f} dB")

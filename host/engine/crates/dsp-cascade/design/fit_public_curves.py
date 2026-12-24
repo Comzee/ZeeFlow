@@ -1,46 +1,54 @@
+#!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Constants of src/recursive.rs, src/plain.rs and src/cascade.rs. What the published figures say about each filter: which textbook design reproduces them?
-Published figures: Sautium, HQPlayer atlas, dataset hqp-atlas v1, 2026-11-19, CC BY 4.0 (44.1 -> 705.6 kHz rows).
-Run: python3 fit_public_curves.py
-All designs here are one 2x stage; edges are printed in kHz for a 44.1 kHz source."""
-import numpy as np, scipy.signal as ss, scipy.optimize as so
-W = np.linspace(.7, 1.4, 14001)
+"""Which textbook design is behind the published recursive filters, and does the feedback run once or at every doubling?
+    python3 fit_public_curves.py     (needs numpy and scipy; half a minute)
 
-def level_ba(zpk, w=W):
-    z, p, _ = zpk; e = np.exp(1j * np.pi * np.append(1e-6, w) / 2)[:, None]
-    d = 20 * (np.log10(abs(e - z)).sum(1) - np.log10(abs(e - p)).sum(1)); return d[1:] - d[0]
-def level_fir(h, w=W):
-    n = np.arange(len(h)) - (len(h) - 1) / 2; return 20 * np.log10(abs(np.cos(np.pi * w[:, None] / 2 * n) @ h) + 1e-300)
-def edge(d, level):
-    i = np.argmax(d < -level); return np.interp(-level, [d[i], d[i-1]], [W[i], W[i-1]]) * 22.05
-def ring(zpk):
-    y = ss.sosfilt(ss.zpk2sos(*zpk), np.r_[1, np.zeros(8000)]); p = np.argmax(abs(y)); y /= y[p]; e = p + np.argmax(y[p:] < 0)
-    return [(np.nonzero(abs(y) > 10 ** (-q / 20))[0][-1] - e) / 88.2 for q in (60, 100, 140)]
+For every try: misses of the published -0.1, -3 and -100 dB points in Hz, of the published decay in dB (rms, largest), and the sum of the
+images of a click, from 44.1 to 705.6 kHz. The other filters of this crate are in ../../dsp-classic-sinc/design/fit.py, which also has the
+reading rules and the source of the figures, published.csv: Sautium, HQPlayer atlas v1 (2026), CC BY 4.0, https://sautium.net/hqplayer/atlas/"""
+import csv, os, sys
+import numpy as np
+from scipy import signal
+from scipy.optimize import least_squares
 
-# SOURCE: public | every figure called PUBLISHED below: Sautium, HQPlayer atlas, dataset hqp-atlas v1, 2026-11-19, https://sautium.net/hqplayer/atlas/
-print('PUBLISHED, steep: -0.1/-3/-100 dB at 20.111 20.282 21.803, stopband 120.1, ringing 4.2 / 8.4 / 12.6 ms')
-# SOURCE: common | elliptic and inverse Chebyshev design, by scipy.signal.ellip and cheby2
-for n, rs, rp in ((15, 120, .001), (16, 120, .001), (17, 120, .001), (18, 132, 5e-5)):
-    mk = lambda w: ss.ellip(n, rp, rs, w / 2, output='zpk')
-    z = mk(so.brentq(lambda w: edge(level_ba(mk(w)), 3) - 20.282, .86, .93, xtol=1e-6)); d = level_ba(z)
-    print(f'  elliptic order {n}, {rp:g} dB, {rs} dB: ', *(f'{edge(d, q):.3f}' for q in (.1, 3, 100)), ' ringing', *(f'{r:.2f}' for r in ring(z)))
-print('PUBLISHED, smooth: -0.1/-3/-100 dB at 20.059 20.472 21.980, stopband 119.5, ringing 2.7 / 4.9 / 7.2 ms')
-for n in (28, 30, 32):
-    mk = lambda w: ss.cheby2(n, 120, w / 2, output='zpk')
-    ws = so.brentq(lambda w: edge(level_ba(mk(w)), 3) - 20.472, .95, 1.2, xtol=1e-6); d = level_ba(mk(ws))
-    print(f'  inverse Chebyshev order {n}, 120 dB: stopband starts at {ws:.4f} x Nyquist, ', *(f'{edge(d, q):.3f}' for q in (.1, 3, 100)), ' ringing', *(f'{r:.2f}' for r in ring(mk(ws))))
+FIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../dsp-classic-sinc/design')
+sys.path.insert(0, FIT)
+from fit import read
 
-# SOURCE: common | Kaiser-windowed sinc and Kaiser's beta
-def kaiser(N, A, cut):
-    n = np.arange(N) - (N - 1) / 2; h = np.sinc(cut / 2 * n) * np.kaiser(N, .1102 * (A - 8.7)); return h / h.sum()
-for name, pub, near, As, cuts in (('plain', (20.041, 20.779, 22.673, 41.2), range(256, 277), range(150, 191, 5), np.arange(.952, .9551, .0005)),
-                                  ('cascade-256', (19.726, 20.567, 22.752, 43.4), range(240, 273, 2), range(170, 231, 10), np.arange(.9435, .9476, .0005))):
-    print(f'PUBLISHED, {name}: -0.1/-3/-100 dB at', *pub[:3], ' at Nyquist', -pub[3]); found = []
-    w = np.array([p / 22.05 for p in pub[:3]] + [1.0]); want = np.array([-.1, -3.0103, -100, -pub[3]]); slope = np.array([1.5, 10, 130, 60])  # dB per kHz
-    for N in near:
-        for A in As:
-            for c in cuts:
-                err = np.abs(level_fir(kaiser(N, A, c), w) - want) / slope      # distance along the frequency axis, kHz
-                found.append((err.max(), N, A, c))
-    for e, N, A, c in sorted(found)[:4]:
-        print(f'  Kaiser sinc, {N} taps, {A} dB, -6 dB at {c:.4f} x Nyquist: within {1e3 * e:.0f} Hz on all four')
+
+def answer(sos, up, throughout):
+    """The filter's answer to a single 1. SOURCE: common | elliptic and inverse Chebyshev design by scipy.signal.ellip and cheby2"""
+    h = np.ones(1)
+    while up > 1 and (throughout or len(h) == 1):
+        wide = np.zeros(2 * len(h) + 9000)
+        wide[:2 * len(h):2] = 2 * h
+        h, up = signal.sosfilt(sos, wide), up // 2
+        h = h[:np.flatnonzero(np.abs(h) > 1e-13)[-1] + 1]
+    if up > 1:  # the rest by a sum that changes nothing in the band: a long sinc
+        t = np.arange(-40 * up, 40 * up + 1) / up
+        wide = np.zeros(up * len(h))
+        wide[::up] = h
+        h = np.convolve(wide, .5 * np.sinc(.5 * t) * 2 * np.kaiser(len(t), 14))
+    return h
+
+
+with open(os.path.join(FIT, 'published.csv')) as f:
+    rows = {r[0]: dict(source=44100, edges=[float(x) for x in r[2:5]], decay=[(k, float(x)) for k, x in enumerate(r[5:]) if x])
+            for r in csv.reader(line for line in f if line[0] != '#') if r[1] == '44100'}
+shapes = {
+    'recursive-steep-throughout': (lambda n, x: signal.ellip(n, x[1] * 1e-3, 120.1, x[0] / 2, output='sos'), [.907, 1.], (15, 16, 17), 'elliptic: pass band edge, ripple in 0.001 dB'),
+    'recursive-smooth-throughout': (lambda n, x: signal.cheby2(n, 120.05, x[0] / 2, output='sos'), [1.], (28, 30, 32), 'inverse Chebyshev: stop band edge'),
+}
+for name, (make, start, orders, what) in shapes.items():
+    print(f'{name}, {what}, shares of Nyquist')
+    for throughout in (True, False):
+        for order in orders:
+            def miss(x):
+                try:
+                    e, d = read(answer(make(order, x), 16, throughout), rows[name], 16)
+                except (ValueError, IndexError):
+                    return np.full(3 + len(rows[name]['decay']), 1e3)
+                return np.r_[np.clip(e, -900, 900) / 2, np.clip(d, -30, 30)]
+            x = least_squares(miss, start, diff_step=1e-3, x_scale=[1e-3, .1][:len(start)], max_nfev=8).x
+            m = miss(x)
+            print(f'  order {order}, {"every doubling" if throughout else "first doubling"}: {np.round(x, 5)}  edges {np.round(2 * m[:3], 1)} Hz | decay {np.sqrt((m[3:] ** 2).mean()):.2f} dB rms, {np.abs(m[3:]).max():.1f} largest', flush=True)

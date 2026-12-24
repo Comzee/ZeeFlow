@@ -132,11 +132,11 @@ Quiet tones, silence, two high tones and pink noise lose 0 to 1.2 dB; DSD64 and 
 
 A simpler version, second order with the residues as starting values and every join verified, was correct only where the check passed, and faster by little. Dropped.
 
-## What the other version could do
+## Small blocks on the card
 
-**Small batches** (blocks of 2 to 2048, 1 to 16 at a time) was left out: slower wherever a card is of use, and it waited for the card on the audio thread, counting looks and not time. Two ideas worth remembering:
+Blocks of 2 to 2048 samples, 1 to 16 at a time, were tried and left out. A million taps took 45 ns per output sample at ratio 1 and 10 at 16-fold, against 9.3 and 2.3 with large blocks, and the audio thread had to wait for the card. Two ideas from it:
 
-- *Bit for bit the same.* It switched off fused operations on the card, used the same tables and summed in the same groups on both sides. Card and processor then gave identical files. Cost: more operations per butterfly. Useful for proving things; without it the two differ at −296 dB.
+- *Bit for bit the same.* With fused operations switched off on the card, the same tables and sums in the same groups on both sides, card and processor give identical files. Cost: more operations per butterfly. Useful for proving things; without it the two differ at −296 dB.
 - *Split filters.* The first partitions on the card, the rest on the processor; or old input kept as samples and transformed again when needed, which brought 16 million taps at equal rates for 8 channels into 606 MB instead of over 2 GB, at 97 kHz per channel. Only of use on a small card.
 
 ## Considered and left out

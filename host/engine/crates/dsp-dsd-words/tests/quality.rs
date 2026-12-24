@@ -50,3 +50,27 @@ fn two_bit_words_beat_the_published_figures() {
         }
     }
 }
+
+// SOURCE: own | docs/dsp/dsd-words-notes.md "Quiet two-bit words". With input 1/1024 the DC sum wraps at bit rate / 4096.
+#[test]
+fn small_constant_does_not_make_a_strong_line() {
+    let hz = 22_579_200;
+    const N: usize = 1 << 17;
+    let k = N / 4096;
+    for name in ["seven-double", "seven-steady"] {
+        let mut m = dsp_dsd_words::by_name(name).unwrap().build(hz, 1).unwrap();
+        let mut power = [0.0; 2 * N / 4096];
+        let dc = 1.0 / 1024.0;
+        let input = vec![dc; N];
+        for _ in 0..16 {
+            let mut error = dsp_dsd_meter::bits(&mut *m, &input);
+            for e in &mut error { *e -= dc / 2.0; }
+            let p = dsp_dsd_meter::Transform::new(&error, hz as f64).powers();
+            for (a, b) in power.iter_mut().zip(p.power) { *a += b; }
+        }
+        // Average the adjacent bins on both sides beyond the main lobe. Allow 10 dB above the local floor.
+        // SOURCE: public | Sautium, HQPlayer atlas v1, 2026, method §SDM (Lines), https://sautium.net/hqplayer/method/
+        let local = (5..=12).map(|i| power[k - i] + power[k + i]).sum::<f64>() / 16.0;
+        assert!(power[k] < 10.0 * local, "{name}: {} times local power", power[k] / local);
+    }
+}

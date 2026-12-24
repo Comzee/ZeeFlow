@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
-//! What runs at the output rate, after the upsampler: level and distance of each loudspeaker, and the correction of
-//! the converter's own response.
+//! What runs at the output rate, after the upsampler: level and distance of each loudspeaker, the test tone that helps to
+//! set them, and the correction of the converter's own response.
 
 use dsp_api::Process;
 use crate::delay::{split, Delay, DsdDelay, SPEED_OF_SOUND};
 use crate::ir::Ir;
 use crate::setup::Setup;
+use crate::testtone::Source;
 use crate::{Result, clean, convolver, err, from_db, trim_for};
 
 struct Channel {
+    tone: Option<Source>,
     gain: f64,
     convolver: Option<Box<dyn Process>>,
     delay: Delay,
@@ -40,7 +42,15 @@ impl OutputStage {
             return err(format!("the setup uses out{ch}, but there are only {outputs} outputs"));
         }
         let mut filters: Vec<Option<Ir>> = vec![None; outputs];
-        for c in &setup.correct {
+        // An output with corrections for certain rates never plays uncorrected at another.
+        // SOURCE: own | docs/dsp/tone-notes.md "Measured phase at the band edge"
+        for ch in 0..outputs {
+            let mut rates = setup.correct.iter().filter(|c| c.outputs.contains(&ch)).filter_map(|c| c.rate).peekable();
+            if rates.peek().is_some() && !rates.any(|r| r == rate) {
+                return err(format!("out{ch} has no correction for {rate} Hz"));
+            }
+        }
+        for c in setup.correct.iter().filter(|c| c.rate.is_none_or(|r| r == rate)) {
             let fir = c.load()?.fir(&c.spec, rate)?;
             for ch in &c.outputs {
                 filters[*ch] = Some(filters[*ch].take().map_or(fir.clone(), |old| old.join(&fir)));
@@ -55,8 +65,15 @@ impl OutputStage {
             }
         }
         let level_db = |ch: usize| setup.levels.iter().filter(|(o, _)| *o == ch).map(|(_, l)| l.gain_db).sum::<f64>();
+        // Looked at even with `trim=off`.
+        // SOURCE: own | docs/dsp/tone-notes.md "Finite levels"
+        if (0..outputs).any(|ch| !(level_db(ch).is_finite() && level_db(ch) <= 120.0)) {
+            return err("the level of an output is not finite or exceeds +120 dB");
+        }
+        filters.iter().flatten().try_for_each(Ir::check)?;
         // The loudest output decides for all, so that the balance stays.
-        let reach_db = filters.iter().enumerate().map(|(ch, f)| level_db(ch) + f.as_ref().map_or(0.0, |h| h.gain().peak_db)).fold(f64::MIN, f64::max);
+        let most = |h: &Ir| { let g = h.gain(); if setup.trim_peaks { g.bound_db } else { g.peak_db } };
+        let reach_db = filters.iter().enumerate().map(|(ch, f)| level_db(ch) + f.as_ref().map_or(0.0, most)).fold(f64::MIN, f64::max);
         let trim_db = if setup.no_trim || outputs == 0 { 0.0 } else { trim_for(reach_db)? };
         let convolvers = filters.iter().map(|f| f.as_ref().map(convolver).transpose()).collect::<Result<Vec<_>>>()?;
         let delay = convolvers.iter().flatten().map(|c| c.delay()).max().unwrap_or(0);
@@ -64,8 +81,11 @@ impl OutputStage {
             .into_iter()
             .zip(whole)
             .enumerate()
-            .map(|(ch, (c, n))| Channel { gain: from_db(level_db(ch) + trim_db), delay: Delay::new(delay - c.as_ref().map_or(0, |c| c.delay()) + n), convolver: c })
-            .collect();
+            .map(|(ch, (c, n))| {
+                let tone = setup.testtone.map(|t| Source::new(&t, rate, ch, outputs)).transpose()?;
+                Ok(Channel { tone, gain: from_db(level_db(ch) + trim_db), delay: Delay::new(delay - c.as_ref().map_or(0, |c| c.delay()) + n), convolver: c })
+            })
+            .collect::<Result<_>>()?;
         Ok(OutputStage { channels, delay, trim_db })
     }
 
@@ -87,6 +107,9 @@ impl OutputStage {
     /// Works in place, one slice per output.
     pub fn process(&mut self, audio: &mut [&mut [f64]]) {
         for (c, x) in self.channels.iter_mut().zip(audio) {
+            if let Some(t) = &mut c.tone {
+                t.fill(x);
+            }
             x.iter_mut().for_each(|x| *x = c.gain * clean(*x));
             if let Some(f) = &mut c.convolver {
                 f.process(x);
@@ -97,6 +120,9 @@ impl OutputStage {
 
     pub fn reset(&mut self) {
         for c in &mut self.channels {
+            if let Some(t) = &mut c.tone {
+                t.reset();
+            }
             if let Some(f) = &mut c.convolver {
                 f.reset();
             }

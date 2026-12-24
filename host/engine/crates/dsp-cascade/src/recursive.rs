@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! Recursive (IIR) filters: a steep feedback stage that doubles or halves the rate at its low end, and short FIRs for the
-//! rest of the way.
+//! Recursive (IIR) filters: a steep feedback stage that doubles or halves the rate at its low end, and for the rest of the way
+//! either short FIRs or the same stage again.
 
 use crate::prototype::{Prototype, elliptic, inverse_chebyshev};
 use dsp_api::{Resampler, registry::Convolver};
@@ -22,13 +22,18 @@ pub struct Recursive {
     pub shape: Shape,
     /// Stop band depth in dB; the order is the lowest even one that reaches it.
     pub depth: f64,
+    /// The feedback stage does every doubling up to 16x, not only the first: nothing at all comes before a sound.
+    pub throughout: bool,
 }
 
-pub const RECURSIVE: [Recursive; 2] = [
+pub const RECURSIVE: [Recursive; 4] = [
     // Order 18. SOURCE: own | docs/dsp/cascade-notes.md "Recursive filters": the edges and ringing follow the Sautium HQPlayer atlas v1 (2026), https://sautium.net/hqplayer/atlas/ , CC BY 4.0; ripple and depth go beyond it
-    Recursive { name: "recursive-steep", shape: Shape::Rippled { pass: 0.9029, stop: 0.9966, ripple: 0.00005 }, depth: 130.0 },
+    Recursive { name: "recursive-steep", shape: Shape::Rippled { pass: 0.9029, stop: 0.9966, ripple: 0.00005 }, depth: 130.0, throughout: false },
     // Order 30. SOURCE: own | the same place; design/fit_public_curves.py
-    Recursive { name: "recursive-smooth", shape: Shape::Smooth { half_power: 0.9283, stop: 1.0 }, depth: 120.0 },
+    Recursive { name: "recursive-smooth", shape: Shape::Smooth { half_power: 0.9283, stop: 1.0 }, depth: 120.0, throughout: false },
+    // Order 16. SOURCE: own | docs/dsp/cascade-notes.md "Feedback at every doubling": fitted to every published figure of the same atlas
+    Recursive { name: "recursive-steep-throughout", shape: Shape::Rippled { pass: 20000.0 / 22050.0, stop: 0.99384, ripple: 0.001 }, depth: 120.0, throughout: true },
+    Recursive { name: "recursive-smooth-throughout", shape: Shape::Smooth { half_power: 0.92843476, stop: 1.0 }, depth: 120.0, throughout: true },
 ];
 
 impl Recursive {
@@ -49,12 +54,17 @@ impl Recursive {
         if low == 0 || low == high {
             return None;
         }
-        let (rising, middle) = (output_hz > source_hz, low.checked_mul(2)?);
+        let rising = output_hz > source_hz;
         let feedback = Feedback::new(&self.prototype(), rising);
+        let mut doublings = 1;
+        while self.throughout && doublings < MOST_DOUBLINGS && u64::from(low) << doublings < u64::from(high) {
+            doublings += 1;
+        }
+        let middle = low.checked_mul(1 << doublings)?;
         // The feedback stage has removed everything from the lower Nyquist frequency on, so what follows can be short and
         // linear: all it meets lies in its flat pass band. SOURCE: own | docs/dsp/cascade-notes.md "One feedback stage"
         // Far away it goes by way of 16x: one table from 2x to the highest DSD rates would have millions of taps.
-        let far = low.checked_mul(16).filter(|&far| far < high);
+        let far = low.checked_mul(16).filter(|&far| middle < far && far < high);
         let route = match (middle == high, far) {
             (true, _) => vec![],
             (false, None) => vec![middle, high],
@@ -67,19 +77,40 @@ impl Recursive {
         if !rising {
             rest.reverse();
         }
-        if rest.is_empty() {
-            return Some((0..channels).map(|_| Box::new(feedback.clone()) as Box<dyn Resampler>).collect());
-        }
-        let growth = if rising { output_hz as f64 / middle as f64 } else { 0.5 };
-        // What `first` can give in one piece, and at its end.
-        let end = if rising { feedback.tail } else { rest.iter().map(|fir| fir.taps.len().div_ceil(fir.up as usize)).sum() };
-        let link = |fir: Box<dyn Resampler>| -> Box<dyn Resampler> {
-            let feedback = Box::new(feedback.clone());
-            let (first, second): (Box<dyn Resampler>, Box<dyn Resampler>) = if rising { (feedback, fir) } else { (fir, feedback) };
-            let between = Vec::with_capacity(first.max_output(PIECE).max(first.max_output(end)));
-            Box::new(Pair { first, second, growth, between })
+        // Every part with its output rate / input rate and the input samples it remembers, in the order they run.
+        let again = |n| (0..n).map(|_| Part { run: Box::new(feedback.clone()), growth: if rising { 2.0 } else { 0.5 }, tail: feedback.tail });
+        let start = |fir: Option<Box<dyn Resampler>>| {
+            let short = fir.map(|run| Part {
+                run,
+                growth: if rising { output_hz as f64 / middle as f64 } else { middle as f64 / source_hz as f64 },
+                tail: rest.iter().map(|fir| fir.taps.len().div_ceil(fir.up as usize)).sum(),
+            });
+            let parts: Vec<Part> = if rising { again(doublings).chain(short).collect() } else { short.into_iter().chain(again(doublings)).collect() };
+            parts.into_iter().reduce(Part::then).expect("there is always a feedback stage").run
         };
-        Some(resamplers(&rest, convolver, channels)?.into_iter().map(link).collect())
+        if rest.is_empty() {
+            return Some((0..channels).map(|_| start(None)).collect());
+        }
+        Some(resamplers(&rest, convolver, channels)?.into_iter().map(|fir| start(Some(fir))).collect())
+    }
+}
+
+/// Doublings by feedback, at the most; one short filter does the rest.
+// SOURCE: own | as in dsp_fir_tools::stages
+const MOST_DOUBLINGS: u32 = 4;
+
+/// A resampler, its output rate / input rate, and how many input samples it goes on for at the end.
+struct Part {
+    run: Box<dyn Resampler>,
+    growth: f64,
+    tail: usize,
+}
+
+impl Part {
+    fn then(self, next: Part) -> Part {
+        let between = Vec::with_capacity(self.run.max_output(PIECE).max(self.run.max_output(self.tail)));
+        let tail = self.tail + (next.tail as f64 / self.growth).ceil() as usize;
+        Part { run: Box::new(Pair { first: self.run, second: next.run, growth: next.growth, between }), growth: self.growth * next.growth, tail }
     }
 }
 
@@ -115,7 +146,9 @@ impl Resampler for Pair {
     }
     fn max_output(&self, input_len: usize) -> usize {
         let piece = |n: usize| self.second.max_output(self.first.max_output(n));
-        input_len / PIECE * piece(PIECE) + piece(input_len % PIECE)
+        // SOURCE: own | avoid descending twice into every exact block of a repeated cascade
+        let whole = if input_len < PIECE { 0 } else { input_len / PIECE * piece(PIECE) };
+        if input_len.is_multiple_of(PIECE) { whole } else { whole + piece(input_len % PIECE) }
     }
     fn delay(&self) -> f64 {
         self.first.delay() * self.growth + self.second.delay()
@@ -135,9 +168,9 @@ struct Section {
 /// -600 dB. A state below it is set to zero, so that it never becomes denormal, which is slow.
 // SOURCE: own | 420 dB below the last bit of a 32-bit word
 const TINY: f64 = 1e-30;
-/// Larger input, +120 dB over full scale, is held here; no music comes near.
-// SOURCE: own | the stages amplify by less than 1e10, so nothing can overflow
-const LIMIT: f64 = 1e6;
+/// Ignore samples outside the audio range, as the convolver does.
+// SOURCE: own | docs/dsp/cascade-notes.md "Broken samples", same thresholds as dsp-convolver
+const AUDIO: std::ops::RangeInclusive<f64> = 1e-100..=1e12;
 
 impl Section {
     /// Bilinear transform s = (1 - 1/z) / (1 + 1/z) of a pole pair and a zero pair, with a gain of 1 at DC.
@@ -177,6 +210,7 @@ pub struct Feedback {
     sections: Vec<Section>,
     /// Going down: the next sample is dropped.
     skip: bool,
+    started: bool,
     /// Input samples until the response has died away.
     tail: usize,
     delay: f64,
@@ -200,7 +234,7 @@ impl Feedback {
         }
         sections.iter_mut().for_each(|s| s.memory = [0.0; 2]);
         let (tail, delay) = if rising { (last.div_ceil(2), high_rate_delay) } else { (last, high_rate_delay / 2.0) };
-        Feedback { rising, sections, skip: false, tail, delay }
+        Feedback { rising, sections, skip: false, started: false, tail, delay }
     }
 
     /// Distance of every pole pair from the origin, in the order of the sections. Stable means below 1.
@@ -229,16 +263,21 @@ impl Feedback {
 
 impl Resampler for Feedback {
     fn process(&mut self, input: &[f64], output: &mut Vec<f64>) {
-        // NaN becomes 0, infinity the limit.
-        input.iter().for_each(|&x| self.take(if x.is_nan() { 0.0 } else { x.clamp(-LIMIT, LIMIT) }, output));
+        self.started |= !input.is_empty();
+        // SOURCE: own | docs/dsp/cascade-notes.md "Broken samples"
+        input.iter().for_each(|&x| self.take(if AUDIO.contains(&x.abs()) { x } else { 0.0 }, output));
     }
     fn flush(&mut self, output: &mut Vec<f64>) {
-        (0..self.tail).for_each(|_| self.take(0.0, output));
+        // SOURCE: own | an empty stream has no tail, including after a second flush
+        if self.started {
+            (0..self.tail).for_each(|_| self.take(0.0, output));
+        }
         self.reset();
     }
     fn reset(&mut self) {
         self.sections.iter_mut().for_each(|s| s.memory = [0.0; 2]);
         self.skip = false;
+        self.started = false;
     }
     fn max_output(&self, input_len: usize) -> usize {
         if self.rising { 2 * input_len } else { input_len.div_ceil(2) }

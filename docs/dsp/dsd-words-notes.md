@@ -125,20 +125,20 @@ A tone of +3 dBFS in `seven-pulse` [earlier]: without a ladder 15,642 restarts a
 | `seven-swing-deep` | −165.4 | −169.1 | −170.9 | −159.5 |
 
 But less dither brings idle tones: `seven-pulse` with 0.75 has a line 15 dB above the noise next to it, with 1 only 2 dB. So the full step stays. `seven-swing-deep` is the exception: with full dither it already runs on calmer loops at 0 dBFS, which also spoils the cure of late edges (−112 instead of −137 dB).
-The two-bit ones cannot afford a full step: the noise at 0 dBFS would rise from −170 to −152 dB [earlier]. Half a step is the balance, 0.3 for `steady`, which holds its edges best with that.
+At high levels the two-bit ones cannot afford a full step. The noise at 0 dBFS would rise from −170 to −152 dB [earlier]. Half a step is the balance, 0.3 for `steady`, which holds its edges best with that.
 
-Idle lines, the highest of eight steady inputs, above the noise next to them in bins of 40 to 60 Hz; noise alone gives up to 1.9 dB [measured]:
+Idle lines [measured], the two-bit ones at DSD512, the others at DSD1024. Highest of eight steady inputs above the neighbouring noise in bins of 40 to 60 Hz. Noise alone gives up to 1.9 dB.
 
 | | dB | | dB |
 | --- | --- | --- | --- |
-| `seven-double` | 24.5 | `seven-swing` | 1.6 |
+| `seven-double` | 2.6 | `seven-swing` | 1.6 |
 | `seven-double-deep` | 1.9 | `seven-swing-deep` | 2.3 |
-| `seven-steady` | 30.3 | `five-pulse` | 4.4 |
+| `seven-steady` | 7.6 | `five-pulse` | 4.4 |
 | `seven-steady-deep` | 5.8 | `seven-pulse` | 2.1 |
 | `five-swing` | 1.8 | `five-edge` | 2.1 |
 | `five-swing-deep` | 2.1 | `seven-edge` | 1.8 |
 
-The two that stand out are at DSD512, 5.5 kHz, with an input of 1/1024: about −170 dB.
+Those of `seven-steady` and `seven-steady-deep` are at 5.5 kHz, with an input of 1/1024. See [Quiet two-bit words](#quiet-two-bit-words) below.
 
 Tried and left out [earlier]: dither that swaps `01` and `10`, fading the dither in overload (no benefit), triangular dither (calms the eight-bit loop 2 % of the time at 0 dBFS instead of 0.05 %).
 
@@ -160,3 +160,24 @@ Tried and left out [earlier]: dither that swaps `01` and `10`, fading the dither
 
 - **Plain one-bit loops** were written to compare with; the ones we keep are in [dsd-compensated.md](dsd-compensated.md).
 - **Looking ahead** over several words was not tried.
+
+## Quiet two-bit words
+
+| DSD512; dither at rest 0.5 step (`double`) or 0.3 (`steady`) / a whole step, as it is | Local peak at an input of 1/1024, dB above median | Audio band at that input, dBFS | Audio band in silence, dBFS |
+| --- | --- | --- | --- |
+| `seven-double` | 17.9 / 2.5 | −169.1 / −171.0 | −173.2 / −171.3 |
+| `seven-steady` | 18.0 / 3.6 | −162.6 / −168.4 | −170.9 / −168.6 |
+
+The DC sum increases by 1/2048 per word, less an integer. Its fractional part therefore repeats every 2,048 words. That predicts a possible line at 5,512.5 Hz, precisely where it was found. At DSD256 it moves down an octave. These readings use 32 spectra of 131,072 bits, sine-to-the-eighth window, median of the 13 bins around each bin including itself. In `seven-steady` the 5,512.5 Hz bin is at −186.3 dBFS with the whole step, at −167.7 without. In `seven-double` the highest relative peak moved to another frequency. The test `small_constant_does_not_make_a_strong_line` checks the predicted frequency against both sides.
+
+A two-level decision has no middle. A two-bit word has one. There is room to dither the middle of this three-level decision more heavily at low levels. On `seven-double`, widths of 0.7, 0.8, 0.9 and 1 step left peaks of 12, 8, 5 and 2 dB over the local noise on the same input in a shorter run of 16 spectra. On a 0 dBFS sine a whole step cost about 16 dB of audio noise. So the two wide shapes take a whole step only at low levels. The deep shapes had much smaller peaks and keep 0.5 and 0.3 of a step.
+
+Level alone is a poor test. At −60 dBFS on a 997 Hz tone the full step missed the 50 kHz noise limit of the two-bit test by 0.29 dB. Narrowing the width to 0.8 step left a line nearly 7 dB above the local floor on the steady input and still gave more noise around 100 and 200 kHz on the tone.
+
+**Drift.** If the modulation changes by r per byte, over B bytes the four words per byte add about 4rB²/2 of a turn to the DC sum above what a steady level would give. For B = 2,048 a half turn gives r = 2 to the power −24. Beyond that a line will already be spreading. We use the last sample of successive bytes to estimate the change. This simple test can miss faster motion repeating every byte.
+
+One byte entirely below 1/256 modulation (1/128 input, −42.1 dBFS) with less than this change increases the share of the extra dither by 1/2048 up to one. Any louder or faster byte removes it immediately. This leaves room for inputs up to twice 1/256 and leaves the width unchanged at 0.0137 input, where the peak was already under 2 dB. The rise takes four periods of the 5,512.5 Hz line, or about 0.73 ms at DSD512. Starting in silence gives full width immediately. Neither the detector nor the generator restarts at caller block boundaries. No independence of quantisation error is assumed.
+
+## Small inputs
+
+Magnitudes below 2 to the power −256 are treated as silence before scaling. The same exponent cutoff as in [the following loops](dsd-follow-notes.md#small-inputs) keeps multiplication by the small Fourier weights out of subnormal arithmetic. A steady input of 10 to the power −310 took 71 to 141 ns per bit on a shared x86 machine with these writers and no cutoff. With the cutoff it costs about as much as silence.

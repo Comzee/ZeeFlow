@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! Two upsampling filters for recordings whose converter folded sound back at the edge of the band: they close before the
-//! fault, over about 3 kHz. A third of the kind, with a Gaussian edge, is `bell-clean` in `dsp-gauss`.
+//! Five upsampling filters for recordings whose converter folded sound back at the edge of the band: they close before the
+//! fault, over about 3 kHz.
 //!
 //! A file that was upsampled before has its fault at the old edge. [`CleanEdge::for_edge`] moves the filter there; the scan
 //! tells where ([`crate::scan::Report::incident_edge_hz`]).
@@ -22,21 +22,67 @@ const TIGHT: f64 = 22.0;
 const MOST: usize = 4_000_000;
 
 #[derive(Clone, Copy, Debug)]
+enum Window {
+    Kaiser(f64),
+    Bell,
+    Wide,
+    Steep,
+}
+
+impl Window {
+    // SOURCE: own | docs/dsp/source-care-notes.md "Three measured falls". Symmetric edges, in units of the original rate.
+    fn centre(high: bool) -> f64 {
+        if high { 0.3625 } else { 0.44 }
+    }
+
+    // SOURCE: public | Sautium, HQPlayer atlas v1, 2026, https://sautium.net/hqplayer/concepts/aclean-filters/ (CC BY 4.0)
+    // SOURCE: own | docs/dsp/source-care-notes.md "Three measured falls". Gaussian quantile fit and polynomial Kaiser fits.
+    fn value(self, t: f64, high: bool) -> f64 {
+        if matches!(self, Self::Bell) {
+            let sigma = if high { 2.26123 / 88.2 } else { 0.56082 / 44.1 };
+            return (-0.5 * (std::f64::consts::TAU * t * sigma).powi(2)).exp();
+        }
+        let radius = if high { LOW.2 * 2.0 / 4.024 } else { LOW.2 };
+        let u = t / radius;
+        if u > 1.0 { return 0.0; }
+        let x = 10.0 * u * u;
+        if matches!(self, Self::Wide) {
+            kaiser(u, 28.0) * (1.0 - x * (0.95333162 + x * (0.01696604 + x * 0.00141390)))
+        } else {
+            kaiser(u, 23.625) * (1.0 + x * (0.02649632 + x * 0.00199420))
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct CleanEdge {
     name: &'static str,
-    beta: f64,
+    window: Window,
     edge_hz: Option<f64>,
 }
 
 impl CleanEdge {
     /// Untouched to 18.3 kHz with a CD, -48 dB at 20.6 kHz.
     pub const fn round() -> Self {
-        CleanEdge { name: "clean-edge-round", beta: ROUND, edge_hz: None }
+        CleanEdge { name: "clean-edge-round", window: Window::Kaiser(ROUND), edge_hz: None }
     }
     /// Untouched to 18.4 kHz, -64 dB at 20.6 kHz.
     pub const fn tight() -> Self {
-        CleanEdge { name: "clean-edge-tight", beta: TIGHT, edge_hz: None }
+        CleanEdge { name: "clean-edge-tight", window: Window::Kaiser(TIGHT), edge_hz: None }
     }
+    /// Smoothest tail, 0.1 dB down near 18.13 kHz at CD rate.
+    pub const fn bell() -> Self {
+        CleanEdge { name: "clean-edge-bell", window: Window::Bell, edge_hz: None }
+    }
+    /// Shortest ringing above -60 dB, a longer quiet tail.
+    pub const fn wide() -> Self {
+        CleanEdge { name: "clean-edge-wide", window: Window::Wide, edge_hz: None }
+    }
+    /// Keeps the most treble of the three measured falls.
+    pub const fn steep() -> Self {
+        CleanEdge { name: "clean-edge-steep", window: Window::Steep, edge_hz: None }
+    }
+
     /// For an upsampled file: `edge_hz` is half the rate it came from.
     pub fn for_edge(self, edge_hz: f64) -> Self {
         CleanEdge { edge_hz: Some(edge_hz), ..self }
@@ -79,7 +125,15 @@ impl FirDesign for CleanEdge {
         }
         let cut = middle * old / unit / grid;
         // The Bessel function costs time and the taps are symmetrical: half of them are computed.
-        let side: Vec<f64> = (0..=half).map(|i| sinc(2.0 * cut * i as f64) * kaiser(i as f64 / half as f64, self.beta)).collect();
+        // SOURCE: common | windowed sinc, with t in samples at the original rate
+        let high = old >= HIGH.0;
+        let side: Vec<f64> = (0..=half).map(|i| match self.window {
+            Window::Kaiser(beta) => sinc(2.0 * cut * i as f64) * kaiser(i as f64 / half as f64, beta),
+            window => {
+                let t = i as f64 * old / grid;
+                sinc(2.0 * Window::centre(high) * t) * window.value(t, high)
+            }
+        }).collect();
         let mut taps: Vec<f64> = side[1..].iter().rev().chain(&side).copied().collect();
         let sum = side[0] + 2.0 * side[1..].iter().rev().sum::<f64>();
         taps.iter_mut().for_each(|t| *t *= up as f64 / sum);

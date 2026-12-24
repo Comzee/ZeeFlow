@@ -101,6 +101,21 @@ fn gain_is_found_between_the_bins() {
     assert!((g.peak_db - 7.0).abs() < 0.001 && (g.peak_hz - 1234.5).abs() < 2.0 && g.bound_db > g.peak_db);
 }
 
+/// Two filters in one are the convolution of both, also where they have one tap each.
+#[test]
+fn joined_filters_are_their_convolution() {
+    let taps = |n: usize| (0..n).map(|i| ((i * i * 7 + 3) % 101) as f64 / 101.0 - 0.4).collect::<Vec<_>>();
+    for (a, b) in [(1, 1), (1, 2), (2, 1), (3, 5), (64, 65), (700, 325)] {
+        let (x, y) = (Ir { rate: 48_000, taps: taps(a), lead: 0 }, Ir { rate: 48_000, taps: taps(b), lead: 0 });
+        let both = x.join(&y).taps;
+        assert_eq!(both.len(), a + b - 1);
+        for (n, t) in both.iter().enumerate() {
+            let want: f64 = (0..=n).filter(|i| *i < a && n - i < b).map(|i| x.taps[i] * y.taps[n - i]).sum();
+            assert!((t - want).abs() < 1e-13 * (a * b) as f64, "{a} and {b} taps, tap {n}: {t} {want}");
+        }
+    }
+}
+
 #[test]
 fn wav_files_of_every_kind_are_read() {
     let file = |head: &[u8; 4], tag: u16, bits: u16, extensible: bool, data: &[u8]| {

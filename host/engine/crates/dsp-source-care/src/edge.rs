@@ -190,7 +190,11 @@ impl EdgeCounter {
 
     /// Watches only the given edges, Hz.
     pub fn with_edges(rate: u32, edges: &[f64]) -> Self {
-        let watches: Vec<Watch> = edges.iter().map(|&e| Watch::new(rate, e)).collect();
+        // SOURCE: own | docs/dsp/source-care-notes.md "Counter inputs". Bound the filter length and ensure a positive hop.
+        let nyquist = rate as f64 / 2.0;
+        let watches: Vec<Watch> = edges.iter().copied().filter(|&e| {
+            e > 0.0 && e <= nyquist && e >= nyquist / 2048.0
+        }).map(|e| Watch::new(rate, e)).collect();
         let span = watches.iter().map(|w| w.len).max().unwrap_or(1);
         EdgeCounter { watches, ring: vec![0.0; 2 * span], span, clock: 0 }
     }

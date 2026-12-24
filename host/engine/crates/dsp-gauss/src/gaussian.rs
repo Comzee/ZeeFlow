@@ -40,18 +40,6 @@ impl Bell {
         1.0 / (PI * self.sigma)
     }
 
-    /// The filter whose cut lies `z` edge widths below Nyquist, so that it is down to the level `Phi(-z)` there.
-    // SOURCE: own | docs/dsp/gauss.md "How it works"
-    pub const fn below_nyquist(z: f64, sigma: f64) -> Bell {
-        Bell { cut: NYQUIST - (z / (PI * sigma) * NYQUIST as f64 + 0.5) as u32, sigma }
-    }
-
-    /// The gentlest filter with this cut that is `z` edge widths down at Nyquist, that is at the level `Phi(-z)`.
-    // SOURCE: own | docs/dsp/gauss.md "How it works"
-    pub const fn with_cut(cut: u32, z: f64) -> Bell {
-        Bell { cut, sigma: z / (PI * ((NYQUIST - cut) as f64 / NYQUIST as f64)) }
-    }
-
     /// The response at `x` Nyquists, from the formula and not from the taps.
     // SOURCE: common | convolution theorem: box * Gaussian = difference of two normal distribution functions
     pub fn response(&self, x: f64) -> f64 {
@@ -89,7 +77,7 @@ pub fn normal_tail(z: f64) -> f64 {
     if z < 0.0 {
         return 1.0 - normal_tail(-z);
     }
-    let density = (-0.5 * z * z).exp() / (2.0 * PI).sqrt();
+    let density = exp_neg((0.5 * z * z).min(700.0)) / (2.0 * PI).sqrt();
     if z < 2.5 {
         let (mut term, mut sum, mut k) = (z, z, 1.0);
         while term > 1e-18 {

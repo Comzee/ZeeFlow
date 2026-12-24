@@ -38,18 +38,11 @@ and closed 100 Hz before Nyquist.
 
 ### What they cost
 
-One channel; share of one core, and what one channel holds and waits for. Channels are independent, so each can have its own core.
+At 705.6 kHz from a CD, one channel used 0.4 % of an i9-12900K core for `flattop-short`, 1.1 % for `flattop-fixed` and 1.2 to 1.3 % for the other three. These are single-stage measurements with the [convolver](convolver.md). At that rate the short filter needs about 9 MB for one channel and the others 29 MB. A pair of channels shares the tables.
 
-| Name | 176.4 kHz | 705.6 kHz | DSD256 | Memory at 705.6 kHz / DSD256 | To start | Music held back |
-| --- | --- | --- | --- | --- | --- | --- |
-| **`flattop-short`** | 0.1 % | 0.4 % | 1.6 % | 9 / 10 MB | 5 ms | 46 ms |
-| `flattop-fixed` | 0.4 % | 1.1 % | 19 % | 29 / 139 MB | 40 to 120 ms | 3 s, 0.74 s, 46 ms at the three rates |
-| `flattop-long`, `gauss-` | 0.2 % | 1.2 to 1.3 % | 2.6 to 2.9 % | 29 / 38 MB | 40 ms | 0.74 s |
+For high output rates the player computes the edges and lengths at the final rate, then uses [two stages](long-sinc-notes.md#sampling-the-prototype). At 48 kHz to 98.304 MHz, the fixed filter stores 8,192 taps in the first stage and 5,888 in the second. Its single-stage design still has 1,048,576 taps. The time in the music and the width of the edge follow that full design.
 
-All measured on one core of an i9-12900K that was busy with other work, best of several runs, with [our convolver](convolver.md); print them with `cargo run --release -p dsp-fir-tools --example options -- cost`. Memory is for one channel alone; the program prints the share of each of two channels, which is lower, because they share the tables. Not measured on a small ARM board or an old PC. "Music held back" is also the wait after pressing play or skipping.
-
-Above 16 times the source rate all but `flattop-fixed` run in [two stages](edge-sinc.md#two-stages): the filter itself to 16x, then a short one. In one piece `flattop-long` needed 877 MB, 1.4 s to start and 32 % of a core for an output that differs by −243 dB.
-`flattop-fixed` stays in one piece, because its length depends on the final rate.
+The wait to hear the first sound includes a transform block and half the filter. The player keeps the ringing between stages and removes the delay at the end. A track beginning with a click then gives the same first samples as a click after silence, to rounding accuracy.
 
 **Headroom.** Loud, clipped music comes out 3.4 to 3.8 dB higher, as with every linear filter here; a jump overshoots by 13 to 14 %.
 
@@ -128,11 +121,6 @@ misses 6 of 16 published times, by up to 551 ms; read this way, none.
 | How the figures are defined | [method page of the Sautium atlas](https://sautium.net/hqplayer/atlas/method/); its figures are used under CC BY 4.0 |
 
 They do the same job as HQPlayer's publicly documented sinc-S, sinc-M, sinc-Mx, sinc-MG and sinc-MGa, in the order of the first table. How that program does it is not published; this is our own design, checked against public measurements of its output.
-
-## Two versions, one table
-
-There were two versions of these filters, with the same windows, widths, edges and lengths; the tables differ by at most 7·10⁻¹⁶ of the peak. One is here: the one with its own sine and exponential, which gives the same bits on every machine, any single tap on
-demand, and 1:1. The [notes](long-sinc-notes.md) compare them.
 
 ## What is not known
 

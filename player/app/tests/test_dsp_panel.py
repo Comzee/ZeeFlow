@@ -3,6 +3,7 @@
 why, and a cost nobody measured is not shown as a number. Runs under node, skipped without it."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -100,3 +101,24 @@ def test_shaper_and_modulator_follow_the_format(tmp_path):
     picks = "[{}, {format: 'one-bit'}, {format: 'unknown'}]"
     body = f"[d.idleKind([k], {{}}), ...{picks}.map(p => d.idleKind([{f}], p))]"
     assert run_node(tmp_path, body) == [None, "modulator", "shaper", "modulator"]
+
+
+def test_nothing_is_idle_when_the_music_decides(tmp_path):
+    options = [option("follow", rates_hz=[705600, 768000]), option("dsd256", rates_hz=[11289600])]
+    f = json.dumps({"kind": "format", "chosen": "follow", "options": options})
+    body = f"[{{}}, {{format: 'dsd256'}}].map(p => d.idleKind([{f}], p))"
+    assert run_node(tmp_path, body) == [None, "shaper"]
+
+
+def test_every_kind_of_the_control_api_has_a_heading(tmp_path):
+    spec = (CORE.parents[4] / "control-api.openapi.yaml").read_text(encoding="utf-8")
+    enum = re.search(r"DspKind:\n\s+enum: \[(.+)\]", spec)
+    assert enum
+    kinds = enum[1].split(", ")
+    assert "rate" in kinds
+    for kind in kinds:
+        data = {"kind": kind, "chosen": "a", "options": [option("a")]}
+        html = run_node(tmp_path, f"d.kindHtml({json.dumps(data)}, 'a', false)")
+        title = re.search(r'<span class="dsp-kind">([^<]*)<', html)
+        assert title
+        assert title[1] != kind

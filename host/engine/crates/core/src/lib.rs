@@ -19,6 +19,8 @@
 mod audio;
 mod chain;
 mod choice;
+mod design;
+mod line;
 mod ring;
 mod shared;
 pub mod speed;
@@ -43,6 +45,15 @@ pub const HIGHEST_RATE_HZ: u32 = 768_000;
 /// The name in the config for "no part here".
 pub const NONE: &str = "none";
 
+/// PCM beside DSD that is not touched.
+// SOURCE: public | Signalyst, HQPlayer Desktop User Manual 6.3.0 (2026), p. 9, https://signalyst.com/hqplayer-desktop/
+const DIRECT_DB: f32 = -3.0;
+
+/// The filters for DSD inside FLAC to begin with.
+// SOURCE: own | docs/dsp/from-dsd.md, the pair for everything; docs/dsp/dsd-to-dsd.md, the noise filter and the width to start with
+pub const DSD_TO_PCM: &str = "dsd-matched";
+pub const DSD_TO_DSD: &str = "dsd-dsd-matched";
+
 const TOO_LONG: &str = "the list is longer than max_queue_items";
 
 /// One output: where it is and what is done to its music.
@@ -52,8 +63,12 @@ pub struct OutputConfig {
     pub id: String,
     /// `zeeflow:<IPv4>:<port>[?pace=<bytes/s>]`.
     pub endpoint: String,
-    /// The highest rate its DAC takes. Nothing above it is ever sent; a source above it is refused.
+    /// The highest rate its DAC takes. Nothing above it is ever sent; a source above it is converted down, if its filter can do that.
     pub max_rate_hz: u32,
+    /// The rates its DAC takes, when some up to the highest are missing. Empty: all of both families.
+    pub rates_hz: Vec<u32>,
+    /// Which of the rates that fit is sent, by its id for the listener. `None`: `own-family`.
+    pub rate: Option<String>,
     /// The DAC's word length, 16 to 32.
     pub bits: u32,
     /// Names from the registry, or [`NONE`]: the choice until the listener makes another. With a filter, music goes out at the
@@ -63,13 +78,27 @@ pub struct OutputConfig {
     pub dither: String,
     /// In this order, after the volume.
     pub processes: Vec<String>,
+    /// In this order, ahead of the filter: at the music's own rate, before the volume.
+    pub source_processes: Vec<String>,
     /// `None`: the DAC takes no DSD.
     pub dsd: Option<DsdOutput>,
+    /// Look for DSD inside FLAC files (DoP) of 24 bits and 176.4 or 192 kHz. Otherwise such a file is PCM like any other.
+    pub dop_input: bool,
+    /// The filter that makes PCM of such a file, by its name in `dsp_from_dsd`, and the one that makes DSD of another rate, by its name in
+    /// `dsp_dsd_to_dsd`: [`DSD_TO_PCM`] and [`DSD_TO_DSD`] to begin with.
+    pub dsd_to_pcm: String,
+    pub dsd_to_dsd: String,
     /// The format to begin with, by its id for the listener ("pcm384", "source", "dsd256"). `None`: the highest PCM.
     pub format: Option<String>,
     pub limits: OutputLimits,
     /// The target takes the whole track into its memory first (`protocol/design.md`).
     pub preload: bool,
+    /// Takes so many dB off PCM, where a DAC plays PCM louder than DSD: 0 or below.
+    pub pcm_trim_db: f32,
+    /// Silence at the start of every stream, for a DAC that is mute until it has found the rate: up to 5000.
+    pub start_silence_ms: u32,
+    /// In a pause the DSP rests and a fixed pattern goes out. Otherwise it makes silence like music.
+    pub quick_pause: bool,
 }
 
 /// What a DAC takes of DSD.
@@ -79,8 +108,13 @@ pub struct DsdOutput {
     pub wire: engine_sender::Format,
     /// 64 to 1024, for DSD64 to DSD1024.
     pub highest: u32,
+    /// It takes multiples of 48 kHz too. Most DACs take DSD at multiples of 44.1 kHz only.
+    pub both_families: bool,
     /// The name of the modulator, until the listener chooses another.
     pub modulator: String,
+    /// DSD that comes inside FLAC goes out bit for bit, at its own rate: no volume, no fade, no process. Needs `dop_input`, and limits that fix the
+    /// volume of PCM at -3 dB: the level is the business of a control behind the DAC.
+    pub direct: bool,
 }
 
 /// What the engine is made from.
@@ -125,6 +159,15 @@ fn parts_of(registry: &Registry, o: &OutputConfig) -> Result<Arc<Parts>, String>
     if !(44_100..=HIGHEST_RATE_HZ).contains(&o.max_rate_hz) {
         return Err(at(format!("the highest rate is {} Hz; it can be 44100 to {HIGHEST_RATE_HZ}", o.max_rate_hz)));
     }
+    if let Some(hz) = o.rates_hz.iter().find(|hz| !choice::multiples().any(|r| r == **hz)) {
+        return Err(at(format!("a DAC rate of {hz} Hz: it can be 44100 or 48000 times 1, 2, 4, 8 or 16")));
+    }
+    if !(-20.0..=0.0).contains(&o.pcm_trim_db) || o.start_silence_ms > 5000 {
+        return Err(at("PCM can be trimmed by 0 to -20 dB, and the silence at the start last up to 5000 ms".into()));
+    }
+    if o.dsd.as_ref().is_some_and(|d| d.direct) && !(o.dop_input && [o.limits.min_db(), o.limits.max_db()] == [DIRECT_DB; 2]) {
+        return Err(at(format!("DSD passes untouched (direct_dsd) only with dop_input, and with the lowest and the highest volume at {DIRECT_DB} dB: use a volume control behind the DAC")));
+    }
     Parts::new(registry, o, Choice::of(o).map_err(at)?).map(Arc::new).map_err(at)
 }
 
@@ -149,6 +192,8 @@ impl CoreEngine {
             ahead: AtomicU64::new(0),
             heard: AtomicU64::new(0),
             cut: AtomicBool::new(false),
+            leaving: AtomicU32::new(shared::leaving::NO),
+            fade_words: AtomicU32::new(0),
             model: Mutex::new(Model {
                 cmds: VecDeque::new(),
                 issued: 0,
@@ -169,6 +214,7 @@ impl CoreEngine {
                 begun_s: 0.0,
                 parts,
                 playing: None,
+                apply_now: false,
                 profile: 0,
                 target_db: level,
                 made_db: None,
@@ -275,6 +321,11 @@ impl CoreEngine {
     /// Everything that plays or loads is given up, now: the epoch moves on (work of the old one is dropped wherever it
     /// is), the stream ends, the ring is emptied. Returns the new epoch, and the first frame that did not go out.
     fn silence(&self) -> (u64, Option<shared::Heard>) {
+        if lock(&self.sh.model).state == Transport::Playing {
+            if let Some(e) = lock(&self.sh.endpoint).as_ref() {
+                e.fade_out(&self.sh);
+            }
+        }
         let epoch = {
             let mut m = lock(&self.sh.model);
             self.sh.follow(&mut m);
@@ -643,7 +694,7 @@ impl Engine for CoreEngine {
         let now = lock(&self.sh.model).parts[output.index()].clone();
         let new = choice::change(&self.registry, &self.host(), o, &now.choice, choose)?;
         let mut m = lock(&self.sh.model);
-        let differs = |m: &Model| m.tracks.first().is_some_and(|t| m.playing.as_ref().is_some_and(|p| p.choice.at(t.format.rate_hz) != new.choice.at(t.format.rate_hz)));
+        let differs = |m: &Model| m.tracks.first().is_some_and(|t| m.playing.as_ref().is_some_and(|p| !p.same_for(&new, t.music())));
         if when == Apply::Now && m.profile == output.index() && matches!(m.far, Some(Far::PlaysUntil(_))) && differs(&m) {
             return Err(EngineError::OutOfReach(NO_SWITCH));
         }
@@ -654,6 +705,15 @@ impl Engine for CoreEngine {
         self.sh.follow(&mut m);
         // A play whose chain is not made yet takes the new choice by itself.
         if !m.outdated() {
+            return Ok(());
+        }
+        // The stream can go on when nothing behind the filter and the dither changes. The worker reads the last of the tracks.
+        let stream = |p: &Parts, m: &Model| m.tracks.last().and_then(|t| p.stream_for(t.music()));
+        let goes_on = matches!(m.state, Transport::Playing | Transport::Paused) && m.far.is_none() && !m.marked;
+        if goes_on && m.playing.as_ref().is_some_and(|p| stream(p, &m).is_some_and(|s| Some(s) == stream(&m.parts[m.profile], &m))) {
+            m.apply_now = true;
+            drop(m);
+            self.sh.wake();
             return Ok(());
         }
         let Some(id) = m.current else { return Ok(()) };

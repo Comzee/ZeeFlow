@@ -81,6 +81,7 @@ struct Channel {
     pile: PileUp,
     square: f64,
     sum: f64,
+    squares: Vec<f64>,
     window_square: f64,
     window_fill: usize,
     peak_window: f64,
@@ -102,6 +103,8 @@ const WORDS: [Option<u32>; 5] = [Some(16), Some(20), Some(24), Some(32), None];
 
 impl Scan {
     pub fn new(rate: u32, channels: usize) -> Self {
+        // SOURCE: own | docs/dsp/source-care-notes.md "Meter boundaries". One sliding 50 ms window per channel.
+        let window = (rate as usize / 20).max(1);
         let channel = || Channel {
             true_peak: TruePeak::new(),
             edge: EdgeCounter::new(rate),
@@ -109,6 +112,7 @@ impl Scan {
             pile: PileUp::new(rate),
             square: 0.0,
             sum: 0.0,
+            squares: vec![0.0; window],
             window_square: 0.0,
             window_fill: 0,
             peak_window: 0.0,
@@ -119,7 +123,7 @@ impl Scan {
             loudness: Loudness::new(rate, &Loudness::weights(channels)),
             spectrum: LongSpectrum::new(rate, channels),
             // "true peak RMS" read as the loudest 50 ms. SOURCE: own | docs/dsp/source-care-notes.md "Levels and displays"
-            window: (rate / 20) as usize,
+            window,
             frames: 0,
             word: 0,
             bad: 0,
@@ -144,14 +148,32 @@ impl Scan {
                 }
                 c.square += v * v;
                 c.sum += v;
+                // SOURCE: own | docs/dsp/source-care-notes.md "Meter boundaries". Sum two disjoint prefixes, no subtraction.
+                c.squares[c.window_fill] = v * v;
                 c.window_square += v * v;
                 c.window_fill += 1;
+                let rest = c.squares.get(c.window_fill).copied().unwrap_or(0.0);
+                c.peak_window = c.peak_window.max(c.window_square + rest);
                 if c.window_fill == self.window {
-                    c.peak_window = c.peak_window.max(c.window_square / self.window as f64);
+                    let mut suffix = 0.0;
+                    for v in c.squares.iter_mut().rev() {
+                        suffix += *v;
+                        *v = suffix;
+                    }
                     (c.window_fill, c.window_square) = (0, 0.0);
                 }
             }
         }
+    }
+
+    /// Per-channel indications summed at the busiest edge. Two identical channels
+    /// each contribute a count. The report keeps the busiest single-channel count.
+    // SOURCE: own | docs/dsp/source-care-notes.md "Counter inputs". Two ways to count simultaneous occasions.
+    pub fn channel_incidents(&self) -> u64 {
+        let Some(first) = self.channels.first() else { return 0 };
+        first.edge.counts().enumerate().map(|(i, _)| {
+            self.channels.iter().filter_map(|c| c.edge.counts().nth(i)).map(|(_, n)| n).sum()
+        }).max().unwrap_or(0)
     }
 
     pub fn finish(mut self) -> (Report, Loudness) {
@@ -177,7 +199,7 @@ impl Scan {
             true_peak_db: db(most(&|c| c.true_peak.peak())),
             sample_peak_db: db(most(&|c| c.true_peak.sample_peak())),
             rms_db: db_power(most(&|c| c.square) / n),
-            peak_rms_db: db_power(most(&|c| c.peak_window)),
+            peak_rms_db: db_power(most(&|c| c.peak_window) / n.min(self.window as f64)),
             integrated_lufs: self.loudness.integrated(),
             range_lu: self.loudness.range(),
             max_momentary_lufs: self.loudness.max_momentary(),

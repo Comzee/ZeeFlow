@@ -6,9 +6,9 @@
 //! there. `open` is flat to 19.9 kHz from 44.1 kHz sources. A listener on the source compares the top tenth of the band with
 //! the band below it. A spectrum that runs level into Nyquist must have gone on above it, and that part was folded: clean.
 //! One that has died away before Nyquist has nothing folded worth removing, and there the clean filter would only take
-//! treble away: open. The output is `clean + g (open - clean)`; the two never differ in delay, and nothing below the clean
+//! treble away: open, if there is sound lower down too. Treble on its own says nothing about the slope of a recording: clean. The output is `clean + g (open - clean)`; the two never differ in delay, and nothing below the clean
 //! filter's fall changes. The channels of a recording always share one opening, the lowest that any of them asks for.
-// SOURCE: own | docs/dsp/plateau.md, "The filters that listen"; the figures behind every constant: design/adaptive.py
+// SOURCE: own | docs/dsp/plateau.md, "The filters that listen"; the figures behind the constants: design/adaptive.py
 // SOURCE: own | fading between two filters of equal phase disturbs only the band where they differ:
 // docs/research/dsp/13-frontier-optimal-reconstruction/adaptive-and-time-varying-reconstruction.md sections 2 and 3
 
@@ -17,7 +17,8 @@ use dsp_api::{Fir, Resampler};
 use dsp_fir_tools::exact::exp_neg;
 use dsp_fir_tools::wide::{sin_pi, sinc};
 use dsp_fir_tools::window::Window;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::{Acquire, Relaxed, Release}};
+use std::sync::{Arc, OnceLock};
 
 /// The open filter reaches its full depth at this share of the source's Nyquist frequency, so that content up to 0.92 of it
 /// leaves no image.
@@ -56,6 +57,7 @@ struct Listener {
     next: usize,
     keep: f64,
     levels: (f64, f64),
+    body: (f64, f64),
     raw: Vec<f64>,
     lowest: Vec<f64>,
     ramp: Vec<f64>,
@@ -85,6 +87,7 @@ impl Listener {
             next: 0,
             keep: exp_neg(1.0 / (HOLD_SECONDS * source_hz as f64)),
             levels: (0.0, 0.0),
+            body: (0.0, 0.0),
             raw: vec![0.0; fade],
             lowest: vec![0.0; fade],
             ramp: ramp.iter().map(|w| w / total).collect(),
@@ -93,19 +96,32 @@ impl Listener {
     }
 
     fn hear(&mut self, x: f64) -> f64 {
-        let x = if x.abs() < ABSURD { x } else { 0.0 };
+        // SOURCE: own | match dsp-convolver's accepted input range, including the boundary
+        let x = if (1e-100..=ABSURD).contains(&x.abs()) { x } else { 0.0 };
         self.recent[self.next] = x;
         self.recent[self.next + PROBE] = x;
         self.next = (self.next + 1) % PROBE;
         let recent = &self.recent[self.next..self.next + PROBE];
-        let follow = |level: f64, probe: &[f64; PROBE]| {
-            let x: f64 = probe.iter().zip(recent).map(|(p, x)| p * x).sum();
+        let follow = |level: f64, x: f64| {
             let held = (level * self.keep).max(x * x);
-            if held < 1e-30 { 0.0 } else { held } // no creeping through denormal numbers
+            if held < 1e-30 { 0.0 } else { held }
         };
-        self.levels = (follow(self.levels.0, &self.reference), follow(self.levels.1, &self.top));
+        let read = |probe: &[f64; PROBE]| probe.iter().zip(recent).map(|(p, x)| p * x).sum();
+        self.levels = (follow(self.levels.0, read(&self.reference)), follow(self.levels.1, read(&self.top)));
+        // SOURCE: common | six cascaded two-point averages, magnitude cos^6(omega/2), centred on the probes
+        let m = PROBE / 2;
+        let pair = |k| recent[m - k] + recent[m + k];
+        let low = (pair(3) + 6.0 * pair(2) + 15.0 * pair(1) + 20.0 * recent[m]) / 64.0;
+        self.body = (follow(self.body.0, low), follow(self.body.1, recent[m]));
         let (reference, top) = self.levels;
-        let raw = if reference > QUIET { ((CLEAN_ABOVE * reference - top) / ((CLEAN_ABOVE - OPEN_BELOW) * reference)).clamp(0.0, 1.0) } else { 0.0 };
+        let (bass, full) = self.body;
+        // SOURCE: own | docs/dsp/plateau-notes.md "Isolated treble", require evidence below the edge as well
+        let raw = if reference > QUIET && full > 0.0 && bass > 0.01 * full {
+            let support = ((bass / full - 0.01) / 0.03).min(1.0);
+            support * ((CLEAN_ABOVE * reference - top) / ((CLEAN_ABOVE - OPEN_BELOW) * reference)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         // The lowest value over the fade time, then a smooth mean over the same time: the gain reaches 0 without a step.
         // SOURCE: common | look-ahead gain smoothing of peak limiters
         self.raw[self.at] = raw;
@@ -118,84 +134,117 @@ impl Listener {
     fn reset(&mut self) {
         self.recent.fill(0.0);
         self.levels = (0.0, 0.0);
+        self.body = (0.0, 0.0);
         self.raw.fill(0.0);
         self.lowest.fill(0.0);
         (self.next, self.at) = (0, 0);
     }
 }
 
-/// What one channel's listener has said, for the latest samples of its source.
+/// What one channel's listener has said. Only that channel writes. In a linked call the others read what it said of the call
+/// before, never of the one it may still be hearing.
+// SOURCE: own | docs/dsp/plateau-notes.md "Left and right together"
 pub(crate) struct Said {
-    /// Which piece of music this is about: 1, 2, 3 and so on. All channels count alike, because they start and end together.
-    run: u64,
-    /// Samples heard in this run. Sample n is at n modulo the length, a power of two.
-    heard: u64,
-    openings: Vec<f64>,
+    heard: AtomicU64,
+    /// Rings of openings; `ring` is the one in use. Ring k has room for calls of `block << k` samples. The first is made at the
+    /// start, another when a longer call comes. An outgrown one stays, because another channel may still be reading it.
+    rings: [OnceLock<Box<[AtomicU64]>>; usize::BITS as usize],
+    ring: AtomicUsize,
+    block: usize,
 }
 
-/// One for each channel. All of them follow the lowest opening, so that the stereo image stays where it is.
-pub(crate) type Panel = Arc<Vec<Mutex<Said>>>;
+pub(crate) type Panel = Arc<Vec<Said>>;
 
-fn lock(said: &Mutex<Said>) -> MutexGuard<'_, Said> {
-    said.lock().unwrap_or_else(|broken| broken.into_inner())
-}
-
-/// Longest call that needs no new memory, in source samples. Longer ones work too.
-const CALL: usize = 1 << 15;
+/// The longest linked call that needs no new memory, in source samples. Longer ones work too, and mono needs none for any.
+// SOURCE: own | docs/dsp/plateau-notes.md "Left and right together"
+pub const LINKED_BLOCK: usize = 131_072;
 /// The most source samples a convolver holds back.
 const WAITING: usize = 1 << 16;
+// SOURCE: own | docs/dsp/plateau-notes.md "Moving gain", the cubic also uses three previous decisions
+const HISTORY: usize = WAITING + 3;
+
+/// Openings kept for calls of up to `block` samples: this call, the one before, and what the convolver and the cubic look back.
+fn ring_length(block: usize) -> Option<usize> {
+    let len = block.checked_mul(2)?.checked_add(HISTORY)?;
+    (len <= isize::MAX as usize / size_of::<AtomicU64>()).then_some(len)
+}
+
+fn ring(len: usize) -> Box<[AtomicU64]> {
+    (0..len).map(|_| AtomicU64::new(0)).collect()
+}
+
+impl Said {
+    /// Where opening n is: at n modulo the length.
+    fn openings(&self) -> &[AtomicU64] {
+        self.rings[self.ring.load(Acquire)].get().expect("a ring is made before it is used")
+    }
+
+    /// Makes room for a call of `call` samples: none is lost that another channel may still ask for.
+    fn make_room(&self, call: usize) {
+        let old = self.ring.load(Relaxed);
+        let Some(new) = (old..self.rings.len()).find(|&k| self.block << k >> k == self.block && self.block << k >= call) else { return };
+        if new == old {
+            return;
+        }
+        let (from, heard) = (self.openings(), self.heard.load(Relaxed));
+        let to = self.rings[new].get_or_init(|| ring(ring_length(self.block << new).expect("a call in memory has a ring that fits")));
+        for n in heard.saturating_sub(from.len() as u64)..heard {
+            to[slot(n, to)].store(from[slot(n, from)].load(Relaxed), Relaxed);
+        }
+        self.ring.store(new, Release);
+    }
+}
+
+fn slot(n: u64, ring: &[AtomicU64]) -> usize {
+    // SOURCE: common | reduce before narrowing so 32-bit indices survive long runs
+    (n % ring.len() as u64) as usize
+}
+
+pub(crate) fn panel(channels: usize, block: usize) -> Option<Panel> {
+    let block = if channels == 1 { PIECE } else { block.max(1) };
+    let len = ring_length(block)?;
+    let said = || Said {
+        heard: AtomicU64::new(0),
+        rings: std::array::from_fn(|k| if k == 0 { OnceLock::from(ring(len)) } else { OnceLock::new() }),
+        ring: AtomicUsize::new(0),
+        block,
+    };
+    Some(Arc::new((0..channels).map(|_| said()).collect()))
+}
 
 /// Links the channels: `chain` runs, for one channel each, a [`Fade`] and whatever stages come behind it.
 pub(crate) fn listen(source_hz: u32, fir: &Fir, panel: &Panel, chain: Vec<Box<dyn Resampler>>) -> Vec<Box<dyn Resampler>> {
-    let linked = panel.len() > 1;
-    let make = |(channel, inner)| {
+    let make = |(channel, inner): (usize, Box<dyn Resampler>)| {
         let listener = Listener::new(source_hz, fir.taps.len() / fir.up as usize);
-        let held = Vec::with_capacity(if linked { CALL } else { 0 });
-        Box::new(Listening { listener, panel: panel.clone(), channel, fresh: true, linked, held, news: Vec::with_capacity(CALL), inner }) as Box<dyn Resampler>
+        let held = Vec::with_capacity(if panel.len() > 1 { panel[channel].block } else { 0 });
+        Box::new(Listening { listener, panel: panel.clone(), channel, fresh: true, held, inner }) as Box<dyn Resampler>
     };
     chain.into_iter().enumerate().map(make).collect()
 }
 
-pub(crate) fn panel(channels: usize) -> Panel {
-    let said = || Mutex::new(Said { run: 0, heard: 0, openings: vec![0.0; 2 * CALL + WAITING] });
-    Arc::new((0..channels).map(|_| said()).collect())
-}
-
 /// One channel. It hears a call's music at once and filters it at the next call: by then the other channels, which may run
-/// at the same time on other processors, have heard theirs. So the result does not depend on who is faster, and all channels
-/// give the same number of samples per call. A channel on its own waits for nobody.
+/// at the same time on other processors, have heard theirs. So the result depends neither on who is faster nor on the length of
+/// the calls, and all channels give the same number of samples per call. A channel on its own waits for nobody.
 struct Listening {
     listener: Listener,
     panel: Panel,
     channel: usize,
     /// Nothing heard since the last reset.
     fresh: bool,
-    linked: bool,
     held: Vec<f64>,
-    news: Vec<f64>,
     inner: Box<dyn Resampler>,
 }
 
 impl Listening {
+    // SOURCE: own | docs/dsp/plateau-notes.md "Left and right together"
     fn hear(&mut self, input: &[f64]) {
-        self.news.clear();
-        self.news.extend(input.iter().map(|&x| self.listener.hear(x)));
-        let mut said = lock(&self.panel[self.channel]);
-        if std::mem::take(&mut self.fresh) {
-            (said.run, said.heard) = (said.run + 1, 0);
+        let said = &self.panel[self.channel];
+        said.make_room(input.len());
+        let (openings, first) = (said.openings(), said.heard.load(Relaxed));
+        for (n, &x) in (first..).zip(input) {
+            openings[slot(n, openings)].store(self.listener.hear(x).to_bits(), Relaxed);
         }
-        let need = (2 * input.len() + WAITING).next_power_of_two();
-        if need > said.openings.len() {
-            let (old, heard) = (std::mem::replace(&mut said.openings, vec![0.0; need]), said.heard);
-            for n in heard.saturating_sub(old.len() as u64)..heard {
-                said.openings[n as usize & (need - 1)] = old[n as usize & (old.len() - 1)];
-            }
-        }
-        let (mask, heard) = (said.openings.len() - 1, said.heard as usize);
-        for (n, g) in self.news.iter().enumerate() {
-            said.openings[(heard + n) & mask] = *g;
-        }
-        said.heard += input.len() as u64;
+        said.heard.store(first + input.len() as u64, Release);
     }
 }
 
@@ -204,14 +253,21 @@ impl Resampler for Listening {
         if input.is_empty() {
             return;
         }
-        self.hear(input);
-        if self.linked {
-            self.inner.process(&self.held, output);
-            self.held.clear();
-            self.held.extend_from_slice(input);
-        } else {
-            self.inner.process(input, output);
+        // Leave the previous run visible until every channel has flushed.
+        if std::mem::take(&mut self.fresh) {
+            self.panel[self.channel].heard.store(0, Relaxed);
         }
+        if self.panel.len() == 1 {
+            for piece in input.chunks(PIECE) {
+                self.hear(piece);
+                self.inner.process(piece, output);
+            }
+            return;
+        }
+        self.inner.process(&self.held, output);
+        self.held.clear();
+        self.hear(input);
+        self.held.extend_from_slice(input);
     }
 
     fn flush(&mut self, output: &mut Vec<f64>) {
@@ -244,12 +300,12 @@ pub(crate) struct Fade {
     clean: Box<dyn Resampler>,
     open: Box<dyn Resampler>,
     panel: Panel,
-    channel: usize,
     /// Table steps since the start: output m stands at m * down + lead, source sample n at n * up.
     step: u64,
     lead: u64,
     up: u64,
     down: u64,
+    weights: Vec<[f64; 4]>,
     from_clean: Vec<f64>,
     from_open: Vec<f64>,
     /// The opening for each source sample that the present outputs need.
@@ -258,21 +314,33 @@ pub(crate) struct Fade {
 
 impl Fade {
     /// `clean` and `open` run two filters of the same length and rates, of which `fir` is one.
-    pub fn new(fir: &Fir, clean: Box<dyn Resampler>, open: Box<dyn Resampler>, panel: &Panel, channel: usize) -> Self {
+    pub fn new(fir: &Fir, clean: Box<dyn Resampler>, open: Box<dyn Resampler>, panel: &Panel) -> Self {
         let room = clean.max_output(PIECE + fir.taps.len() / fir.up as usize);
         // An output is made from the source samples up to half a filter length after its own time. The listener's word on the
         // last of them counts. A convolver that leaves the filter's delay in has moved the output by just that.
         let lead = fir.centre - clean.delay() * fir.down as f64;
+        // SOURCE: common | uniform cubic B-spline basis. Four nonnegative weights sum to one.
+        // SOURCE: own | docs/dsp/plateau-notes.md "Moving gain", two samples of extra smoothing delay
+        let weights = (0..fir.up).map(|n| {
+            let t = n as f64 / fir.up as f64;
+            let u = 1.0 - t;
+            [
+                u * u * u / 6.0,
+                (4.0 - 6.0 * t * t + 3.0 * t * t * t) / 6.0,
+                (4.0 - 6.0 * u * u + 3.0 * u * u * u) / 6.0,
+                t * t * t / 6.0,
+            ]
+        }).collect();
         Fade {
+            weights,
             panel: panel.clone(),
-            channel,
             step: 0,
             lead: lead.max(0.0).round() as u64,
             up: fir.up as u64,
             down: fir.down as u64,
             from_clean: Vec::with_capacity(room),
             from_open: Vec::with_capacity(room),
-            openings: Vec::with_capacity(WAITING + PIECE),
+            openings: Vec::with_capacity(HISTORY + PIECE),
             clean,
             open,
         }
@@ -280,18 +348,19 @@ impl Fade {
 
     /// The lowest opening of all channels, from source sample `first` to `last`.
     fn agree(&mut self, first: u64, last: u64) {
-        let run = lock(&self.panel[self.channel]).run;
+        // SOURCE: own | docs/dsp/plateau-notes.md "Left and right together"
         self.openings.clear();
         self.openings.resize((last - first + 1) as usize, 1.0);
         for said in self.panel.iter() {
-            let said = lock(said);
-            if said.run != run || said.heard == 0 {
-                continue; // a channel that is not playing the same music has no say
+            let end = said.heard.load(Acquire);
+            if end == 0 {
+                self.openings.fill(0.0); // a channel that has heard nothing asks for the clean filter
+                continue;
             }
-            let (end, mask) = (said.heard - 1, said.openings.len() - 1);
+            let openings = said.openings();
             for (n, g) in (first..).zip(&mut self.openings) {
                 // Behind the end of the music the filter stays as it is.
-                *g = g.min(said.openings[n.min(end) as usize & mask]);
+                *g = g.min(f64::from_bits(openings[slot(n.min(end - 1), openings)].load(Relaxed)));
             }
         }
     }
@@ -302,10 +371,18 @@ impl Fade {
         if count == 0 {
             return;
         }
-        let first = (self.step + self.lead) / self.up;
+        let first = ((self.step + self.lead) / self.up).saturating_sub(3);
         self.agree(first, (self.step + (count - 1) * self.down + self.lead) / self.up);
         for (clean, open) in self.from_clean.drain(..).zip(self.from_open.drain(..)) {
-            let g = self.openings[((self.step + self.lead) / self.up - first) as usize];
+            let instant = self.step + self.lead;
+            let i = (instant / self.up - first) as usize;
+            let g = if i < 3 {
+                0.0 // the initial fade is closed
+            } else {
+                let w = self.weights[(instant % self.up) as usize];
+                let a = &self.openings[i - 3..=i];
+                a[0] * w[0] + a[1] * w[1] + a[2] * w[2] + a[3] * w[3]
+            };
             self.step += self.down;
             output.push(if g > 0.0 { clean + g * (open - clean) } else { clean });
         }

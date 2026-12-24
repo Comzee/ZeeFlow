@@ -89,7 +89,7 @@ In hardware a comb is made of running sums in whole numbers, which may overflow 
 
 Fades work on the bits before the noise filter, so their own curve is filtered too. Volume works at the output rate.
 
-We also tried 6 ms with the last 6 ms held back as bits, so that a stop announced after the last packet still faded: largest step from sample to sample 3.6e-5 in the audio band, 1.3e-2 for a hard step of 0.8. In our host this belongs to the player, which knows when a stream ends.
+We also tried 6 ms with the last 6 ms held back as bits, so that a stop announced after the last packet still faded: largest step from sample to sample 3.6e-5 in the audio band, 1.3e-2 for a hard step of 0.8. `Remodulator` leaves it to the player, which knows when a stream ends. The filters in the registry hold back 5 ms of finished samples and do it themselves.
 
 ## Joining two bit streams
 
@@ -103,7 +103,7 @@ Let `d` be the difference of two streams with the same music. Stepping from one 
    | music | −110 | −49.5 | −43.3 | −37.1 |
 
    Waiting does not help.
-2. **So the mean is measured**, for 1 ms under a Hann window, and the copy gets a bump with the missing area: a raised cosine of 10 ms, at most −83 dB of full scale high at DSD64.
+2. **So the mean is measured**, for 1 ms under a Hann window, and the copy gets a bump with the missing area, 10 ms long and at most −88 dB of full scale high at DSD64. Its shape: [below](#a-quieter-correction).
 3. **U moves in steps of two as well**, and its mean is as much an accident. If it is 1 away, theory says −68.8 dB, and −71 to −72 is found [measured]. A version that stopped at step 2 had its worst joins at −69.
 4. **So the bump is made larger** by 2 divided by the samples in 2 ms. S then rests 0.00035 beside the even number, which costs −106 dB, and U drifts past an even number every 2 ms.
 
@@ -145,7 +145,48 @@ The SACD standard asks only for four ones in each byte.
 
 **The copy** uses `band`: flat over all that can be heard, and little noise. Its filter hands out output after at most 4,096 samples, and the delay of the path grows if a filter and a modulator together need more than 3 ms.
 
-**A stream that is ending without an original beside it** is a simpler case: [`end_dsd`](chain-changes.md) reads the missing fraction from the bits of the silence and feeds the bump to the running modulator.
+**A stream that is ending without an original beside it** is a simpler case: [`end_dsd`](chain-changes.md) reads the missing fraction from the bits of the silence and feeds the bump to the running modulator. `Remodulator::end` calls it, after 2,048 samples of silence for modulators that look ahead.
+
+### A quieter correction
+
+The bump is heard as itself, so for its area and its 10 ms it should be low. It is flat, with a cosine edge of a tenth of its length at each end. With N samples, R = N/10 of them in each edge and weights (1 − cos(π(k + ½)/R))/2, k from 0 to R − 1, each edge sums to R/2, so for an area A the height is A/(N − R). A raised cosine over the whole length would be 2A/N high, 5.1 dB more.
+
+Loudest moment below 17 kHz of 24 starts and stops at DSD64 with `seven-follow`, the bump included, dB against 0 dBFS, median / worst [measured]:
+
+| | start | stop |
+| --- | --- | --- |
+| raised cosine | −81 / −79 | −86 / −80 |
+| **flat with cosine edges** | −86 / −84 | −91 / −85 |
+
+### Stops announced early
+
+`stop_after` takes the bytes left until the end and may be called at any time, also right after `play`. The path plays on untouched until `notice()` bytes are left and starts the last join there, inside a block if need be. So a stop announced at `play` gives the same bytes as one announced at the last moment. A pause brings a planned stop forward.
+
+A track that is shorter than two fades of 5 ms, 3,528 bytes at DSD64, gets half its bits for the rise and half for the fall. A byte has eight bits, so B bytes give 4 B bits to each, also for an odd B. The two fades add up to 1, so half the area of the track is left: with the byte `11101110`, whose mean is ½, tracks of 1, 100, 800 and 1,500 bytes give 2, 200, 1,600 and 3,000 bit periods [measured]. A very short fade keeps less of the noise out of the audio band.
+
+### Copy in blocks
+
+The copy takes its input 128 bytes at a time, which is the input buffer of `Remodulator`. The 3 ms of delay leave the time for it. The buffer is emptied early when the next byte of output is needed, and before a fade or a bump starts, so nothing moves in time; the step between the streams is still decided bit by bit. Fed byte by byte the copy costs a quarter more, 273 % of a core instead of 219 at DSD2048 [measured]. Between the joins the path exchanges whole slices with its delay line.
+
+### A copy of discs that are too loud
+
+A modulator that falls over loses its sum: the difference to the original then jumps by any amount, and so do the joins. With a sine of +3.1 to +5.8 dB they were at −37 to −3 dBFS at the start, and at the end the instant came so late that the track was cut at full level.
+
+So the sum of the modulator's error is kept beside it. At the first overload a loop of second order goes on from that sum, within the same byte: `y = sign(u + s1 + w s2)`, `s1` the running sum of the error, `s2` the running sum of `s1`. DSD64, 440 Hz, largest `s2` / error below 15 kHz in dB against 0 dBFS, for peaks at this share of full modulation, and for a steady level there [measured]:
+
+| w | 50 % | 84 % | 94 % | 98 % | 98 % steady |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 8 / −77 | 17 / −66 | 45 / −62 | 113 / −54 | 85 / −33 |
+| 1 | 3 / −82 | 7 / −78 | 14 / −73 | 34 / −58 | 81 / −33 |
+| **0.5** | 2 / −80 | 5 / −79 | 11 / −75 | 30 / −59 | 41 / −40 |
+| 0.25 | 2 / −75 | 4 / −75 | 10 / −73 | 28 / −59 | 29 / −46 |
+| 0.1 | 5 / −67 | 4 / −69 | 9 / −69 | 28 / −59 | 27 / −47 |
+
+`s2` is held within ±64, a half more than 98 % needs. Without that bound it winds up while a level at 100 % lasts, and the loop hangs at that end of the range for a while after it: a stream of zero bytes ended with +13 dB instead of −25.
+
+The change itself, `seven-follow` / `seven-pair` with sines of 60 Hz to 3 kHz at 0 dBFS, loudest moment below 20 kHz, median / worst of 16 [measured]: with the sum handed over −60 / −52 for both, which is the noise of the simple loop; with the loop started from nought −32 / −25 and −31 / −25. Handing over the sum less its running mean, which differs from nought in a loop of higher order, changed nothing and is not done.
+
+The noise of that loop is above that of the modulators here, so it runs only when it has to, until the end of the join.
 
 **Tried and dropped** [measured]. Fading the raw bits through a small one-bit loop that forgets its past: it locks onto the original bit for bit, which is elegant, but leaves −27 to −38 dB while music fades. Feeding raw bits to a real loop: at a gain of 0.75 the fourth and fifth order fall over 5 and 299 times in 30 ms, at 0.98 435 and 1,447 times.
 

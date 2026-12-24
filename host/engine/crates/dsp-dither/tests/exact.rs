@@ -46,7 +46,7 @@ fn equals_the_60_digit_reference() {
         assert_eq!(sum, f[5].parse::<u64>().unwrap(), "{line}");
         cases += 1;
     }
-    assert_eq!(cases, 148);
+    assert_eq!(cases, 176);
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn survives_any_input() {
 #[test]
 fn channels_and_seeds_are_independent() {
     let silence = vec![0.0; 200_000];
-    for mode in [Mode::Tri, Mode::Bell, Mode::Gaussian, Mode::Shelf9, Mode::Slope15, Mode::Slope5] {
+    for mode in [Mode::Tri, Mode::Bell, Mode::Gaussian, Mode::Shelf9, Mode::Slope15, Mode::Slope5, Mode::WideRect, Mode::NarrowBell, Mode::Step9] {
         let runs: Vec<Vec<f64>> = [(1, 0), (1, 1), (1, 7), (2, 0)]
             .map(|(seed, channel)| run(quantiser(mode, 192_000, 16, seed, channel).unwrap().as_mut(), &silence))
             .iter()
@@ -173,5 +173,45 @@ fn registry_makes_one_per_channel_and_refuses_what_does_harm() {
         assert_eq!(run(left[0].as_mut(), &silence) == run(right[0].as_mut(), &silence), mode == Mode::Round);
         assert!(make(&setup(768_000, 15)).is_none());
         assert_eq!(make(&setup(48_000, 24)).is_some(), mode.lowest_rate() <= 48_000);
+    }
+}
+
+// SOURCE: own | the one-pass registry must produce the original seed and jump sequence at every channel index
+#[test]
+fn registry_matches_individual_channels() {
+    let mut parts = Registry::new();
+    register(&mut parts);
+    let input = music(1024);
+    let setup = Setup { channels: 64, bits: 23, rate_hz: 768_000 };
+    for mode in Mode::ALL {
+        let mut all = parts.quantiser(mode.name()).unwrap()(&setup).unwrap();
+        for c in [0, 1, 2, 31, 63] {
+            let mut q = quantiser(mode, setup.rate_hz, setup.bits, 1, c as u32).unwrap();
+            assert_eq!(run(&mut *all[c], &input), run(&mut *q, &input));
+        }
+    }
+}
+
+// SOURCE: own | docs/dsp/dither-notes.md "Clipped crests". Force outstanding corrections across calls and reset.
+#[test]
+fn clipping_cannot_spill_into_silence_or_change_with_blocks() {
+    let x: Vec<_> = [1.0, 1.0, 0.99, -1.0, -0.9, 0.0, 0.0, 0.0].into_iter().cycle().take(4096).collect();
+    for mode in Mode::ALL {
+        let mut q = quantiser(mode, 705_600, 16, 1, 0).unwrap();
+        let whole = run(&mut *q, &x);
+        q.process(&[1.0; 256], &mut [0; 256]);
+        q.reset();
+        let mut split = vec![0; x.len()];
+        for (v, w) in x.iter().zip(&mut split) {
+            q.process(std::slice::from_ref(v), std::slice::from_mut(w));
+        }
+        assert_eq!(whole, split);
+        let half: Vec<_> = x.iter().map(|v| v * 0.5).collect();
+        let raw = run(&mut *quantiser(mode, 705_600, 17, 1, 0).unwrap(), &half);
+        for (i, v) in x.iter().enumerate() {
+            if *v == 0.0 {
+                assert_eq!(whole[i] >> 16, raw[i] >> 15);
+            }
+        }
     }
 }

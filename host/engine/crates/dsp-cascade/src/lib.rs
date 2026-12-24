@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 //! Classic rate-change filters. Which to take, with figures: docs/dsp/cascade.md.
 //!
-//! * [`Recursive`]: feedback (IIR) filters, `recursive-steep` and `recursive-smooth`. They ring only after a sound.
-//! * [`Plain`]: one windowed sinc of ordinary length, ringing evenly, mostly after, or only after a sound.
+//! * [`Recursive`]: feedback (IIR) filters, `recursive-steep` and `recursive-smooth`. They ring only after a sound. Those
+//!   named `-throughout` use feedback at every doubling, not only at the first.
+//! * [`Plain`]: a low-pass of ordinary length, ringing evenly, mostly after, or only after a sound.
 //! * [`Cascade`]: a filter that doubles or halves the rate, used again and again. Its length is the user's choice.
 //!
 //! All go between any two rates, up and down. Each does its own work near the lower rate, and one short filter of
@@ -33,12 +34,15 @@ pub fn register(registry: &mut Registry, convolver: &Convolver) {
     let tell = |registry: &mut Registry, name: &str, title: &str, summary: &str, group, ns| {
         // At equal rates only the plain ones have something to do.
         let plain = name.starts_with("plain");
-        let about = About::new(title, summary, Cost::Low).group(group).measured_ns(ns).offers(move |source, output| (source != output || plain) && stages::offers(source, output));
+        let cost = if ns < 10.0 { Cost::Low } else { Cost::Medium };
+        let about = About::new(title, summary, cost).group(group).measured_ns(ns).offers(move |source, output| (source != output || plain) && stages::offers(source, output));
         registry.describe(Kind::Filter, name, about);
     };
     let text = [
-        ("Recursive, steep", "-0.1 dB at 20.1 kHz with CDs, -100 dB from 21.8 kHz. Waits 0.2 ms; rings 4 ms after a sound; 20 kHz arrives 0.8 ms late.", 6.1),
-        ("Recursive, smooth", "-0.1 dB at 20.1 kHz with CDs, -100 dB from 22.0 kHz. Waits 0.2 ms; rings 2.7 ms after a sound.", 5.1),
+        ("Recursive, steep", "-0.1 dB at 20.1 kHz with CDs, -100 dB from 21.8 kHz. Waits 0.2 ms; rings 4 ms after a sound; 20 kHz arrives 0.8 ms late.", 3.6),
+        ("Recursive, smooth", "-0.1 dB at 20.1 kHz with CDs, -100 dB from 22.0 kHz. Waits 0.2 ms; rings 2.7 ms after a sound.", 5.0),
+        ("Recursive, steep, throughout", "As Recursive, steep, with feedback at every doubling: nothing at all before a sound, images at -120 instead of -132 dB, seven times the work.", 24.6),
+        ("Recursive, smooth, throughout", "As Recursive, smooth, with feedback at every doubling: nothing at all before a sound, ten times the work.", 48.8),
     ];
     for (filter, (title, summary, ns)) in RECURSIVE.into_iter().zip(text) {
         let run = convolver.clone();

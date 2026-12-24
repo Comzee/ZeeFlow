@@ -49,12 +49,15 @@ pub struct Stage {
 // SOURCE: own | docs/dsp/convolver-notes.md "Branches"
 pub(crate) fn branch_taps(fir: &Fir) -> usize {
     let (up, down) = (fir.up as usize, fir.down as usize);
-    (fir.taps.len() - 1 + (down - 1) * up) / (up * down) + 1
+    if up == 0 || down == 0 || fir.taps.is_empty() { return 0; }
+    // SOURCE: own | convolver-notes.md "Dimensions". Widen before multiplying the two phase counts.
+    ((fir.taps.len() as u128 - 1 + (down - 1) as u128 * up as u128) / (up as u128 * down as u128) + 1) as usize
 }
 
 impl Plan {
     /// The stages for branches of `taps` taps, or what is wrong with the plan.
     pub fn stages(&self, taps: usize) -> Result<Vec<Stage>, String> {
+        if taps == 0 { return Err("a branch needs at least one tap".into()); }
         match *self {
             Plan::Direct => Ok(vec![]),
             Plan::Even { transform, block, blocks, .. } => {
@@ -63,6 +66,10 @@ impl Plan {
                 }
                 if block == 0 || block % 4 != 0 || block >= transform {
                     return Err(format!("block length {block}: must be a multiple of 4 below the transform length {transform}"));
+                }
+                // SOURCE: own | convolver-notes.md "Dimensions". Even a single phase has to store one cycle.
+                if blocks > (1 << 28) / transform {
+                    return Err("blocks per cycle exceed transform storage limit".into());
                 }
                 if blocks == 0 {
                     return Err("blocks per cycle: must be at least 1".into());
@@ -77,6 +84,10 @@ impl Plan {
                 Ok(vec![Stage { transform, block, partitions: taps.div_ceil(segment), segment, offset: 0 }])
             }
             Plan::Graded { block, growth, .. } => {
+                // SOURCE: own | convolver-notes.md "Dimensions". Validate before doubling or multiplying lengths.
+                if block > 1 << 27 || growth > 1 << 26 {
+                    return Err("graded block or growth above the transform range".into());
+                }
                 if !block.is_power_of_two() || block < 16 || !growth.is_power_of_two() || growth < 2 {
                     return Err(format!("first block {block}, growth {growth}: must be powers of two, block at least 16"));
                 }
@@ -113,7 +124,7 @@ impl Plan {
     pub fn wait(&self) -> usize {
         match *self {
             Plan::Direct => 0,
-            Plan::Even { block, blocks, .. } => block * blocks,
+            Plan::Even { block, blocks, .. } => block.saturating_mul(blocks),
             Plan::Graded { block, .. } => block,
         }
     }

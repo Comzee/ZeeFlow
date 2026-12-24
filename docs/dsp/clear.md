@@ -17,11 +17,11 @@ Run as the player runs it ([`compare`](../../host/engine/crates/zeeflow-host/exa
 
 | | **`clear`** | `deep-linear` | `flattop-short` | `bell-gentle-linear` |
 | --- | --- | --- | --- | --- |
-| −0.1 dB at | 21.19 kHz | 20.08 | 20.97 | 17.57 |
-| −3 dB at | 21.40 kHz | 20.56 | 21.01 | 18.33 |
+| −0.1 dB at | 21.19 kHz | 20.08 | 20.97 | 17.63 |
+| −3 dB at | 21.40 kHz | 20.57 | 21.01 | 18.37 |
 | −100 dB at | 21.94 kHz | 21.85 | 21.11 | 20.44 |
-| Level at 22.05 kHz | under −300 dB | −146 | −292 | −300 |
-| Rings on each side, above −60 / −100 dB | 1.92 / 3.41 ms | 1.05 / 1.80 | 5.20 / 22.6 | 0.74 / 1.28 |
+| Level at 22.05 kHz | under −300 dB | −145 | −292 | −300 |
+| Rings on each side, above −60 / −100 dB | 1.92 / 3.41 ms | 1.05 / 1.80 | 5.20 / 22.6 | 0.77 / 1.30 |
 | Loud, clipped music comes out higher by | 3.6 dB | 3.3 | 3.6 | 2.8 |
 | Music held back by the host | 311 ms | 26 | 232 | 26 |
 | One core, both channels | 0.7 % | 0.4 % | 0.7 % | 0.4 % |

@@ -11,18 +11,20 @@ from scipy import signal
 FS, UP = 44100, 4
 PROBE, TOP_FROM, HOLD, OPEN_STOP = 65, .90, .02, 1.08
 OPEN_BELOW, CLEAN_ABOVE, QUIET = .01, .1, 1e-14
+SUPPORT_FROM, SUPPORT_FULL = .01, .04
 #          length, beta, spread, cut
-PLATEAU = (180, 28.8292, 3.47834, .8798396)
-STEEP = (180, 25.4533, 1.22736, .8800381)
-PLATEAU_FAST = (90, 29.0842, 3.50822, .7247040)
+PLATEAU = (180, 28.59657, 3.51725, .87995)
+STEEP = (173, 24.33432, 1.02549, .88003)
+PLATEAU_FAST = (89, 28.27726, 3.49978, .72492)
 db = lambda p: 10 * np.log10(p + 1e-40)
 rng = np.random.default_rng(1)
 
 
 def taps(shape, up=UP):
     length, beta, spread, cut = shape
-    k = np.arange(-length * up // 2, length * up // 2 + 1) / up
-    h = np.sinc(cut * k) * np.cos(np.pi * spread * k / length) * np.kaiser(len(k), beta)
+    n = np.arange(length * up)
+    h = np.sinc(cut * (n / up - length / 2)) * np.cos(np.pi * spread * (n / (len(n) - 1) - .5)) * np.kaiser(len(n), beta)
+    h = np.r_[h, 0] + np.r_[0, h[::-1]]
     return h * up / h.sum()
 
 
@@ -40,10 +42,15 @@ def probes(top_from=TOP_FROM):
 def openness(x, rate=FS, length=180, top_from=TOP_FROM):
     """How far the filter opens, one value for each source sample as it arrives."""
     a, b = (np.convolve(x, p)[:len(x)] ** 2 for p in probes(top_from))
-    keep, raw, ea, eb = np.exp(-1 / (HOLD * rate)), np.zeros(len(x)), 0., 0.
+    # SOURCE: own | docs/dsp/plateau-notes.md "Isolated treble": six two-point means, in the middle of the probes, against the sound as it is
+    middle = np.r_[np.zeros(PROBE // 2), x][:len(x)]
+    lower = np.convolve(np.r_[np.zeros(PROBE // 2 - 3), x], np.array([1, 6, 15, 20, 15, 6, 1]) / 64)[:len(x)]
+    keep, raw, ea, eb, el, ef = np.exp(-1 / (HOLD * rate)), np.zeros(len(x)), 0., 0., 0., 0.
     for i in range(len(x)):
         ea, eb = max(a[i], ea * keep), max(b[i], eb * keep)
+        el, ef = max(lower[i] ** 2, el * keep), max(middle[i] ** 2, ef * keep)
         raw[i] = np.clip((CLEAN_ABOVE * ea - eb) / ((CLEAN_ABOVE - OPEN_BELOW) * ea), 0, 1) if ea > QUIET else 0
+        raw[i] *= np.clip((el / ef - SUPPORT_FROM) / (SUPPORT_FULL - SUPPORT_FROM), 0, 1) if ef > 0 else 0
     fade = length // 8
     low = np.lib.stride_tricks.sliding_window_view(np.r_[np.zeros(fade - 1), raw], fade).min(axis=1)
     w = np.sin(np.pi * (np.arange(fade) + .5) / fade) ** 2
@@ -51,15 +58,20 @@ def openness(x, rate=FS, length=180, top_from=TOP_FROM):
 
 
 def play(x, shape, mode, rate=FS):
-    half = shape[0] // 2
-    x = np.r_[x, np.zeros(half)]
+    half, length = shape[0] * UP // 2, len(x)
+    x = np.r_[x, np.zeros(shape[0] // 2 + 1)]
     z = np.zeros(len(x) * UP)
     z[::UP] = x
-    run = lambda s: signal.fftconvolve(z, taps(s))[half * UP:len(z)]
+    run = lambda s: signal.fftconvolve(z, taps(s))[half:len(z)]
     clean, wide = run(shape), run(opened(shape))
     g = {'clean': 0, 'open': 1}.get(mode)
     if g is None:
-        g = np.repeat(openness(x, rate, shape[0]), UP)[half * UP:]
+        # SOURCE: common | uniform cubic B-spline over the last four openings; behind the end of the music the opening stays
+        g = openness(x[:length], rate, shape[0])
+        at, part = np.divmod(np.arange(len(clean)) + half, UP)
+        t, u = part / UP, 1 - part / UP
+        weights = np.stack([u ** 3, 4 - 6 * t * t + 3 * t ** 3, 4 - 6 * u * u + 3 * u ** 3, t ** 3]) / 6
+        g = sum(w * g[np.clip(at - 3 + k, 0, length - 1)] for k, w in enumerate(weights))
     return clean + g * (wide - clean)
 
 
@@ -143,9 +155,9 @@ def main():
                 f'{mode} ' + ' / '.join(f'{tone_level(play(x, shape, mode), hz, FS * UP) - tone_level(x, hz, FS):6.1f}' for hz in (19500, 20100, 21600)) for mode in ('clean', 'open', 'adaptive')))
 
     print('\n4. Source samples from the arrival of a click over treble until the opening is 0 (the filter\'s middle comes after length / 2), and until it is back at 0.5')
-    for rate, length in ((44100, 180), (88200, 90)):
+    for rate, length in ((44100, PLATEAU[0]), (44100, STEEP[0]), (88200, PLATEAU_FAST[0])):
         for a in (.03, .8):
-            x = .003 * np.sin(2 * np.pi * .39 * np.arange(rate))
+            x = .1 * np.sin(2 * np.pi * 1000 * np.arange(rate) / rate) + .003 * np.sin(2 * np.pi * .39 * np.arange(rate))
             x[rate // 2] += a
             g = openness(x, rate, length)[rate // 2:]
             shut = np.argmax(g <= 0)
@@ -155,10 +167,10 @@ def main():
     print('\n5. Lower edge of the top band: opening for a folded tone as strong as the treble / 10 dB weaker, at 19.5, 20.1, 20.6, 21.6 kHz')
     t = np.arange(12000) / FS
     for edge in (.87, .90, .93):
-        print(f'   {edge:.2f}: ' + '  '.join(' / '.join(f'{openness(.003 * np.sin(2 * np.pi * .4 * FS * t) + .003 * 10 ** (d / 20) * np.sin(2 * np.pi * hz * t), top_from=edge)[4000:].mean():.2f}' for d in (0, -10)) for hz in (19500, 20100, 20600, 21600)))
+        print(f'   {edge:.2f}: ' + '  '.join(' / '.join(f'{openness(.1 * np.sin(2 * np.pi * 1000 * t) + .003 * np.sin(2 * np.pi * .4 * FS * t) + .003 * 10 ** (d / 20) * np.sin(2 * np.pi * hz * t), top_from=edge)[4000:].mean():.2f}' for d in (0, -10)) for hz in (19500, 20100, 20600, 21600)))
 
     print('\n6. A lone tone, as in a measuring sweep: opening, and level, dB; in brackets what the clean state does')
-    for hz in (17000, 18149, 18500, 19034, 19500, 20000):
+    for hz in (17000, 18150, 18500, 19033, 19500, 20000):
         x = .5 * np.sin(2 * np.pi * hz * t)
         print(f'   {hz} Hz: {openness(x)[4000:8000].mean():.2f}, {tone_level(play(x, PLATEAU, "adaptive"), hz, FS * UP) + 6.02:.2f} ({tone_level(play(x, PLATEAU, "clean"), hz, FS * UP) + 6.02:.2f})')
 

@@ -2,7 +2,7 @@
 //! Noise, distortion and repeatable error of every modulator, measured from its bits.
 
 use dsp_api::Modulator;
-use dsp_dsd_compensated::{CATALOGUE, by_name, delay, modulator};
+use dsp_dsd_compensated::{CATALOGUE, Shape, by_name, delay, modulator};
 use dsp_dsd_meter::{Meter, signals::*};
 
 const DSD256: u32 = 11_289_600;
@@ -21,7 +21,8 @@ fn noise_and_distortion_beat_the_published_figures() {
         (false, false, _) => (-156.0, -155.3),
     };
     let m = Meter::new(DSD256);
-    for s in &CATALOGUE {
+    // those made after a published curve: tests/published.rs
+    for s in CATALOGUE.iter().filter(|s| matches!(s.shape, Shape::Designed { .. })) {
         let tuning = s.tune(DSD256).unwrap();
         let make = || modulator(&tuning, s.paths, 1);
         let silent = m.error(&m.run(&make, &silence(), delay(s.paths))).audio(&[]);

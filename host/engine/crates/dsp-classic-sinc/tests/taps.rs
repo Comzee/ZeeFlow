@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 //! The taps themselves, and the conversions the page promises.
 
-use dsp_api::{FirDesign, Kind, Phase, Registry};
-use dsp_classic_sinc::{ALL, register};
+use dsp_api::{Fir, FirDesign, Kind, Phase, Registry};
+use dsp_classic_sinc::{ALL, low_pass, register};
 use std::sync::Arc;
 
-/// Against 40-digit values made by an independent program, design/reference_taps.py.
+/// Against values made in 60 digits by an independent program, design/reference_taps.py.
 #[test]
-fn linear_taps_match_forty_digit_values() {
+fn linear_taps_match_sixty_digit_values() {
     let mut worst: f64 = 0.0;
     for line in include_str!("reference_taps.csv").lines().skip(1) {
         let f: Vec<&str> = line.split(',').collect();
@@ -22,8 +22,11 @@ fn linear_taps_match_forty_digit_values() {
 #[test]
 fn shape_of_the_tables() {
     for d in ALL {
-        for (source, output) in [(44_100, 88_200), (48_000, 768_000), (44_100, 48_000), (96_000, 44_100)] {
-            let f = d.design(source, output).unwrap();
+        for (source, output) in [(44_100, 88_200), (48_000, 768_000), (44_100, 48_000), (96_000, 44_100), (96_000, 48_000)] {
+            let Some(f) = d.design(source, output) else {
+                assert!(d.phase != Phase::Linear && source / 1000 != 48 && d.stages(source, output).is_some()); // a table too long to turn
+                continue;
+            };
             assert_eq!(output as u64 * f.down as u64, source as u64 * f.up as u64);
             assert!((f.taps.iter().sum::<f64>() / f.up as f64 - 1.0).abs() < 1e-13);
             let delay = f.centre / (source as f64 * f.up as f64) * source.min(output) as f64; // samples of the lower rate
@@ -58,8 +61,23 @@ fn tables_are_the_same_bit_for_bit() {
         let f = ALL.iter().find(|d| d.name == name).unwrap().design(s, o).unwrap();
         f.taps.iter().flat_map(|t| t.to_le_bytes()).fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
     };
-    let got = [hash("steep-linear", 44_100, 705_600), hash("deep-minimum", 44_100, 705_600), hash("closed-intermediate", 48_000, 44_100)];
-    assert_eq!(got, [6742297574106817557, 10677469391885777325, 12893099026682591562]);
+    let got = [hash("steep-linear", 44_100, 705_600), hash("deep-minimum", 44_100, 705_600), hash("closed-intermediate", 96_000, 48_000), hash("gentle-linear", 48_000, 44_100)];
+    assert_eq!(got, [13529497902872104367, 9224892807715543134, 13885116466198890781, 16220679643778963378]);
+}
+
+#[test]
+fn a_longer_transform_changes_nothing() {
+    for (name, share) in [("quick-minimum", 0.0), ("closed-minimum", 0.0), ("closed-intermediate", 0.75), ("deep-minimum", 0.0), ("gentle-minimum", 0.0)] {
+        let r = ALL.iter().find(|d| d.name == name).unwrap().response;
+        let taps = r.length as u64 * 4;
+        let sampled = low_pass::sampled(r.taper.values(taps), r.cut, taps, 4);
+        let [short, long] = [1 << 17, 1 << 20].map(|n| low_pass::converted_by(n, "", 4, 1, &sampled, share).unwrap());
+        let offset = (short.centre - long.centre).round() as i64; // the ends of a mixed phase are cut where they fade
+        let at = |f: &Fir, n: i64| usize::try_from(n).ok().and_then(|n| f.taps.get(n)).copied().unwrap_or(0.0);
+        let worst = (0..short.taps.len() as i64).map(|n| (at(&short, n) - at(&long, n - offset)).abs()).fold(0.0, f64::max);
+        println!("{name}: taps move by {:.0} dB of full scale, the delay by {:.1e} taps", 20.0 * worst.log10(), short.centre - long.centre - offset as f64);
+        assert!(worst < 1e-5);
+    }
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! cargo run --release --example bell -- list
-//! cargo run --release --example bell -- taps NAME SOURCE_HZ OUTPUT_HZ FILE [chain]
+//! cargo run --release --example bell -- taps NAME SOURCE_HZ OUTPUT_HZ FILE [stages]
 //! cargo run --release --example bell -- run NAME SOURCE_HZ OUTPUT_HZ CHANNELS IN OUT
 //! cargo run --release --example bell -- survey SOURCE_HZ IN      (one channel: where would `bell-clean` cut?)
 //! ```
@@ -79,9 +79,9 @@ fn run(name: &str, source: u32, output: u32, channels: usize, from: &str, to: &s
     Ok(to.flush()?)
 }
 
-fn taps(name: &str, source: u32, output: u32, path: &str, chain: bool) -> Result<(), Box<dyn Error>> {
+fn taps(name: &str, source: u32, output: u32, path: &str, stages: bool) -> Result<(), Box<dyn Error>> {
     let filter = find(name).ok_or("no such filter")?;
-    let firs = if chain { filter.chain(source, output) } else { filter.design(source, output).map(|f| vec![f]) };
+    let firs = if stages { filter.stages(source, output) } else { filter.design(source, output).map(|f| vec![f]) };
     for (i, fir) in firs.ok_or(NOT_OFFERED)?.iter().enumerate() {
         let path = if i == 0 { path.to_string() } else { format!("{path}.{i}") };
         let mut file = BufWriter::new(File::create(path)?);
@@ -98,16 +98,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     match args[..] {
         ["list"] => {
             for f in &FILTERS {
-                let (base, hires) = (f.base.cut_nyquists(), f.hires.cut_nyquists());
+                let (base, hires) = (f.bell(44_100, 705_600), f.bell(88_200, 705_600));
                 println!(
-                    "{:20} {:?}, cut {base:.4} (hi-res {hires:.4}) Nyquist, sigma {:.2} ({:.2}) samples, minimum-phase share {}",
-                    f.name, f.rates, f.base.sigma, f.hires.sigma, f.minimum
+                    "{:20} {:?}, cut {:.6} (hi-res {:.6}) Nyquist, sigma {:.3} ({:.3}) samples, minimum-phase share {}",
+                    f.name, f.rates, base.cut_nyquists(), hires.cut_nyquists(), base.sigma, hires.sigma, f.minimum
                 );
             }
             Ok(())
         }
         ["taps", name, source, output, path] => taps(name, source.parse()?, output.parse()?, path, false),
-        ["taps", name, source, output, path, "chain"] => taps(name, source.parse()?, output.parse()?, path, true),
+        ["taps", name, source, output, path, "stages"] => taps(name, source.parse()?, output.parse()?, path, true),
         ["run", name, source, output, channels, from, to] => {
             run(name, source.parse()?, output.parse()?, channels.parse::<usize>()?.max(1), from, to)
         }
@@ -120,9 +120,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
                 survey.observe(&x);
             }
-            println!("strength {:.2}, cut {:.4} of Nyquist", survey.strength(), survey.filter().bell(source.parse()?).cut_nyquists());
+            println!("strength {:.2}, cut {:.4} of Nyquist", survey.strength(), survey.filter().bell(source.parse()?, source.parse()?).cut_nyquists());
             Ok(())
         }
-        _ => Err("list | taps NAME SOURCE OUTPUT FILE [chain] | run NAME SOURCE OUTPUT CHANNELS IN OUT | survey SOURCE IN".into()),
+        _ => Err("list | taps NAME SOURCE OUTPUT FILE [stages] | run NAME SOURCE OUTPUT CHANNELS IN OUT | survey SOURCE IN".into()),
     }
 }

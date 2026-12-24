@@ -58,6 +58,26 @@ fn clean_files_pass_unchanged() {
 }
 
 #[test]
+fn a_dithered_sine_at_a_high_rate_passes_unchanged() {
+    // its top is as flat as three samples can be without having been cut
+    let mut rng = Rng(8);
+    let x: Vec<f64> = sine(384_000, 997.0, 0.9999, 768_000).iter()
+        .map(|v| ((v * 32768.0 + 0.5 * (rng.even() + rng.even())).round() / 32768.0).min(32767.0 / 32768.0)).collect();
+    assert!(aligned(Declip::new(384_000), &x) == x);
+}
+
+#[test]
+fn a_ceiling_that_the_music_passes_is_none() {
+    // the quiet beginning was cut at 0.2, the rest is whole and louder
+    let quiet: Vec<f64> = music(96_000, 6.0, 8).iter().map(|v| v.clamp(-0.2, 0.2)).collect();
+    let loud: Vec<f64> = music(96_000, 6.0, 9).iter().map(|v| 1.3 * v).collect();
+    let x = round16(&[quiet, loud].concat());
+    let y = aligned(Declip::new(96_000), &x);
+    let changed = |r: std::ops::Range<usize>| r.filter(|&i| x[i] != y[i]).count();
+    assert!(changed(0..576_000) > 100 && changed(578_000..x.len()) == 0, "{} {}", changed(0..576_000), changed(578_000..x.len()));
+}
+
+#[test]
 fn edge_repair_empties_the_top_only_at_incidents() {
     let x = halve(&music(88_200, 10.0, 4), FOLDS.0, FOLDS.1);
     let mut repair = EdgeRepair::new(44_100, 22_050.0).unwrap();

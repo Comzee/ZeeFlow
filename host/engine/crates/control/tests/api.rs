@@ -274,7 +274,8 @@ fn choosing_the_dsp() {
     let o = rig.get(path);
     assert_eq!((text(&o, "kinds.0.kind"), text(&o, "kinds.0.chosen"), num(&o, "kinds.0.options.0.cpu_share")), ("filter_1x", "kaiser-long", 0.4));
     assert_eq!((text(&o, "kinds.0.options.2.refused"), get(&o, "kinds.1.options.0.cpu_share")), ("needs more than one processor core", &Value::Null));
-    assert!(matches!(get(&o, "kinds"), Value::Arr(k) if k.len() == 4), "a kind without options is left out");
+    assert!(matches!(get(&o, "kinds"), Value::Arr(k) if k.len() == 5), "a kind without options is left out");
+    assert_eq!((text(&o, "kinds.3.kind"), text(&o, "kinds.3.chosen"), text(&o, "kinds.4.kind")), ("rate", "own-family", "format"));
     assert_eq!(get(&o, "kept"), &Value::Bool(false));
     let from = |i: &str| text(&o, &format!("kinds.{i}.cpu_share_from")).to_string();
     assert_eq!((from("0.options.0"), from("0.options.1"), from("1.options.0")), ("author".into(), "host".into(), "null".into()));
@@ -289,6 +290,8 @@ fn choosing_the_dsp() {
     // now: the place, the play and the level stay
     let s = ok(rig.call("PUT", path, &c.body(r#""choose":{"filter_1x":"kaiser-long"},"when":"now""#)));
     assert_eq!((num(&s, "play_serial"), num(&s, "position_s"), get(&s, "outputs.0.dsp.pending"), num(&s, "outputs.0.level_db")), (2.0, 0.5, &Value::Bool(false), -16.0));
+    let s = ok(rig.call("PUT", path, &c.body(r#""choose":{"rate":"all-48k"},"when":"now""#)));
+    assert_eq!(text(&s, "outputs.0.dsp.chosen.rate"), "all-48k");
     // refusals, all or nothing
     refused(rig.call("PUT", path, &c.body(r#""choose":{"shaper":"shaped","filter_1x":"kaiser-huge"}"#)), 409, "option_refused");
     refused(rig.call("PUT", path, &c.body(r#""choose":{"shaper":"shaped","format":"source"}"#)), 409, "option_refused");

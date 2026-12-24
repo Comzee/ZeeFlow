@@ -24,6 +24,18 @@ pub fn recording(name: &str, hz: u32, bytes: usize, signal: impl Fn(f64) -> f64)
     out.split_off(late / 8)
 }
 
+/// A recording louder than our modulators make them: a loop of second order, which holds up to 98 % modulation but is noisy.
+pub fn loud_recording(hz: u32, bytes: usize, signal: impl Fn(f64) -> f64) -> Vec<u8> {
+    let (mut a, mut b, mut last, mut noise) = (0.0f64, 0.0f64, 0.0f64, 1u64);
+    (0..bytes).map(|i| (0..8).fold(0u8, |byte, k| {
+        a += HALF * signal((8 * i + k) as f64 / hz as f64) - last;
+        b += a - last;
+        noise ^= noise << 13; noise ^= noise >> 7; noise ^= noise << 17;
+        last = if b + (noise >> 11) as f64 / (1u64 << 54) as f64 - 0.25 >= 0.0 { 1.0 } else { -1.0 };
+        byte << 1 | (last > 0.0) as u8
+    })).collect()
+}
+
 pub fn sine(hz: f64, level: f64) -> impl Fn(f64) -> f64 { move |t| level * (TAU * hz * t).sin() }
 
 pub fn samples(bytes: &[u8]) -> Vec<f64> {

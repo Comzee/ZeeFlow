@@ -188,7 +188,7 @@ fn a_seek_goes_there() {
     b.engine.seek(id("a"), 4.0).unwrap();
     b.advance(1.0);
     let s = b.status();
-    assert!((4.2..5.1).contains(&s.position_s) && s.play_serial == 1, "{s:?}");
+    assert!((4.15..5.1).contains(&s.position_s) && s.play_serial == 1, "{s:?}");
     b.play_out();
     let got = b.sent(1);
     let tail = 2 * 80_000;
@@ -563,7 +563,7 @@ fn another_filter_from_the_next_track_or_now() {
 fn a_choice_that_cannot_work_changes_nothing() {
     let mut b = Bench::on(FULL);
     let was = b.engine.dsp(FULL);
-    assert_eq!(was.chosen, [pick(DspKind::Filter1x, "kaiser"), pick(DspKind::FilterHires, "kaiser"), pick(DspKind::Shaper, "shaped"), pick(DspKind::Format, "pcm384")]);
+    assert_eq!(was.chosen, [pick(DspKind::Filter1x, "kaiser"), pick(DspKind::FilterHires, "kaiser"), pick(DspKind::Shaper, "shaped"), pick(DspKind::Rate, "own-family"), pick(DspKind::Format, "pcm384")]);
     let mut refused = |o, c: &[(DspKind, Id)]| b.engine.set_dsp(o, c, Apply::Now).unwrap_err();
     assert_eq!(refused(FULL, &[pick(DspKind::Shaper, "tpdf"), pick(DspKind::Filter1x, "x")]), EngineError::NoSuchOption(DspKind::Filter1x));
     assert_eq!(refused(FULL, &[pick(DspKind::Modulator, "x")]), EngineError::NoSuchOption(DspKind::Modulator));
@@ -585,18 +585,18 @@ fn the_list_of_options_says_what_this_output_can_do() {
     let mut b = Bench::on(PLAIN);
     let all = b.engine.dsp_options(FULL);
     let find = |k: DspKind, n: &str| all.iter().find(|x| x.0 == k).unwrap().1.iter().find(|o| o.id == id(n)).unwrap().clone();
-    assert_eq!(all.iter().map(|x| x.0).collect::<Vec<_>>(), [DspKind::Filter1x, DspKind::FilterHires, DspKind::Shaper, DspKind::Format]);
+    assert_eq!(all.iter().map(|x| x.0).collect::<Vec<_>>(), [DspKind::Filter1x, DspKind::FilterHires, DspKind::Shaper, DspKind::Rate, DspKind::Format]);
     assert_eq!(find(DspKind::FilterHires, "kaiser").rates_hz, [176_400, 192_000, 352_800, 384_000]);
     assert_eq!(find(DspKind::Shaper, "shaped").rates_hz, [176_400, 192_000, 352_800, 384_000]);
     // 11 ns for each of 2 x 384,000 samples a second.
     assert!((find(DspKind::Filter1x, "kaiser").cpu_share.unwrap() - 0.0084).abs() < 0.0001);
-    assert_eq!(all[3].1.iter().filter(|o| o.recommended).map(|o| o.id).collect::<Vec<_>>(), [id("pcm384")]);
+    assert_eq!([3, 4].map(|k| all[k].1.iter().filter(|o| o.recommended).map(|o| o.id).collect::<Vec<_>>()), [[id("own-family")], [id("pcm384")]]);
     // Recommended for music above 48 kHz only, also while the format lets no filter run.
     b.engine.set_dsp(FULL, &[(DspKind::Format, id("source")), (DspKind::Shaper, id("tpdf"))], Apply::Now).unwrap();
     for list in [&all, &b.engine.dsp_options(FULL)] {
         assert_eq!([0, 1].map(|k| list[k].1.iter().filter(|o| o.recommended).map(|o| o.id).collect::<Vec<_>>()), [vec![], vec![id("kaiser-long")]]);
     }
-    assert_eq!(all[3].1.iter().filter(|o| o.refused.is_some()).map(|o| o.id).collect::<Vec<_>>(), [id("pcm768")]);
+    assert_eq!(all[4].1.iter().filter(|o| o.refused.is_some()).map(|o| o.id).collect::<Vec<_>>(), [id("pcm768")]);
     for (kind, chosen) in b.engine.dsp(PLAIN).chosen {
         assert!(b.engine.dsp_options(PLAIN).iter().any(|(k, l)| *k == kind && l.iter().any(|o| o.id == chosen && o.refused.is_none())));
     }

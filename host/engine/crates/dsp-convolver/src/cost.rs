@@ -79,9 +79,10 @@ fn shapes(taps: usize, ratio: Ratio, max_block: Option<usize>) -> impl Iterator<
     // a filter that spans this much delays the music by about half as much anyway
     // SOURCE: own | docs/dsp/resampling.md "By transform"
     let max_block = max_block.unwrap_or((need / 4).max(65_536));
+    // SOURCE: own | resampling-notes.md "Plan limits". Divide the table limit before multiplying by the phase count.
     let sizes = (0..26).flat_map(|i| [4usize << i, 12 << i, 20 << i]).map(move |k| k * down);
     sizes
-        .filter(move |fft_in| fft_in * up <= TABLE.max(4 * taps))
+        .filter(move |fft_in| *fft_in <= TABLE.max(4 * taps) / up)
         .flat_map(move |fft_in| {
             let half = fft_in / 2;
             let cut = Shape { hop: half, span: half, parts: need.div_ceil(half) };
@@ -89,7 +90,7 @@ fn shapes(taps: usize, ratio: Ratio, max_block: Option<usize>) -> impl Iterator<
             [Some(cut), whole]
         })
         .flatten()
-        .filter(move |s| s.hop <= max_block.max(2 * down) && s.fft_in() * s.parts * up <= TABLE.max(4 * taps))
+        .filter(move |s| s.hop <= max_block && s.fft_in() * s.parts * up <= TABLE.max(4 * taps))
 }
 
 /// Methods this close to the fastest count as equally fast.

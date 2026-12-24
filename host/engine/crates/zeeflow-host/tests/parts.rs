@@ -61,6 +61,33 @@ fn every_filter_works_where_it_says() {
     }
 }
 
+/// A DAC's limit asks for a lower rate, one rate for all music for the other family. The core gives music there to whoever says yes.
+#[test]
+fn every_filter_goes_down_and_across_where_it_says() {
+    let r = zeeflow_host::parts();
+    let mut said = 0;
+    for name in r.names(Kind::Filter) {
+        let about = r.about(Kind::Filter, &name).unwrap();
+        for (source_hz, output_hz) in [(48_000, 705_600), (96_000, 48_000), (192_000, 44_100)] {
+            if !(if source_hz > 48_000 { about.for_hires } else { about.for_1x }) || !about.offers.as_ref().unwrap()(source_hz, output_hz) {
+                continue;
+            }
+            said += 1;
+            let mut filter = r.filter(&name).unwrap()(source_hz, output_hz, 1).unwrap_or_else(|| panic!("{name}: {source_hz} to {output_hz} Hz")).remove(0);
+            let input: Vec<f64> = (0..source_hz as usize / 4).map(|n| tone(n, source_hz)).collect();
+            let (mut out, frames) = (Vec::new(), output_hz as usize / 4);
+            input.chunks(1764).for_each(|block| filter.process(block, &mut out));
+            filter.flush(&mut out);
+            let out = &out[filter.delay().round() as usize..];
+            assert!(out.len() >= frames, "{name}, {source_hz} to {output_hz} Hz: {} samples of {frames}", out.len());
+            let middle = &out[frames / 5 * 2..frames / 5 * 3];
+            let level = (middle.iter().map(|x| x * x).sum::<f64>() / middle.len() as f64 * 2.0).sqrt();
+            assert!((level / 0.25 - 1.0).abs() < 0.01, "{name}, {source_hz} to {output_hz} Hz: a tone of 0.25 comes out as {level}");
+        }
+    }
+    assert!(said > 150, "only {said} ways");
+}
+
 /// The player shows these rates, so each must be one the filter can be made for.
 #[test]
 fn every_offered_rate_can_be_made() {
@@ -101,7 +128,10 @@ fn every_dither_works_where_it_says() {
 
 /// Processes that change quiet music on purpose, such as a gain or an equaliser: put the name of yours here. Every other one, a
 /// limiter for example, must leave quiet music alone.
-const CHANGES_QUIET_MUSIC: &[&str] = &[];
+const CHANGES_QUIET_MUSIC: &[&str] = &[
+    // Low-passes: even a quiet tone that starts at once has something above their edge. dsp-source-care has their curves.
+    "wall18-linear", "wall18-minimum", "edge20-linear", "edge20-minimum", "soft30", "soft40", "soft50", "slope30", "slope40", "slope50", "band2x", "band4x", "band8x",
+];
 
 #[test]
 fn every_process_that_changes_music_works() {
@@ -324,5 +354,51 @@ fn a_tone_setup_with_a_mistake_says_where() {
     for (name, file, why) in [("x", "bad.tone", "peek"), ("x", "missing.tone", "missing.tone"), ("limiter", "good.tone", "limiter")] {
         let e = add(name, file).unwrap_err();
         assert!(e.contains(why), "{file}: {e}");
+    }
+}
+
+/// Every name of every crate is in the program's list, once. The one that is not: `periodic-16m` begins at 64 times the source, above the
+/// highest rate a filter is asked for here.
+#[test]
+fn nothing_the_crates_offer_is_missing() {
+    let all = zeeflow_host::parts();
+    let convolver: dsp_api::registry::Convolver = std::sync::Arc::new(dsp_convolver::resamplers);
+    let mut high = Registry::new();
+    dsp_interpolate::register_high_rate(&mut high);
+    let mut care = Registry::new();
+    dsp_source_care::register(&mut care, &convolver);
+    let mut source = Registry::new();
+    dsp_source_care::register_source(&mut source);
+    for (r, kind) in [(&care, Kind::Filter), (&care, Kind::Process), (&source, Kind::Process)] {
+        assert!(r.names(kind).iter().all(|n| all.has(kind, n)));
+    }
+    for name in high.names(Kind::Filter) {
+        let offers = high.about(Kind::Filter, &name).unwrap().offers.clone().unwrap();
+        assert!(!all.has(Kind::Filter, &name) && [44_100, 48_000, 96_000, 192_000].iter().all(|s| !(1..=16).any(|up| offers(*s, s * up))), "{name}");
+    }
+    // Every crate in the folder that has a `register` is one the program calls. DSD sources have a list of their own: `dsd_to_pcm`, `dsd_to_dsd`.
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let ours = std::fs::read_to_string(crates.join("zeeflow-host/src/lib.rs")).unwrap();
+    for folder in std::fs::read_dir(crates).unwrap() {
+        let name = folder.unwrap().file_name().into_string().unwrap();
+        let code = std::fs::read_to_string(crates.join(&name).join("src/lib.rs")).unwrap_or_default();
+        if name.starts_with("dsp-") && code.contains("pub fn register(") && !["dsp-from-dsd", "dsp-dsd-to-dsd"].contains(&name.as_str()) {
+            assert!(ours.contains(&format!("{}::register(", name.replace('-', "_"))), "{name} is not in the program");
+        }
+    }
+}
+
+/// Both ways up to a DSD rate that `host.dsd_step` names.
+#[test]
+fn both_steps_to_dsd_keep_the_level() {
+    for (name, method, _) in dsp_dsd_rate::options() {
+        let mut r = zeeflow_host::parts();
+        zeeflow_host::set_dsd_step(&mut r, method);
+        let mut step = r.dsd_step().unwrap()(44_100, 705_600, 11_289_600, 1).unwrap().remove(0);
+        let mut out = Vec::new();
+        step.process(&(0..35_280).map(|i| tone(i, 705_600)).collect::<Vec<_>>(), &mut out);
+        step.flush(&mut out);
+        let level = size(&out[56_448..508_032], 11_289_600.0);
+        assert!((level / 0.25 - 1.0).abs() < 1e-6, "{name}: {level}");
     }
 }

@@ -71,7 +71,7 @@ pub struct FakeEngine {
 const FAR: &str = "this output's target plays from its memory: stop first";
 
 /// The fake's options: (kind, id, name, summary, cost, share of a core). The first of a kind is the default and the recommended one.
-const OPTIONS: [(DspKind, &str, &str, &str, Cost, Option<f32>); 11] = [
+const OPTIONS: [(DspKind, &str, &str, &str, Cost, Option<f32>); 13] = [
     (DspKind::Filter1x, "kaiser-long", "Long", "Reaches closest to the edge of the band; the start takes longer.", Cost::High, Some(0.4)),
     (DspKind::Filter1x, "kaiser", "Short", "Starts at once; a gentler edge.", Cost::Low, Some(0.1)),
     (DspKind::Filter1x, "kaiser-huge", "Huge", "A million taps.", Cost::Extreme, Some(1.7)),
@@ -79,6 +79,8 @@ const OPTIONS: [(DspKind, &str, &str, &str, Cost, Option<f32>); 11] = [
     (DspKind::FilterHires, "none", "None", "The samples as they are; the DAC does the filtering.", Cost::Low, Some(0.0)),
     (DspKind::Shaper, "shaped", "Noise shaper", "Moves the noise above hearing; needs a high rate.", Cost::Medium, None),
     (DspKind::Shaper, "tpdf", "Plain dither", "Works at any rate; a little more noise.", Cost::Low, None),
+    (DspKind::Rate, "own-family", "Own family", "44.1 kHz becomes 705.6, 48 becomes 768.", Cost::Low, None),
+    (DspKind::Rate, "all-48k", "Always 48 kHz times", "One rate for all music.", Cost::Low, None),
     (DspKind::Format, "pcm192", "PCM up to 192 kHz", "Every DAC takes it.", Cost::Low, None),
     (DspKind::Format, "pcm384", "PCM up to 384 kHz", "More room for the shaper.", Cost::Medium, None),
     (DspKind::Format, "pcm768", "PCM up to 768 kHz", "The most room; the most work.", Cost::High, None),

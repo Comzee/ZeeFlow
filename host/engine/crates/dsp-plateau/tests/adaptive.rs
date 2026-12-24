@@ -120,19 +120,19 @@ fn a_click_is_met_by_the_clean_filter_whatever_the_blocks_and_the_timing() {
     }
 }
 
-/// All channels, block by block, one after the other or each on a thread of its own.
+/// All channels, block by block, one after the other or with a concurrent worker.
 fn run_linked(channels: &mut [Box<dyn Resampler>], x: &[Vec<f64>], block: usize, threads: bool) -> Vec<Vec<f64>> {
     let mut y = vec![Vec::new(); x.len()];
     for at in (0..x[0].len()).step_by(block) {
         std::thread::scope(|scope| {
-            for ((r, x), y) in channels.iter_mut().zip(x).zip(&mut y) {
+            for (i, ((r, x), y)) in channels.iter_mut().zip(x).zip(&mut y).enumerate() {
                 let mut work = move || {
                     let piece = &x[at..x.len().min(at + block)];
                     let (before, room) = (y.len(), r.max_output(piece.len()));
                     r.process(piece, y);
                     assert!(y.len() - before <= room);
                 };
-                if threads { drop(scope.spawn(work)) } else { work() }
+                if threads && i == 0 { drop(scope.spawn(work)) } else { work() }
             }
         });
         assert!(y.iter().all(|c| c.len() == y[0].len())); // the player counts one channel for all
@@ -198,6 +198,87 @@ fn the_open_partner() {
             let far = (0..3000).map(|k| from + k as f64 * 20.0).map(|hz| dsp_fir_tools::measure::gain(&open, hz, output as f64)).fold(0.0, f64::max);
             println!("{} open, {source}: cut {:.4}, -0.1 dB {:.0} Hz, -3 dB {:.0} Hz, {:.0} dB from 1.08 of Nyquist", d.name, shape.cut, f.edges[0], f.edges[1], 20.0 * far.log10());
             assert!(f.edges[0] > 19_800.0 && far < 1e-11);
+        }
+    }
+}
+
+// SOURCE: own | docs/dsp/plateau-notes.md "Isolated treble", with the two bands of treble alone such tones open the filter
+#[test]
+fn an_isolated_carrier_does_not_open_the_filter() {
+    for (s, hz) in [(44_100, 18_800.), (48_000, 20_250.), (88_200, 33_000.), (96_000, 36_000.)] {
+        let x = tones(&[(hz * RATE as f64 / s as f64, 0.5)], 20_000);
+        for name in ["tidy-plateau", "tidy-steep"] {
+            let d = by_name(name);
+            let mut a = d.resamplers(s, 2 * s, &convolver(), 1).unwrap().remove(0);
+            let mut c = dsp_convolver::resamplers(&d.design(s, 2 * s).unwrap(), 1).unwrap().remove(0);
+            let got = run(&mut *a, &x, 101);
+            let want = run(&mut *c, &x, x.len());
+            assert_eq!(got[30_000..], want[30_000..], "{name} {s}");
+        }
+    }
+}
+
+// SOURCE: own | docs/dsp/plateau-notes.md "Left and right together", abrupt changes in call size and channel order
+#[test]
+fn linked_decisions_survive_a_wrap_and_a_short_call() {
+    let mut x = tones(&[(1000., 0.1), (17000., 0.004), (18900., 0.001)], 260_000);
+    x[78_801] += 0.75;
+    let d = by_name("tidy-plateau");
+    let want = run(&mut *made(d.name, 88_200, &convolver()), &x, 17);
+    let mut pair = d.with_block_limit(RATE, 88_200, &convolver(), 2, 70_000).unwrap();
+    let mut out = [Vec::new(), Vec::new()];
+    let mut start = 0;
+    for end in [70_000, 70_001, 72_100, 142_100, 142_103, 212_103, 212_104, x.len()] {
+        for i in [1, 0] {
+            pair[i].process(&x[start..end], &mut out[i]);
+        }
+        start = end;
+    }
+    for i in 0..2 {
+        pair[i].flush(&mut out[i]);
+        assert!(out[i] == want);
+    }
+}
+
+/// Two channels that ask for different openings, in calls shorter and longer than the memory set aside, one after the other in both
+/// orders and at the same time. Every way gives the same samples, and the same again on the same objects.
+// SOURCE: own | docs/dsp/plateau-notes.md "Left and right together"
+#[test]
+fn linked_calls_of_any_length_give_the_same() {
+    let d = by_name("tidy-plateau");
+    let n = 300_000;
+    let left = tones(&[(1000.0, 0.1), (17_000.0, 0.003), (18_900.0, 0.002)], n);
+    let mut right = tones(&[(400.0, 0.1), (16_500.0, 0.004), (18_500.0, 0.001)], n);
+    let folded = tones(&[(21_600.0, 0.003)], n);
+    for from in [40_000, 135_000, 270_000] {
+        (from..from + 15_000).for_each(|i| right[i] += folded[i]);
+    }
+    (right[100_000], right[200_000], right[262_143]) = (0.7, -0.5, 0.6);
+    let x = [left, right];
+    for output in [88_200, 48_000] {
+        let mut pair = d.resamplers(RATE, output, &convolver(), 2).unwrap();
+        let want = run_linked(&mut pair, &x, 1764, false);
+        let closed = run(&mut *made("tidy-plateau-fixed", output, &convolver()), &x[0], n);
+        let differs = want[0].iter().zip(&closed).filter(|(a, b)| (*a - *b).abs() > 1e-5).count();
+        assert!(differs > want[0].len() / 4, "{output}: open for most of the time, {differs}");
+        for (block, threads) in [(adaptive::LINKED_BLOCK, false), (adaptive::LINKED_BLOCK + 1, false), (140_000, true), (n, false), (1764, false)] {
+            assert!(run_linked(&mut pair, &x, block, threads) == want, "{output} {block} {threads}");
+        }
+        // Little set aside, lengths that jump up and down, the second channel first.
+        let mut small = d.with_block_limit(RATE, output, &convolver(), 2, 1000).unwrap();
+        for _ in 0..2 {
+            let (mut out, mut start) = ([Vec::new(), Vec::new()], 0);
+            for end in [10, 1011, 1012, 4500, 104_500, 104_501, 107_000, 299_000, n] {
+                for i in [1, 0] {
+                    let (before, room) = (out[i].len(), small[i].max_output(end - start));
+                    small[i].process(&x[i][start..end], &mut out[i]);
+                    assert!(out[i].len() - before <= room);
+                }
+                assert_eq!(out[0].len(), out[1].len());
+                start = end;
+            }
+            small.iter_mut().zip(&mut out).for_each(|(r, y)| r.flush(y));
+            assert!(out == want[..], "{output}");
         }
     }
 }

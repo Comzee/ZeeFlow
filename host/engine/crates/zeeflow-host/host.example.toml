@@ -10,9 +10,11 @@ start_output = "speakers"
 # buffer_ms = 400
 # Filters and dithers chosen from the player are kept here over a restart. Default: beside this file, host.state.json.
 # state_file = "/var/lib/zeeflow/state.json"
-# Once, while nothing plays, measure what each filter, dither and modulator costs on this computer: some three minutes, little load.
+# Once, while nothing plays, measure what each filter, dither and modulator costs on this computer: some four minutes, little load.
 # The player shows it. With dsp_cpus set (below) a choice that is too slow here is refused. Kept beside the state file, host.state.speeds.
 # measure = true
+# How the samples between the filter's rate and the DSD rate are computed: "spread-comb" or "polynomial". docs/dsp/dsd-oversampling.md
+# dsd_step = "spread-comb"
 
 [control]
 # Where the player reaches the host. "127.0.0.1:18800" (the default) is this machine only.
@@ -37,7 +39,7 @@ allow = ["http://192.168.1.10:8878"]
 # output_cpu = "any"
 
 # Your own equaliser or room correction: a name and its setup file, counted from this file's folder. Then put the name into an
-# output's `processes`, before the limiter. How to write one: docs/dsp/tone-setups.md. It is read at the start of the program.
+# output's `processes`, before the limiter, or into its `source_processes`. How to write one: docs/dsp/tone-setups.md. It is read at the start of the program.
 # [tone]
 # my-room = "room.tone"
 
@@ -47,6 +49,12 @@ address = "zeeflow:192.168.1.50:18900"
 # The highest rate and the word length your DAC takes. Nothing above this rate is ever sent.
 max_rate_hz = 768000
 bits = 24
+# The PCM rates it takes, when some up to max_rate_hz are missing. Default: all of 44100 and 48000 times 1, 2, 4, 8 and 16.
+# rates_hz = [44100, 48000, 88200, 96000, 352800, 384000]
+# Which rate goes out: "own-family" (the highest in the file's own family), "as-needed" (the highest from either family: 44.1 kHz can go to
+# 768 kHz, which takes more computing time), "all-44k" or "all-48k" (one rate for all music, so the DAC never switches; music that the filter
+# cannot bring to that rate is refused). Can be chosen in the player.
+# rate = "own-family"
 # The DSP until you choose another in the player. With a filter the music goes out at the highest rate up to max_rate_hz.
 # Which ones to take for your music and your DAC: docs/sound-settings.md. Default of filter and dither: "none".
 filter = "deep-linear"
@@ -57,13 +65,31 @@ dither = "triangular"
 # A limiter keeps peaks between the samples from being cut off after upsampling: "limiter-patient"
 # (one gain for left and right), "limiter-patient-separate", "limiter-quick", "limiter-steady" or the plain "limiter".
 # One that needs both channels runs behind the others, wherever it stands here.
+# Clean-up filters take out a band of the treble, such as "edge20-linear" or "soft30": the list is in docs/dsp/source-care.md.
 processes = ["limiter-patient"]
+# Corrections that run ahead of the filter, at the file's own rate: less work than behind it. They run before the volume.
+# Clean-up filters can stand here too, and two repairs only here: "declip" rebuilds cut-off peaks, up to 6 dB over full scale, so turn
+# the volume down that much; "edge-repair" empties a folded top at sharp sounds. Leave them off for music without these faults.
+# source_processes = []
 # DSD, if your DAC takes it: "native", "dop" (inside PCM; needs a max_rate_hz of 192000 for DSD64, 384000 for DSD128, 768000 for DSD256) or "none".
 # dsd = "none"
-# These two only together with "native" or "dop":
+# These only together with "native" or "dop":
 # max_dsd = 256
 # modulator = "seven-pair"
-# What goes out at first: "pcm768", "pcm384", ... "source" (as the file), "dsd64", ... "dsd1024". Default: the highest PCM.
+# false: the DAC takes DSD at multiples of 44.1 kHz only, as most do. Then music of 48 kHz and its multiples becomes 11.29 MHz too, not 12.29.
+# dsd_48k = true
+# How much louder your DAC plays PCM than DSD, taken off PCM: -3 to -6 for many. docs/sound-settings.md has figures for the usual chips.
+# pcm_trim_db = 0
+# DSD inside FLAC: true looks for the marks of DoP in 24-bit files of 176.4 and 192 kHz and treats such a file as DSD64. It becomes PCM or DSD
+# by the format, and with format = "follow" DSD stays DSD and PCM stays PCM. false: such a file is played as the PCM it looks like, a faint noise.
+# dop_input = false
+# The filter for such files on their way to PCM (docs/dsp/from-dsd.md) and to new DSD (docs/dsp/dsd-to-dsd.md).
+# dsd_to_pcm = "dsd-matched"
+# dsd_to_dsd = "dsd-dsd-matched"
+# Only together with "native" or "dop" above, and dop_input: with a DSD format or "follow", DSD from a file goes out bit for bit at its own rate,
+# without volume, fades and corrections. Needs volume_min_db = -3 and volume_max_db = -3, and a volume control behind the DAC. Turn that down first.
+# direct_dsd = false
+# What goes out at first: "pcm768", "pcm384", ... "source" (as the file), "dsd64", ... "dsd1024", "follow" (dop_input, above). Default: the highest PCM.
 # format = "pcm768"
 # volume_min_db = -60
 # volume_max_db = 0
@@ -72,6 +98,11 @@ volume_start_db = -30
 # max_step_up_db = 6
 # true: the target takes the whole stream into its memory and plays it from there. Then nothing reaches it before the end, not even a stop.
 # preload = false
+# Silence at the start of every stream, for a DAC that stays mute until it has found the rate and swallows the first notes: up to 5000 ms.
+# start_silence_ms = 0
+# true: in a pause the DSP rests and a fixed pattern of silence goes out. Saves the computer's time, most of all in DSD. A DAC that looks for
+# that pattern may switch itself mute, and click.
+# quick_pause = false
 # A control address of its own, through which only this output can be commanded.
 # listen = "192.168.1.5:18801"
 

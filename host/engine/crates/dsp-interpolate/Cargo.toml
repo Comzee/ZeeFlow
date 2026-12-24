@@ -8,6 +8,7 @@ description = "Very long interpolation that returns the source samples, and a co
 publish = false
 
 [dependencies]
+realfft = "3.5"
 dsp-api = { path = "../dsp-api" }
 dsp-fir-tools = { path = "../dsp-fir-tools" }
 

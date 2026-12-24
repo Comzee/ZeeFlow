@@ -9,9 +9,9 @@ publish = false
 
 [dependencies]
 dsp-api = { path = "../dsp-api" }
+dsp-edge-sinc = { path = "../dsp-edge-sinc" }
 dsp-fir-tools = { path = "../dsp-fir-tools" }
 realfft = "3.5"
-rustfft = "6.4"
 
 [dev-dependencies]
 dsp-basic = { path = "../dsp-basic" }

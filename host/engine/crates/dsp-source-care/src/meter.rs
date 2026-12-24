@@ -201,6 +201,9 @@ impl Spectrogram {
                 for (c, s) in self.column.iter_mut().zip(&self.spec) {
                     *c = db_power(s.norm_sqr()) as f32;
                 }
+                // SOURCE: common | one-sided real DFT. DC and Nyquist have no negative frequency partner.
+                self.column[0] = db_power(self.spec[0].norm_sqr() * 0.25) as f32;
+                self.column[self.size / 2] = db_power(self.spec[self.size / 2].norm_sqr() * 0.25) as f32;
                 show(&self.column);
             }
         }

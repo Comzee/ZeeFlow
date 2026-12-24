@@ -32,23 +32,23 @@ A second public source agrees: a noise plot of the longest filter, read off a gr
 
 ## The second stage
 
-| | Kept | Other version |
-| --- | --- | --- |
-| Window | Kaiser, beta 26.3 | Hann to the 8th power |
-| Length | fitted to the ratio, 145 to 30,000 taps | always 48 samples of the middle rate |
-| Depth | 240 dB | 280 dB |
-| Used | whenever the ratio is no power of two up to 16 | above 16x only |
-| 44.1 → 768 kHz, `hann-16k` | 2.1 MB of taps | 336 MB in one table |
-
-The other window was found by a sweep: 48 samples and power 8 are the shortest and lowest that pass 280 dB; 32 samples give 231. It costs three squarings and is simple to program; it needs the wide gap that a first stage of 16x leaves.
+A Kaiser window with beta 26.3 and a length fitted to the ratio, 145 to 30,000 taps, 240 dB down. It is used whenever the ratio is no power of two up to 16. With it 44.1 → 768 kHz takes 2.1 MB of taps for `hann-16k`; one table would take 336 MB.
 
 **Two stages against one**: a 19,997 Hz tone's nearest image is at −106 dB both ways for `lobe-1k` to DSD64, and at −114 against −106 dB to 48 kHz. Images around the middle rate are 48 dB lower in two stages.
 
 **Rates that nearly meet.** The second filter grows as the rates approach: 30 thousand taps for 44.1 to 48 kHz, 65 thousand million for 44.1 to 44.101. Above 4 million we refuse.
 
+## Ends of a stream
+
+The host's convolver takes out delay and trims each result to its input duration. Doing this between two filters loses part of the ringing needed to compute the first and last outputs. For the five samples 1, −0.1, 0.24, 0.34, −1 with `lobe-1k`, the largest change compared with the same samples between silences was 0.208 at 44.1 to 48 kHz and 0.190 in the other direction.
+
+Only the overlap of the two impulses matters. Let *k* be the shorter of the two full spans in middle-rate samples, rounded up. At a greater distance either the first filter has nothing there or the second cannot reach it. For ratios a/b and c/d, one period of both grids occupies lcm(a,d) middle samples, b·d/gcd(a,d) input samples and a·c/gcd(a,d) output samples. Pad with enough whole periods of zeros to cover *k*. This preserves the phase at the first real input. Discard the corresponding output prefix, then keep exactly ⌈N·a·c/(b·d)⌉ samples. The counters are integers.
+
+[`playback.rs`](../../host/engine/crates/dsp-edge-sinc/src/playback.rs) applies this at the start and end only. A convolver that leaves the full delay and tail already retains the overlap. A reset discards any pending padding. `tests/ends.rs` compares against a single convolver plan containing both filters, with lengths from zero to 4,097 frames and calls as short as a single sample.
+
 ## Nine names, six filters
 
-There were nine: five for powers of two and four for any ratio. Three pairs were the same table under two names. A stream needs either list only because of memory, and two stages solve that, so there are six that take every ratio.
+The published list has nine names: five for powers of two and four for any ratio. Three pairs measure the same: sinc-Ls and sinc-medium, sinc-Lm and sinc-long, sinc-Lh and sinc-long-h. A separate list for powers of two only saves memory at odd ratios; two stages do that, so the six filters here take every ratio.
 
 ## Open
 

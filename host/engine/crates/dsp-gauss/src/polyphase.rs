@@ -8,13 +8,15 @@ use dsp_api::{Fir, Resampler};
 
 /// Samples outside this range, infinities and NaN are taken as silence, so that no sum can overflow.
 // SOURCE: own | docs/dsp/gauss-notes.md "Extreme inputs"
-const LARGEST: f64 = 1e100;
+// SOURCE: own | match dsp-convolver/src/kernels.rs, docs/dsp/resampling.md "Garbage in"
+const LARGEST: f64 = 1e12;
+const SMALLEST: f64 = 1e-100;
 
 /// Longer inputs are taken in pieces of this many samples. The output does not depend on it.
 pub(crate) const BLOCK: usize = 1024;
 
 pub(crate) fn finite(x: f64) -> f64 {
-    if x.abs() <= LARGEST { x } else { 0.0 }
+    if x.abs() >= SMALLEST && x.abs() <= LARGEST { x } else { 0.0 }
 }
 
 // SOURCE: common | dot product with eight running sums, which the compiler turns into vector code
@@ -95,7 +97,9 @@ impl Clock {
 
     /// The most outputs that [`Clock::finish`] can add.
     pub fn most_owed(&self) -> usize {
-        self.taps / self.down + 2
+        // SOURCE: own | docs/dsp/gauss-notes.md "Ends and timing". The final
+        // zero can emit a whole group before finish truncates to the exact count.
+        self.taps.div_ceil(self.down) + self.up.div_ceil(self.down)
     }
 
     /// Outputs still to come once the input has ended: all that the last sample's taps can reach.
@@ -104,7 +108,7 @@ impl Clock {
             return 0;
         }
         let reach = (self.fed - 1) as u128 * self.up as u128 + self.taps as u128 - 1;
-        (reach / self.down as u128 + 1 - self.made as u128) as usize
+        (reach / self.down as u128 + 1).saturating_sub(self.made as u128) as usize
     }
 
     /// Runs silence in until nothing is owed.

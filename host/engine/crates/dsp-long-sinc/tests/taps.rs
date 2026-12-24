@@ -124,3 +124,52 @@ fn a_whole_table_equals_its_single_taps() {
         assert!(fir.taps.iter().zip(0..).all(|(t, i)| t.to_bits() == plan.tap(i).to_bits()));
     }
 }
+
+#[test]
+fn high_rates_keep_the_ringing_across_the_join() {
+    // SOURCE: own | docs/dsp/long-sinc-notes.md "Ends of a stream".
+    let mut registry = Registry::new();
+    register(&mut registry, &(Arc::new(dsp_convolver::resamplers) as _));
+    let design = dsp_long_sinc::FLATTOP_SHORT;
+    let plan = design.plan(44_100, 1_411_200).unwrap();
+    let mut c = registry.filter(design.name).unwrap()(44_100, 1_411_200, 1).unwrap().remove(0);
+    let mut y = Vec::new();
+    c.process(&[1.0], &mut y);
+    c.flush(&mut y);
+    assert_eq!(y.len(), 32);
+    for (i, v) in y.iter().enumerate() {
+        assert!((plan.tap(plan.centre() + i as u64) - v).abs() < 2e-12, "sample {i}");
+    }
+}
+
+#[test]
+fn the_interpolated_taps_follow_the_final_rate_plan() {
+    // SOURCE: own | docs/dsp/long-sinc-notes.md "Sampling the prototype".
+    // Compare convolution at individual tap positions, including the very ends.
+    for (d, source, output) in [
+        (FLATTOP_FIXED, 48_000, 98_304_000),
+        (FLATTOP_FIXED, 44_100, 1_411_200),
+        (FLATTOP_LONG, 192_000, 24_576_000),
+        (GAUSS_LATE, 768_000, 98_304_000),
+        (GAUSS_EARLY, 384_000, 6_144_000),
+    ] {
+        let plan = d.plan(source, output).unwrap();
+        let stages = d.stages(source, output).unwrap();
+        let (first, tail) = (&stages[0], &stages[1]);
+        assert!(first.taps.len() <= 1 << 21);
+        assert_eq!(first.up as u64 * tail.up as u64, plan.up);
+        let up = tail.up as usize;
+        let mut worst = 0.0f64;
+        for i in (0..plan.taps() as usize).step_by(7919).chain(0..2 * plan.up as usize) {
+            let k = (plan.centre() as usize + i) % plan.taps() as usize;
+            let t = k + tail.centre as usize;
+            let got = (t % up..tail.taps.len()).step_by(up).filter_map(|j| {
+                let a = first.taps.get(t.checked_sub(j)? / up)?;
+                Some(a * tail.taps[j])
+            }).sum::<f64>();
+            worst = worst.max((plan.tap(k as u64) - got).abs());
+        }
+        println!("{} {source} to {output}, worst tap error {worst:.2e}", d.name);
+        assert!(worst < 3e-15);
+    }
+}

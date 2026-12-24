@@ -19,7 +19,7 @@ pub struct Settings {
     pub wait: usize,
     /// For a measured choice: the most memory for the spectra of the filter, in bytes.
     pub bytes: usize,
-    /// Double-double: every output sample is the exact sum, correctly rounded, for about five times the load.
+    /// Double-double: extra precision at every step, for about five times the load.
     pub exact: bool,
     /// Threads for each channel. More than 1 only for a single channel that is too much for one core.
     pub threads: usize,
@@ -44,7 +44,7 @@ pub fn options() -> [(&'static str, Settings, About); 2] {
         (
             "exact",
             Settings { exact: true, ..Settings::default() },
-            About::new("Exact sums", "Every sample is the true sum, rounded once, instead of one within -313 dB of it. Two to five times the load.", Cost::High),
+            About::new("Exact sums", "Double-double sums for extra precision. Two to five times the load.", Cost::High),
         ),
     ]
 }
@@ -82,18 +82,28 @@ pub fn processes(fir: &Fir, channels: usize, settings: &Settings) -> Option<Vec<
 }
 
 fn aligned<T: Real>(fir: &Fir, channels: usize, settings: &Settings, speed: &OnceLock<Speed>) -> Option<Vec<Box<dyn Resampler>>> {
-    if !(0.0..fir.taps.len() as f64).contains(&fir.centre) || fir.down == 0 {
+    if !(0.0..fir.taps.len() as f64).contains(&fir.centre) || fir.down == 0 || fir.up == 0 {
         return None;
     }
     // Zeros in front of the taps bring the centre onto the output grid; then whole samples are left out.
     let (up, down) = (fir.up as u64, fir.down as u64);
     let lead = (-(fir.centre.round() as i64)).rem_euclid(down as i64) as usize;
-    let mut fir = fir.clone();
-    fir.taps.splice(0..0, std::iter::repeat_n(0.0, lead));
-    fir.centre += lead as f64;
+    // SOURCE: common | polyphase reduction. Only every gcd-th tap of the padded filter can contribute.
+    let (mut a, mut b) = (up, down);
+    while b != 0 { (a, b) = (b, a % b); }
+    // SOURCE: own | convolver-notes.md "Dimensions". Validate even taps outside the selected residue.
+    if down / a > 1 << 24 || up / a > 1 << 24 || !fir.taps.iter().all(|h| h.abs() < 1e100) {
+        return None;
+    }
+    let taps = (0..lead + fir.taps.len()).step_by(a as usize)
+        .map(|i| if i < lead { 0.0 } else { fir.taps[i - lead] }).collect();
+    let centre = fir.centre + lead as f64;
+    // SOURCE: common | rescale a position to the reduced grid. Retain the original delay separately below.
+    let fir = Fir { up: (up / a) as u32, down: (down / a) as u32, taps,
+                    centre: (centre / a as f64).floor(), name: fir.name, phase: fir.phase };
     let filter = prepare::<T>(&fir, settings, speed)?;
-    let skip = fir.centre.round() as usize / down as usize;
-    let one = || Aligned { late: fir.centre / down as f64 - skip as f64, inner: filter.converter(), up, down, skip, skipped: 0, taken: 0, given: 0 };
+    let skip = centre.round() as usize / down as usize;
+    let one = || Aligned { late: centre / down as f64 - skip as f64, inner: filter.converter(), up, down, skip, skipped: 0, taken: 0, given: 0 };
     Some((0..channels).map(|_| Box::new(one()) as Box<dyn Resampler>).collect())
 }
 
@@ -130,11 +140,18 @@ impl<T: Real> Resampler for Aligned<T> {
 
     fn flush(&mut self, output: &mut Vec<f64>) {
         let before = output.len();
-        let owed = ((self.taken * self.up).div_ceil(self.down) - self.given) as usize;
-        self.inner.flush(output);
-        self.drop_early(output, before);
-        // The whole convolution can end after the music does, or before it if the filter is shorter than the ratio.
-        output.resize(before + owed, 0.0);
+        // SOURCE: own | convolver-notes.md "Aligned tails". Stop as soon as the last owed point is available.
+        let total = (self.taken as u128 * self.up as u128).div_ceil(self.down as u128) as u64;
+        let owed = (total - self.given) as usize;
+        while self.given < total {
+            let start = output.len();
+            let pending = total - self.given + (self.skip - self.skipped) as u64;
+            let inputs = (pending as u128 * self.down as u128).div_ceil(self.up as u128);
+            let n = inputs.min(1024) as usize;
+            self.inner.process(&[0.0; 1024][..n], output);
+            self.drop_early(output, start);
+        }
+        output.truncate(before + owed);
         self.reset();
     }
 

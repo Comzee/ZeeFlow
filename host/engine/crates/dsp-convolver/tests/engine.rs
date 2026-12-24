@@ -250,3 +250,42 @@ fn nothing_is_left_to_take_off() {
         }
     }
 }
+
+// SOURCE: own | resampling-notes.md "One output clock". A one-sample stream exposes rounding at stage boundaries.
+#[test]
+fn early_outputs_wait_for_their_time_even_for_minimum_phase() {
+    let make = |up, down, taps| dsp_api::Fir { name: "hold", up, down, taps, centre: 0.0, phase: dsp_api::Phase::Minimum };
+    for factor in [2, 3, 19] {
+        let down = make(1, factor, vec![1.0]);
+        let up = make(factor, 1, vec![1.0; factor as usize]);
+        for run in [Run::Direct, Run::Transform] {
+            let plan = Plan::new(&[&down, &up], &options(run)).unwrap();
+            let mut c = plan.channel();
+            for n in [1, 2, 19, 3001] {
+                let mut y = Vec::new();
+                for i in 0..n {
+                    c.process(&[i as f64], &mut y);
+                    assert!(y.len() <= i+1);
+                }
+                c.flush(&mut y);
+                assert_eq!(y.len(), n);
+                for (i, v) in y.iter().enumerate() {
+                    assert!((v - (i - i % factor as usize) as f64).abs() < 1e-9);
+                }
+            }
+        }
+    }
+}
+
+// SOURCE: own | resampling-notes.md "Plan limits". No block may exceed a caller's wait.
+#[test]
+fn plans_respect_tiny_waits_and_reject_bad_dimensions() {
+    use dsp_convolver::{cost::Method, route::{light_factor, TWO_STAGE}};
+    assert_eq!(light_factor(0, 0, TWO_STAGE), 1);
+    let f = random_fir(3, 5, 1000, 499);
+    let opts = Options { max_block: Some(1), ..options(Run::Transform) };
+    assert!(matches!(Plan::new(&[&f], &opts).unwrap().methods(), [Method::Rows]));
+    for bad in [dsp_api::Fir { up: u32::MAX, ..f.clone() }, dsp_api::Fir { taps: vec![f64::MAX; 1000], ..f }] {
+        assert!(Plan::new(&[&bad], &opts).is_err());
+    }
+}

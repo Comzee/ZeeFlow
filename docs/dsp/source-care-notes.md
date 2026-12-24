@@ -91,7 +91,7 @@ It misses soft music and calls every steady high tone a fault. What it does bett
 
 ## Clean edges
 
-A windowed sinc, middle at 19.35 kHz for a CD (31.9 kHz at 88.2 kHz, in proportion above), 80 samples to each side (40). The Kaiser windows of beta 30 and 22 are the choice; a third, Gaussian, came out like `bell-clean` and was left out. Attenuation of a tone at 21.6 / 20.6 / 19.6 / 18.6 kHz, against what the Sautium atlas measured for the filters of this purpose:
+Round and tight are a windowed sinc, middle at 19.35 kHz for a CD (31.9 kHz at 88.2 kHz, in proportion above), 80 samples to each side (40). The Kaiser windows of beta 30 and 22 are the choice; a third, Gaussian, came out like `bell-clean` and was left out. Attenuation of a tone at 21.6 / 20.6 / 19.6 / 18.6 kHz, against what the Sautium atlas measured for the filters of this purpose:
 
 | | ours | published |
 | --- | --- | --- |
@@ -100,9 +100,30 @@ A windowed sinc, middle at 19.35 kHz for a CD (31.9 kHz at 88.2 kHz, in proporti
 
 A folded tone at 21.6 kHz in a CD that was doubled in rate: −0.15 dB with the plain design, −212 dB with the edge set by the scan. (The first design moved its edge lower by itself when more than half of all windows had counts. With the counter used here that measure does not exist; we dropped it.)
 
+## Three measured falls
+
+At 44.1 kHz, a common −6 dB point near 19.4 kHz tells little about the sound either side. Two filters can leave the same −36 dB at 20.6 kHz yet differ by 37 dB at 21.6 kHz. The following figures are our responses to the folded tones in the [Sautium atlas](https://sautium.net/hqplayer/atlas/adc-residues/).
+
+| Filter | 21.6 / 20.6 / 19.6 / 18.6 kHz, dB | 18 / 19 / 20 kHz, dB | Length above −100 dB |
+| --- | --- | --- | --- |
+| bell | −86.92 / −35.66 / −8.79 / −0.69 | −0.054 / −2.33 / −16.84 | 2.04 ms |
+| wide | −123.80 / −35.72 / −8.21 / −0.86 | −0.04 / −2.77 / −15.06 | 2.55 ms |
+| steep | −196.79 / −56.33 / −9.85 / −0.23 | 0.00 / −1.61 / −22.21 | 2.51 ms |
+
+**Centres.** Fit a symmetric fall to the published levels and crossings. A sinc at frequency c has a step there. A window even about time zero smooths it to half amplitude at c when the opposite edge contributes negligibly. The centres 19.404 and 31.9725 kHz are 0.44 and 0.3625 of 44.1 and 88.2 kHz. The two families agree when frequencies are expressed in samples of the file. At twice the source rate the offsets in Hz are about 4.024 times as large. For example the steep −100 dB offset gives (38.547 − 31.9725)/(21.038 − 19.404) = 4.024. The radius of 80 or 40 samples is that of round and tight, including any zero end taps. Reflection gives linear phase. The centre lies at 1.814 or 0.454 ms. The convolver has the same tap count and cost estimate as round and tight.
+
+**Bell.** For a Gaussian in frequency with deviation σ, the frequency at loss D dB is c − σ Φ⁻¹(10^(−D/20)), where Φ is the normal distribution function. Fit a straight line to 0.1, 3, 100 dB and the Nyquist losses of 118.5 or 147.8 dB. The intercepts are 19.40399 and 31.97294 kHz and the slopes give σ = 0.56082 and 2.26123 kHz. In time the window is exp(−(2πσt)²/2) for t in seconds.
+
+**Wide and steep.** At time t in original samples, put u = t/radius, with radius 80 at the base rate and 80 × 2/4.024 at the higher rates. Multiply a Kaiser window by an even polynomial in x = 10u². The factor 10 keeps the powers near unity in the main part of the window. For each polynomial term the change from half amplitude at offset f is the integral of that term times the window and 2f sinc(2ft) over positive t, with f in cycles per sample. A sum on an eightfold grid makes the unknown coefficients a linear least-squares fit.
+
+Use the −0.1, −3 and −100 dB frequencies at both rates, the 18 to 20 kHz levels and the folded tones above. Penalise leakage from 2.64 to 7 kHz beyond the centre (target amplitude error 2 × 10⁻¹⁰, about −194 dB), and allow the envelope to approach the published durations at −60, −100, −140 and about −180 dB. Search beta from 22 to just under 31 by eighths. For wide, a plain Kaiser missed 20 kHz by 4.09 dB. At beta 28 the first four coefficients in ascending order are 1, −0.95333162, −0.01696604 and −0.00141390. For steep, beta 23.625 gives 1, 0.02649632 and 0.00199420. Additional powers improved the weighted error little. The coefficients describe our fit. The public measurements do not identify a unique window.
+
+Frequencies and levels used for the fits come from Sautium, [HQPlayer atlas v1](https://sautium.net/hqplayer/concepts/aclean-filters/), 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We converted the units and fitted and measured our own responses. The [tests](../../host/engine/crates/dsp-source-care/tests/boundaries.rs) bracket the crossings by 15 Hz on the 44.1 kHz scale, just above the 13.5 Hz largest discrepancy there.
+
 ## Declipping
 
-**Finding.** Three or more samples equal within two steps of 16 bits, entered or left by a jump of sixteen steps or more, at 0.7 of the loudest so far or higher. A smooth top cannot look so: within a tolerance *s* of its highest point a parabola has its next sample at most 4 *s* lower, and the rule asks for 8. After three such runs the level is believed to be a ceiling, and single samples on it count as well. Flats over 2.9 ms and jumps from one extreme to the other are left alone: square waves.
+**Finding.** Three or more samples equal within two steps of 16 bits, entered or left by a jump of 24 steps or more, at 0.7 of the loudest so far or higher. A smooth top cannot look so: when three samples of a parabola lie within a tolerance *s* of the first, the next is at most 6 *s* lower, with 16-bit dither on all of them 9 *s*; the rule asks for 12. After three such runs the level is believed to be a ceiling, and single samples on it count as well. The scan counts runs
+only at such levels: in noise three samples are equal by chance now and then, but not three times at one level. A stray run lower down does not end the belief; the first sample over the ceiling does, because nothing passes a ceiling. Else a quiet, cut beginning would leave a mark on the louder music after it. Flats over 2.9 ms and jumps from one extreme to the other are left alone: square waves.
 
 **Rebuilding.** Error on the cut samples, dB, 4 s of each kind, 3 / 6 dB over (`declip_study.py`):
 
@@ -120,22 +141,44 @@ A folded tone at 21.6 kHz in a CD that was doubled in rate: −0.15 dB with the 
 | Constant | tried, **chosen** | gain at +3 dB | at +6 dB | false finds in 12 clean tracks |
 | --- | --- | --- | --- | --- |
 | equal samples in a run | 2, **3**, 4 | 5.7, **8.4**, 7.5 | 4.8, **5.4**, 5.3 | 137, **0**, 0 |
-| jump, in tolerances | 4, **8**, 16 | 8.4 | 5.4 | 3, **0**, 0 |
+| jump, in tolerances | 4, 8, **12**, 16 | 8.4 | 5.4 | 3, 0, **0**, 0; a dithered sine at 384 kHz: 1133 samples changed with 8, none with 12 |
 | runs that prove a ceiling | 1, **3**, 6 | 8.7, **8.4**, 6.0 | 5.4, **5.4**, 5.3 | 0 |
 | frame, samples | 1024, **2048**, 4096 | 8.2, **8.4**, 8.6 | 5.2, **5.4**, 5.5 | 0 |
 | rounds | 1, 2, **3**, 5 | 6.4, 8.4, **8.4**, 8.4 | 4.8, 5.3, **5.4**, 5.4 | 0 |
 
+**Whole files.** The twelve test tracks that were never clipped pass bit for bit. In music rounded to steps of 8 bits at 384 kHz, 5 of 1,536,000 samples changed.
+
 **Not always better.** In 60 studied cases it was never worse. In sixteen of our own later ones two, the same music with and without dither, came out 0.2 dB worse: 263 samples cut in 20 s, at drum-like hits that no prediction follows.
 
-**A second method, left out.** It fitted one sine wave through the neighbours of gaps of 16 samples at most. On a pure tone of 1 kHz it won 27 dB, on mixtures 0.01 to 0.3 dB, and on our eight files between 0 and 0.4.
+**A local method, left out.** It fitted one sine wave through the neighbours of gaps of 16 samples at most. On a pure tone of 1 kHz it won 27 dB, on mixtures 0.01 to 0.3 dB, and on our eight files between 0 and 0.4.
 
 **A limiter whose curve is known** can be undone exactly (error under 10⁻¹²): knee, ceiling, release. Nobody knows these for a finished master, so it was left out. The same for a converter whose distortion was measured: a cubic can be inverted within 10⁻¹⁴, if you have the converter on your bench.
+
+## Reliable pairs
+
+One clipped partial can leave pairs of reliable samples and no triples. For consecutive values x = A cos θ and y = A cos(θ + ω), expanding the cosine gives
+
+(x − y)² = A² sin² ω + (2 cos ω − 2) xy.
+
+Regress (x − y)² on xy with a free intercept. Add two to the slope to get a = 2 cos ω. Starting with one reliable pair, run z[n] = a z[n−1] − z[n−2] both ways. Require a nonzero variance and |a| < 2. Ignore zero padding at the ends. There must be at least three exact contacts with the largest magnitude, as many contacts as the ordinary proof of a ceiling, and at least 32 uncut pairs, one per coefficient of the general predictor. This leaves short ambiguous fragments alone.
+
+Clip the prediction again. It must match **every** observed value within the existing tolerance of 2.01/32768 and at least one predicted crest must clear the ceiling by more than that. Keep all reliable values unchanged. Keep the original signs at the contacts and bound the recovered heights between one and two times the ceiling. On failure try the ordinary flat-top detector and predictor. A failed Cholesky factorisation must restore the input because the solve clears the unknown samples before it starts.
+
+Quarter-second sine waves at 40, 440, 997, 5000, 10000 and 19000 Hz, peak 1, clipped at 0.8, ten rates from 44.1 to 768 kHz. In 59 of 60 cases the error fell by over 160 dB. The 10 kHz tone at 48 kHz lacked enough information and stayed as it was. No uncut sample changed. This accuracy depends on an exact sinusoid. The local fit above had no such whole-frame test.
 
 ## Limited masters
 
 A limiter turns the level down smoothly. What it leaves is a crowd: many stretches of 10 ms whose peak lies within 0.1 dB of one level, few just below. If peaks thin out at a steady rate per dB, those that went over the ceiling exceeded it by one over that rate on average. `PeakLift` raises 64 samples on either side of each such peak by 0.7 of that, 2 dB at most. With the full average two of 18 cases got worse.
 
-**The trap.** A drum machine and a steady tone also put all peaks at one level. There every peak is the same; a limiter presses *different* ones to it. So the sample 0.73 ms before the peak must vary relative to the peak: 0.2 to 0.3 in limited music, 0.002 or less in loops; the limit is 0.1. Its sign is left out: the upper and lower peaks of a saw differ in nothing else, and with it a saw was called limited. A slow sweep still is.
+**The trap.** A drum machine and a steady tone also put all peaks at one level. There every peak is the same; a limiter presses *different* ones to it. So the sample 0.73 ms before the peak must vary relative to the peak: 0.2 to 0.3 in limited music, 0.002 or less in loops; the limit is 0.1. Its sign is left out: the upper and lower peaks of a saw differ in nothing else, and with it a saw was called limited. A slow sweep passes this test too, hence the power check below.
+
+## Sweeps
+
+A sine has mean square half its squared peak. Across 10 ms stretches of a five-second sweep from 50 to 18,050 Hz the shape changes continuously while that ratio stays close to 0.5. Allow ±0.05 for incomplete periods and sampled peaks, and require at least nine stretches in ten at the crowded level to agree. With it that sweep gives no estimate at 44.1, 48, 88.2 and 96 kHz. The limited music test still registers. A limited pure tone can escape detection. Disregard the end bins of the level histogram because they pool all levels beyond the scale.
+
+## Nearest peak
+
+The maximum of identical descending cosine lobes comes from the nearest centre. With a radius L of 64 samples times the rate multiple, keep the age of the last contact and a queue of the next contacts in the lookahead. At most L + 1 indices can be present including the sample leaving now. Read one precomputed gain for the smaller distance, capped at L. A direct maximum over all neighbours agrees bit for bit, including a thousand adjacent contacts. A broken or nonpositive ceiling or a nonfinite lift gives delayed bypass. Clamp a supplied rise to the same 0 to 2 dB as the scan.
 
 ## Edge repair
 
@@ -145,11 +188,27 @@ A limiter turns the level down smoothly. What it leaves is a crowd: many stretch
 
 ## Levels and displays
 
-- Loudness is kept in steps of 10 ms. With 100 ms, the coarsest the gates need, two EBU cases (13, 14) read up to 0.46 dB low. The statistics sit in steps of 0.01 LU, so memory is fixed and an album is the sum of its tracks. A second implementation agreed within 0.0002 LU on six files.
+- Loudness is kept in steps of 10 ms. With 100 ms, the coarsest the gates need, two EBU cases (13, 14) read up to 0.46 dB low. The statistics sit in steps of 0.01 LU, so memory is fixed and an album is the sum of its tracks. A second implementation agreed within 0.0002 LU on six files. The high-pass the standard prints for 48 kHz lets the treble through 0.043 dB louder than it came; that belongs to the curve, so the filter has the same gain at every rate. From 32 kHz up the curve is within 0.01 dB of the printed one at 50 Hz to 3 kHz; at lower rates the shelf bends a little, by up to 0.03 dB at 22.05 kHz and 0.2 dB at 8 kHz.
 - True peak: 64 taps, four points a sample, then uphill on a grid of 64. A plain grid of four may read 0.7 dB low at the edge. A second implementation, a plain grid of eight, was within 0.002 dB on music and 0.09 dB on white noise, where the edges of the two filters differ.
 - "True peak RMS" is in public descriptions without a definition. Ours is the RMS of the loudest 50 ms.
 - Meters: hold 1.5 s, then 20 dB in 1.7 s; RMS over 0.3 s. Spectrogram: 4096 samples at the base rate, a column every quarter. Black is 10 dB under the rounding noise of the word length in one bin.
 - "Empty" needs a fall of 20 dB within 1 kHz; with a looser limit an MP3 of quiet piano was called Clean.
+
+## Meter boundaries
+
+The loudest 50 ms can straddle two blocks or end at the last sample. So the window slides. At 48 kHz a full-scale run of 2400 samples reads 0 dB wherever it lies, where fixed windows would read −3.01 dB if it were split equally between two. A run of 200 samples at the end of a longer file reads 10 log₁₀(200/2400) = −10.792 dB.
+
+For a window of N samples, add the first k squared values of this block to the suffix beginning at k in the preceding one. As k grows the new squares overwrite only the part of the old suffix table no longer needed. At N, sum backwards in place to prepare the next table. This takes two additions per sample on average for the running sums and one to combine them. There is no cancellation when a large square leaves the window. Divide by the shorter of the file and the window. Until the first complete window the sum can only grow.
+
+Loudness uses one running sum per channel. Combine in channel order at each 10 ms boundary and clear states below 10⁻²⁰⁰ there. The square of that amplitude rounds to zero in a double. This puts both rounding and decay on the sample clock. For the spectrogram, interior bins have a mirror, DC and Nyquist do not. Halve the amplitude at those two bins, a factor of one quarter in power. A constant 1 and alternating ±1 each read 0 dBFS in their own bin.
+
+## Counter inputs
+
+An edge must be positive and at most Nyquist. The analysis scales the 384 taps by the ratio of Nyquist to the edge. Bound this ratio at 2048, the next power of two covering even 49.152 MHz input with an old 22.05 kHz edge. This keeps the hop positive and prevents an invalid edge allocating an unbounded filter. Bad custom edges are ignored. For simultaneous indications, sum channels at each edge, then select the busiest edge. Summing over edges too could count the same transient twice. Keep the existing single-channel maximum for track advice.
+
+## Spectrum memory
+
+A 65,536-point transform at 44.1 kHz resolves 0.673 Hz per bin for the 12 Hz notch. Only the base-rate classifier uses that test. At higher rates it looks for broad cliffs. Even the narrow 0.967 to 0.983 band at a 24 kHz edge spans 384 Hz, over 32 bins at 768 kHz with the same transform. Using 65,536 points at every rate makes the first estimate available in 85 ms there. The cost is a wider bin of 11.72 Hz and less averaging time per frame. A stereo scan at 768 kHz holds about 7125 KiB of heap, including the sliding RMS and transform scratch space. Add the spectra in frame order, then channel order inside a frame, for the same sum at all callback sizes.
 
 ## Safety
 

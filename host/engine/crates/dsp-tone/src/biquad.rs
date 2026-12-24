@@ -8,6 +8,21 @@
 use dsp_api::Process;
 use num_complex::Complex64 as C;
 
+/// A frequency, with what all sections need of it.
+pub(crate) struct Point {
+    d: C,
+    back: C,
+}
+
+impl Point {
+    /// `w` in radians per sample.
+    pub(crate) fn new(w: f64) -> Point {
+        let half = (0.5 * w).sin();
+        let d = C::new(-2.0 * half * half, w.sin()); // e^{jw} - 1 without cancellation
+        Point { d, back: C::from_polar(1.0, -2.0 * w) }
+    }
+}
+
 /// H = (b0 d^2 + b1 d + b2) / (d^2 + a1 d + a2), with d = z - 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Biquad {
@@ -34,11 +49,8 @@ impl Biquad {
         }
     }
 
-    /// Numerator and denominator at `w` radians per sample, each as a polynomial in 1/z.
-    fn parts(&self, w: f64) -> (C, C) {
-        let half = (0.5 * w).sin();
-        let d = C::new(-2.0 * half * half, w.sin()); // e^{jw} - 1 without cancellation
-        let back = C::from_polar(1.0, -2.0 * w);
+    /// Numerator and denominator, each as a polynomial in 1/z.
+    fn parts(&self, &Point { d, back }: &Point) -> (C, C) {
         let num = (d * d * self.b0 + d * self.b1 + self.b2) * back;
         let den = (d * d + d * self.a1 + self.a2) * back;
         (num, den)
@@ -46,21 +58,24 @@ impl Biquad {
 
     /// Complex gain at `w` radians per sample.
     pub fn response(&self, w: f64) -> C {
+        self.at(&Point::new(w))
+    }
+    pub(crate) fn at(&self, point: &Point) -> C {
         if *self == Self::IDENTITY {
             return C::new(1.0, 0.0);
         }
-        let (n, d) = self.parts(w);
+        let (n, d) = self.parts(point);
         n / d
     }
 
     /// Phase of a minimum-phase section, continuous over the band. Each quadratic in 1/z whose roots lie inside the
     /// unit circle keeps its argument within +-pi, so nothing has to be unwrapped.
     // SOURCE: common | argument of a factor 1 - r/z with |r| <= 1 stays within +-pi/2
-    pub(crate) fn minimum_phase_angle(&self, w: f64) -> f64 {
+    pub(crate) fn minimum_phase_angle(&self, point: &Point) -> f64 {
         if *self == Self::IDENTITY {
             return 0.0;
         }
-        let (n, d) = self.parts(w);
+        let (n, d) = self.parts(point);
         n.arg() - d.arg()
     }
 
@@ -121,7 +136,7 @@ impl Biquad {
 // SOURCE: own | docs/dsp/tone-notes.md "Safety while running" (limits far outside the range of any signal)
 pub(crate) fn tidy(state: &mut [f64; 2]) {
     let size = state[0].abs() + state[1].abs();
-    if !(1e-200..=1e200).contains(&size) {
+    if !(crate::NOTHING..=1e200).contains(&size) {
         *state = [0.0; 2];
     }
 }

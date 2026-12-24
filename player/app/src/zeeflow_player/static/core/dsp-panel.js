@@ -18,6 +18,7 @@ const KINDS = {
     shaper: ['Dither and noise shaping', 'For PCM'],
     modulator: ['Modulator', 'For DSD'],
     format: ['Output format', 'What is sent to the DAC'],
+    rate: ['Which rate goes out', 'Family of the file, highest of either, or one for all music'],
 };
 
 const DSD_FROM_HZ = 2822400;
@@ -51,11 +52,12 @@ export function ratesText(rates) {
 }
 
 /** The kind that has no effect with the chosen output format, or null: a shaper works on PCM only,
- *  a modulator on DSD only. The control API's rule: a format is DSD exactly when its rates are 2822400 or more. */
+ *  a modulator on DSD only. The control API's rule: a format is DSD exactly when its rates are 2822400 or more.
+ *  With 'follow' the music decides between the two, so both count. */
 export function idleKind(kinds, picked) {
     const format = kinds.find((k) => k.kind === 'format');
     const option = format?.options.find((o) => o.id === (picked.format ?? format.chosen));
-    if (!option) return null;
+    if (!option || option.id === 'follow') return null;
     return option.rates_hz?.[0] >= DSD_FROM_HZ ? 'shaper' : 'modulator';   // DSD always gives its rates
 }
 
@@ -212,7 +214,7 @@ export function initDspPanel({ toast }) {
                 <div class="ask-buttons"><button type="button" data-part="now">Use now</button>
                     <button type="button" class="ask-yes" data-part="next">Use</button></div>
             </footer>`;
-        part('now').title = 'The track starts again at the place it has reached';
+        part('now').title = 'Heard at once. The track starts again at its place if the output rate or the modulator changes';
         box.addEventListener('change', (e) => {
             if (!e.target.dataset.kind) return;
             picked[e.target.dataset.kind] = e.target.value;

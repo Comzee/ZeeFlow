@@ -7,9 +7,10 @@
 //! domain, where a feature that rings for t seconds sits near t, and only what lies below the limit is turned into
 //! linear phase. The magnitude never changes; long features stay minimum phase, short ones become linear.
 
-use crate::biquad::Biquad;
+use crate::biquad::{Biquad, Point};
 use crate::fft::{bin, forward, inverse};
 use crate::ir::Ir;
+use crate::section::{Section, remainder};
 use crate::{err, Result};
 use num_complex::Complex64 as C;
 use std::f64::consts::PI;
@@ -54,34 +55,101 @@ pub(crate) fn minimum_phase(log_magnitude: &[f64], n: usize) -> Vec<f64> {
     forward(&c, n).into_iter().map(|c| c.im).collect()
 }
 
-/// One FIR for a chain of sections. Sections marked `true` stay as they are; so do sections that are not minimum
-/// phase, such as all-passes, whose phase is their purpose.
-pub fn to_fir(sections: &[(Biquad, bool)], phase: FirPhase, rate: u32) -> Result<Ir> {
-    if let FirPhase::Strict { limit } = phase {
-        return strict(sections, limit.max(0.0), rate);
-    }
-    // The pole that rings longest has fallen to 1e-10 (23 time constants) by then; the same again before time zero, and
-    // twice that where memory allows, for the slowly falling ends of a linear-phase notch.
-    // SOURCE: own | docs/dsp/tone-notes.md "FIR filters and the limit on pre-ringing"
-    let longest = sections.iter().map(|(s, _)| s.time_constant()).fold(0.0, f64::max) * 23.0;
+/// Length of the transform for a chain of sections. The pole that rings longest has fallen to 1e-10 (23 time constants) by a
+/// quarter of it; the same again before time zero, and twice that where memory allows, for the slowly falling ends of a
+/// linear-phase notch.
+// SOURCE: own | docs/dsp/tone-notes.md "FIR filters and the limit on pre-ringing"
+fn length(bands: &[Band], rate: u32) -> Result<usize> {
+    let longest = bands.iter().flat_map(|b| &b.pair).map(|s| s.time_constant()).fold(0.0, f64::max) * 23.0;
     if !(2.0 * longest <= LARGEST as f64) {
         return err(format!("a section rings for {:.1} s, too long for a FIR filter at {rate} Hz; keep the equaliser as it is", longest / rate as f64));
     }
-    let n = ((4.0 * longest) as usize).max(4096).next_power_of_two().min(LARGEST);
-    let linear = |s: &Biquad, keep: bool| phase != FirPhase::Minimum && !keep && s.is_minimum_phase();
-    let mut h = Vec::with_capacity(n / 2 + 1);
-    let mut undo = Vec::with_capacity(n / 2 + 1);
-    for k in 0..=n / 2 {
-        let w = bin(k, n);
-        h.push(sections.iter().map(|(s, _)| s.response(w)).product::<C>());
-        undo.push(sections.iter().filter(|(s, keep)| linear(s, *keep)).map(|(s, _)| s.minimum_phase_angle(w)).sum::<f64>());
+    Ok(((4.0 * longest) as usize).max(4096).next_power_of_two().min(LARGEST))
+}
+
+/// One FIR for a chain of sections. Sections marked `true` stay as they are unless a time limit decides; sections that are
+/// not minimum phase, such as all-passes, always do: their phase is their purpose.
+pub fn to_fir(sections: &[(Biquad, bool)], phase: FirPhase, rate: u32) -> Result<Ir> {
+    let bands: Vec<_> = sections.iter().map(|&(s, keep)| Band { pair: [s, Biquad::IDENTITY], exact: None, keep }).collect();
+    convert(&bands, phase, rate)
+}
+
+/// One band of an equaliser: whatever supplies its curve is made linear together, or not at all.
+// SOURCE: own | docs/dsp/tone-notes.md "Whole bands"
+#[derive(Clone, Copy)]
+pub(crate) struct Band {
+    pub pair: [Biquad; 2],
+    /// The section whose [`remainder`] belongs to the band. Not for all-passes: what they lack reaches ahead of time zero.
+    pub exact: Option<Section>,
+    pub keep: bool,
+}
+
+/// One FIR for all bands. A time limit of 0 or more decides alone which bands become linear; without one the marks do.
+// SOURCE: public | J. Laako, HQPlayer Desktop manual 6.3.0, 2026, section 7, p. 46, https://signalyst.com/hqplayer-desktop/
+pub(crate) fn convert(bands: &[Band], phase: FirPhase, rate: u32) -> Result<Ir> {
+    let limit = match phase {
+        FirPhase::Minimum => Some(0.0),
+        FirPhase::Linear { limit } => limit,
+        FirPhase::Strict { limit } => Some(limit),
     }
-    if let FirPhase::Linear { limit: Some(t) } = phase {
-        undo = short_part(&undo, n, t.max(0.0) * rate as f64);
+    .filter(|t| *t >= 0.0);
+    let mut chosen = bands.to_vec();
+    for band in &mut chosen {
+        band.keep = limit.map_or(band.keep, |t| t == 0.0) || !band.pair.iter().all(Biquad::is_minimum_phase);
     }
-    for (h, p) in h.iter_mut().zip(&undo) {
-        *h *= C::from_polar(1.0, -p);
+    match (phase, limit) {
+        (FirPhase::Strict { .. }, Some(t)) => strict(chosen, t, rate),
+        _ => render(&chosen, limit.filter(|t| *t > 0.0), rate),
     }
+}
+
+/// The sections' responses multiplied, bins 0 ..= n/2.
+fn product(bands: &[Band], n: usize) -> Vec<C> {
+    let sections: Vec<&Biquad> = bands.iter().flat_map(|b| &b.pair).filter(|s| **s != Biquad::IDENTITY).collect();
+    (0..=n / 2).map(|k| Point::new(bin(k, n))).map(|p| sections.iter().map(|s| s.at(&p)).product()).collect()
+}
+
+/// Adds the sections' own phase, which is what makes them linear once it is taken out.
+fn add_phase<'a>(undo: &mut [f64], bands: impl Iterator<Item = &'a Band>, n: usize) {
+    let sections: Vec<&Biquad> = bands.flat_map(|b| &b.pair).filter(|s| **s != Biquad::IDENTITY).collect();
+    for (k, u) in undo.iter_mut().enumerate() {
+        let point = Point::new(bin(k, n));
+        *u += sections.iter().map(|s| s.minimum_phase_angle(&point)).sum::<f64>();
+    }
+}
+
+/// What the exact bands among `bands` lack, all together, on the grid of their sections: `each` gets bin, value and unwrapped angle.
+// SOURCE: common | unwrapping: the angle grows by the principal argument of each step
+fn missing<'a>(bands: impl Iterator<Item = &'a Band>, n: usize, rate: u32, mut each: impl FnMut(usize, C, f64)) {
+    let exact: Vec<Section> = bands.filter_map(|b| b.exact).collect();
+    if let Some(rest) = remainder(&exact, rate) {
+        let mut angle = 0.0;
+        for (k, r) in forward(&rest.taps, n).into_iter().enumerate() {
+            angle += (r * C::from_polar(1.0, -angle)).arg();
+            each(k, r, angle);
+        }
+    }
+}
+
+// SOURCE: own | the short filter's phase is removed on the same grid as the sections': docs/dsp/tone-notes.md "Whole bands"
+fn render(bands: &[Band], limit: Option<f64>, rate: u32) -> Result<Ir> {
+    let n = length(bands, rate)?;
+    let mut h = product(bands, n);
+    missing(bands.iter().filter(|b| b.keep), n, rate, |k, r, _| h[k] *= r);
+    if bands.iter().all(|b| b.keep) {
+        // Nothing sounds before time zero; all of the transform is there for the end.
+        return Ok(Ir::from_circular(rate, &inverse(h, n), n, TRIM));
+    }
+    let mut undo = vec![0.0; n / 2 + 1];
+    add_phase(&mut undo, bands.iter().filter(|b| !b.keep), n);
+    missing(bands.iter().filter(|b| !b.keep), n, rate, |k, r, angle| {
+        h[k] *= r;
+        undo[k] += angle;
+    });
+    if let Some(t) = limit {
+        undo = short_part(&undo, n, t * rate as f64);
+    }
+    h.iter_mut().zip(&undo).for_each(|(h, p)| *h *= C::from_polar(1.0, -p));
     Ok(Ir::from_circular(rate, &inverse(h, n), n / 2, TRIM))
 }
 
@@ -89,23 +157,30 @@ pub fn to_fir(sections: &[(Biquad, bool)], phase: FirPhase, rate: u32) -> Result
 // SOURCE: own | bound |H error| <= sum of the dropped |taps|: docs/dsp/tone-notes.md "FIR filters and the limit on pre-ringing"
 const LOST: f64 = 1e-4;
 
-// SOURCE: own | sections are made linear one after the other as long as all of them together fit; same place
-fn strict(sections: &[(Biquad, bool)], limit: f64, rate: u32) -> Result<Ir> {
+/// Bands are made linear one after the other as long as all of them together fit. They are tried on one stored response.
+// SOURCE: own | docs/dsp/tone-notes.md "FIR filters and the limit on pre-ringing"
+fn strict(mut bands: Vec<Band>, limit: f64, rate: u32) -> Result<Ir> {
     let room = (limit * rate as f64) as usize;
-    let mut chosen: Vec<(Biquad, bool)> = sections.iter().map(|(s, _)| (*s, true)).collect();
-    let make = |chosen: &[(Biquad, bool)]| to_fir(chosen, FirPhase::Linear { limit: None }, rate);
-    let early = |h: &Ir| h.taps[..h.lead.saturating_sub(room)].iter().map(|x| x.abs()).sum::<f64>();
-    for i in 0..sections.len() {
-        // The order counts little: a section that does not fit alone does not fit with others.
-        if room > 0 && !sections[i].1 && sections[i].0.is_minimum_phase() {
-            chosen[i].1 = false;
-            let h = make(&chosen)?;
-            if early(&h) > LOST * h.taps.iter().fold(0.0, |a: f64, x| a.max(x.abs())) {
-                chosen[i].1 = true;
+    let free: Vec<usize> = (0..bands.len()).filter(|i| room > 0 && !bands[*i].keep).collect();
+    bands.iter_mut().for_each(|b| b.keep = true);
+    if !free.is_empty() {
+        let n = length(&bands, rate)?;
+        let mut h = product(&bands, n);
+        missing(bands.iter(), n, rate, |k, r, _| h[k] *= r);
+        let mut undo = vec![0.0; n / 2 + 1];
+        // The order counts little: a band that does not fit alone does not fit with others.
+        for i in free {
+            let mut more = undo.clone();
+            add_phase(&mut more, std::iter::once(&bands[i]), n);
+            missing(std::iter::once(&bands[i]), n, rate, |k, _, angle| more[k] += angle);
+            let turned = inverse(h.iter().zip(&more).map(|(h, p)| h * C::from_polar(1.0, -p)).collect(), n);
+            let early: f64 = turned[n / 2..n - room.min(n / 2)].iter().map(|x| x.abs()).sum();
+            if early <= LOST * turned.iter().fold(0.0, |a: f64, x| a.max(x.abs())) {
+                (undo, bands[i].keep) = (more, false);
             }
         }
     }
-    let mut h = make(&chosen)?;
+    let mut h = render(&bands, None, rate)?;
     h.taps.drain(..h.lead.saturating_sub(room));
     h.lead = h.lead.min(room);
     Ok(h)

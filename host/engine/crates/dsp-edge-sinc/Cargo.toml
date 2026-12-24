@@ -10,3 +10,6 @@ publish = false
 [dependencies]
 dsp-api = { path = "../dsp-api" }
 dsp-fir-tools = { path = "../dsp-fir-tools" }
+
+[dev-dependencies]
+dsp-convolver = { path = "../dsp-convolver" }

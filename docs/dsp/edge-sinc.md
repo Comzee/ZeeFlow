@@ -86,9 +86,11 @@ A single table for 44.1 → 768 kHz (ratio 2560/147) would need 42 million taps 
 ([`stages.rs`](../../host/engine/crates/dsp-fir-tools/src/stages.rs)). That takes 262 thousand and 2,861 taps. The second filter has room: the band it must keep ends at 22 kHz and the first thing it must remove lies near 684 kHz. It is a Kaiser-windowed sinc, 240 dB down, with a
 ripple below 10⁻¹⁰ dB. Kaiser's own formulas for 240 dB reach only 223, so its length and shape were found by measurement ([`second_stage.py`](../../host/engine/crates/dsp-fir-tools/design/second_stage.py)).
 
-Two stages against one: the images of a 19,997 Hz tone, 44.1 → 48 kHz, are as low as with one table or lower (tested). Refused are only rates a few hundred hertz apart, such as 44,100 to 44,101 Hz, where the second filter would need more than 4 million taps.
+Across rate families, a 19,997 Hz tone from 44.1 to 48 kHz has images as low as with one table, or lower. Very close pairs such as 44,100 to 44,101 Hz can need more than four million taps in the second filter and are refused.
 
-Taps are computed with angles reduced as whole numbers and with `+ − × ÷` and square roots only, so a table has the same bits on every machine. Largest error against 40-digit values: 1.1·10⁻¹⁶ of full scale.
+At the ends of a recording, [padding](edge-sinc-notes.md#ends-of-a-stream) keeps the first filter's ringing available to the second. A five-sample signal at 44.1 to 48 kHz differs by less than 10⁻¹² from the same signal surrounded by silence. The player rounds the final length up once, even with two fractional rates.
+
+The angles are reduced in whole numbers. The [tap tests](../../host/engine/crates/dsp-edge-sinc/tests/taps.rs) compare with independent 40-digit values.
 
 ## Where every idea comes from
 
@@ -108,11 +110,6 @@ Taps are computed with angles reduced as whole numbers and with `+ − × ÷` an
 
 They do the same job as HQPlayer's publicly documented sinc-short and sinc-L family: sinc-short (`lobe-1k`), sinc-Ls and sinc-medium (`lobe-4k`), sinc-Lm and sinc-long (`lobe-16k`), sinc-Ll (`lobe-64k`), sinc-L (`lobe-128k`), sinc-Lh and sinc-long-h (`hann-16k`).
 How that program computes them is not published; this is our own design, checked against public measurements of its output. All 84 published edges, levels at Nyquist and ringing times in `tests/figures.rs` are met to the last printed digit, or one unit beside it.
-
-## Two versions, one table
-
-There were two versions of these filters, with the same windows, edges and (but for two samples in 131,071) the same lengths. Their figures are equal, apart from 0.5 dB on the images of the longest. Here is the version that splits odd ratios into two stages: 2.1 MB of taps for 44.1 → 768 kHz
-where the other needed 336 MB. From the other come the single tap for equal rates and the measurements in the [notes](edge-sinc-notes.md).
 
 ## What is not known
 

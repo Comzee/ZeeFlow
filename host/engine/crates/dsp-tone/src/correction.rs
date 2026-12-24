@@ -6,7 +6,7 @@
 use crate::fft::inverse;
 use crate::ir::Ir;
 use crate::phase::{minimum_phase, short_part};
-use crate::{err, Result};
+use crate::{err, read_text, unmarked, Result};
 use num_complex::Complex64 as C;
 use std::f64::consts::{LN_10, PI, TAU};
 use std::path::Path;
@@ -21,21 +21,27 @@ pub struct Measured {
 
 impl Measured {
     pub fn read(path: &Path) -> Result<Measured> {
-        let bytes = std::fs::read(path).or_else(|e| err(format!("{}: {e}", path.display())))?;
-        Measured::parse(&String::from_utf8_lossy(&bytes)).or_else(|e| err(format!("{}: {e}", path.display())))
+        Measured::parse(&read_text(path)?).or_else(|e| err(format!("{}: {e}", path.display())))
     }
 
     /// Two or three columns (Hz, dB, degrees) parted by spaces, tabs, commas or semicolons: the "FRD" format, REW's text
-    /// export, or a CSV file. Lines that do not start with a number are skipped.
+    /// export, or a CSV file. Lines that do not start with a number are skipped. Where something else parts the columns, a comma
+    /// inside a number is a decimal comma, unless the line makes no sense that way.
     // SOURCE: public | FRD-style text export: "REW help: File menu"
     pub fn parse(text: &str) -> Result<Measured> {
         let mut rows: Vec<[f64; 3]> = Vec::new();
-        let mut phases = 0;
-        for line in text.lines() {
-            let fields: Vec<f64> = line.split([' ', '\t', ',', ';']).filter(|s| !s.is_empty()).map_while(|s| s.parse().ok()).collect();
-            if fields.len() >= 2 && fields[0] > 0.0 && fields.iter().take(3).all(|v| v.is_finite()) {
-                phases += (fields.len() >= 3) as usize;
-                rows.push([fields[0], fields[1], fields.get(2).copied().unwrap_or(0.0)]);
+        for line in unmarked(text).lines() {
+            let usable = |f: &Vec<f64>| f.len() >= 2 && f[0] > 0.0 && f.iter().take(3).all(|v| v.is_finite());
+            let columns: Vec<&str> = line.split([' ', '\t', ';']).map(|s| s.trim_end_matches(',')).filter(|s| !s.is_empty()).collect();
+            let fields: Vec<f64> = if columns.len() > 1 {
+                columns.iter().map_while(|s| s.replace(',', ".").parse().ok()).collect()
+            } else {
+                line.split(',').map_while(|s| s.trim().parse().ok()).collect()
+            };
+            // Commas between the numbers and words behind them: there the words brought the spaces, and every comma parts two columns.
+            let plain = || line.split([' ', '\t', ',', ';']).filter(|s| !s.is_empty()).map_while(|s| s.parse().ok()).collect();
+            if let Some(fields) = Some(fields).filter(usable).or_else(|| Some(plain()).filter(usable)) {
+                rows.push([fields[0], fields[1], fields.get(2).copied().unwrap_or(f64::NAN)]);
             }
         }
         rows.sort_by(|a, b| a[0].total_cmp(&b[0]));
@@ -44,7 +50,9 @@ impl Measured {
             return err("fewer than two lines with a frequency and a level");
         }
         let column = |i: usize| rows.iter().map(|r| r[i]).collect::<Vec<f64>>();
-        Ok(Measured { hz: column(0), db: column(1), degrees: (phases == rows.len()).then(|| column(2)) })
+        // The rows that are left count: a repeated line may lack its phase, or have been the only one with it.
+        let degrees = rows.iter().all(|r| r[2].is_finite()).then(|| column(2));
+        Ok(Measured { hz: column(0), db: column(1), degrees })
     }
 }
 
@@ -164,8 +172,16 @@ impl Correction {
         if !(lo > 0.0 && hi > 1.05 * lo && hi.is_finite()) {
             return err("the band to correct must run from a low to a high frequency");
         }
-        if !(most_boost >= 0.0 && most_cut >= 0.0 && (0.0..=3.0).contains(&smooth) && (0.0..=1.0).contains(&strength)) {
-            return err("boost and cut limits must not be negative, smoothing must be 0 to 3 octaves, strength 0 to 1");
+        // SOURCE: own | the same +-120 dB as for a band: docs/dsp/tone-notes.md "Finite levels"
+        if !((0.0..=120.0).contains(&most_boost) && (0.0..=120.0).contains(&most_cut) && (0.0..=3.0).contains(&smooth) && (0.0..=1.0).contains(&strength)) {
+            return err("boost and cut limits must be 0 to 120 dB, smoothing must be 0 to 3 octaves, strength 0 to 1");
+        }
+        for m in std::iter::once(measured).chain(target) {
+            let valid = |v: &[f64]| v.len() == m.hz.len() && v.iter().all(|x| x.is_finite());
+            let rising = m.hz.len() >= 2 && m.hz[0] > 0.0 && m.hz.windows(2).all(|v| v[0] < v[1]);
+            if !rising || !valid(&m.hz) || !valid(&m.db) || m.degrees.as_ref().is_some_and(|v| !valid(v)) {
+                return err("a measurement needs columns of the same length without gaps, and rising frequencies above 0 Hz");
+            }
         }
         // Where the measurement ends, the correction ends.
         let band = (lo.max(measured.hz[0]), hi.min(measured.hz[measured.hz.len() - 1]));
@@ -194,6 +210,9 @@ impl Correction {
             }
             _ => None,
         };
+        if db.y.iter().chain(radians.iter().flat_map(|c| &c.y)).any(|y| !y.is_finite()) {
+            return err("the measurement is outside the numerical range");
+        }
         Ok(Correction { db, radians, band })
     }
 
@@ -229,7 +248,18 @@ impl Correction {
                 if let Some(t) = spec.limit {
                     undo = short_part(&undo, n, t.max(0.0) * rate as f64);
                 }
-                own.iter().zip(undo).map(|(p, u)| p - u).collect()
+                let mut phase: Vec<f64> = own.iter().zip(undo).map(|(p, u)| p - u).collect();
+                if kind == CorrectionPhase::Measured {
+                    // A real filter is real at half its rate: over the last 5 % of the band the phase turns to the nearest such value.
+                    // SOURCE: own | docs/dsp/tone-notes.md "Measured phase at the band edge"
+                    let top = n / 2;
+                    let width = top / 20;
+                    let turn = PI * (phase[top] / PI).round() - phase[top];
+                    for i in 0..width {
+                        phase[top - i] += turn * crate::ease(1.0 - i as f64 / width as f64);
+                    }
+                }
+                phase
             }
         };
         let x = log.iter().zip(phase).map(|(m, p)| C::from_polar(m.exp(), p)).collect();

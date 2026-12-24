@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 //! Packed DSD in, one sample for every byte out: the first stage. In this crate a byte holds its first bit in the highest place.
 
-use crate::design::{kaiser_factor, kaiser_sinc_of_length};
+use crate::design::{convolve, kaiser_factor, kaiser_sinc_of_length};
+use crate::recipes::{Recipe, Shape};
 use std::sync::Arc;
 
 /// Turn bytes that hold the first bit in the lowest place (DSF with 1 bit per sample) into this crate's order.
@@ -33,6 +34,17 @@ pub fn byte_stage_taps() -> Vec<f64> {
     taps
 }
 
+/// The table kernel for the given conversion. Only the symmetric averages need a different front.
+// SOURCE: own | docs/dsp/from-dsd-notes.md "Positive conversion". Six eight-bit averages suppress the even images.
+pub fn front_taps(conversion: Recipe) -> Vec<f64> {
+    if conversion.shape != Shape::Smooth { return byte_stage_taps() }
+    let h = (0..6).fold(vec![1.0], |h, _| convolve(&h, &[0.125; 8]));
+    let mut taps = vec![0.0; BYTE_STAGE_TAPS];
+    let start = BYTE_STAGE_TAPS / 2 - 1 - h.len() / 2;
+    taps[start..start + h.len()].copy_from_slice(&h);
+    taps
+}
+
 /// Low-pass and drop to 1/8 of the bit rate, straight from the packed bits. One channel; clones share the table.
 ///
 /// Each byte's whole contribution to the 30 samples it reaches is looked up as one row and added: no multiplication, no
@@ -46,7 +58,10 @@ pub struct ByteStage {
 
 impl ByteStage {
     pub fn new() -> Self {
-        let taps = byte_stage_taps();
+        Self::from_taps(byte_stage_taps())
+    }
+
+    pub(crate) fn from_taps(taps: Vec<f64>) -> Self {
         let row = |byte: usize| std::array::from_fn(|column| (0..8).map(|bit| if byte >> (7 - bit) & 1 == 1 { taps[8 * column + 7 - bit] } else { -taps[8 * column + 7 - bit] }).sum());
         ByteStage { rows: Arc::new((0..256).map(row).collect()), taps: Arc::new(taps), sums: vec![0.0; CHUNK + COLUMNS] }
     }

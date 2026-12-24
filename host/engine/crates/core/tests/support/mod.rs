@@ -8,7 +8,7 @@ pub mod flac;
 #[path = "../../../loader/tests/common/server.rs"]
 pub mod server;
 
-use dsp_api::{Kind, LinkedProcess, Modulator, Process, Registry};
+use dsp_api::{About, Cost, Kind, LinkedProcess, Modulator, Process, Registry, Resampler};
 use engine_control::engine::*;
 use engine_core::{Config, CoreEngine, OutputConfig};
 use engine_sender::Sender;
@@ -30,29 +30,47 @@ pub fn outputs() -> Vec<OutputConfig> {
         id: "plain".into(),
         endpoint: "zeeflow:127.0.0.1:18900".into(),
         max_rate_hz: 96_000,
+        rates_hz: vec![],
+        rate: None,
         bits: 32,
         filter: "none".into(),
         filter_hires: "none".into(),
         dither: "none".into(),
         processes: vec![],
+        source_processes: vec![],
         dsd: None,
+        dop_input: false,
+        dsd_to_pcm: engine_core::DSD_TO_PCM.into(),
+        dsd_to_dsd: engine_core::DSD_TO_DSD.into(),
         format: None,
         limits: OutputLimits::new(-60.0, 0.0, 0.0).unwrap(),
         preload: false,
+        pcm_trim_db: 0.0,
+        start_silence_ms: 0,
+        quick_pause: false,
     };
     let full = OutputConfig {
         id: "full".into(),
         endpoint: "zeeflow:127.0.0.1:18901".into(),
         max_rate_hz: 384_000,
+        rates_hz: vec![],
+        rate: None,
         bits: 24,
         filter: "kaiser".into(),
         filter_hires: "kaiser".into(),
         dither: "shaped".into(),
         processes: vec!["limiter".into()],
+        source_processes: vec![],
         dsd: None,
+        dop_input: false,
+        dsd_to_pcm: engine_core::DSD_TO_PCM.into(),
+        dsd_to_dsd: engine_core::DSD_TO_DSD.into(),
         format: None,
         limits: OutputLimits::new(-60.0, -3.0, -20.0).unwrap(),
         preload: false,
+        pcm_trim_db: 0.0,
+        start_silence_ms: 0,
+        quick_pause: false,
     };
     vec![plain, full]
 }
@@ -67,6 +85,65 @@ struct Faulty(usize);
 impl Process for Faulty {
     fn process(&mut self, block: &mut [f64]) {
         self.0 = self.0.checked_sub(block.len()).expect("this part is broken, as the test wants");
+    }
+    fn reset(&mut self) {}
+}
+
+/// Straight lines between the samples, at any ratio: no sound worth hearing, but every length and place is easy to know.
+struct Between {
+    step: f64,
+    place: f64,
+    /// Samples taken, and the last one.
+    taken: f64,
+    last: f64,
+}
+
+impl Resampler for Between {
+    fn process(&mut self, input: &[f64], output: &mut Vec<f64>) {
+        for x in input {
+            // The new sample lies at `taken`, the last one a step before it.
+            while self.place * self.step <= self.taken {
+                let ahead = self.taken - self.place * self.step;
+                output.push(x + (self.last - x) * ahead);
+                self.place += 1.0;
+            }
+            (self.last, self.taken) = (*x, self.taken + 1.0);
+        }
+    }
+    fn flush(&mut self, output: &mut Vec<f64>) {
+        self.process(&[0.0], output);
+    }
+    fn reset(&mut self) {
+        (self.place, self.taken, self.last) = (0.0, 0.0, 0.0);
+    }
+    fn max_output(&self, input_len: usize) -> usize {
+        (input_len as f64 / self.step) as usize + 2
+    }
+    fn delay(&self) -> f64 {
+        0.0
+    }
+}
+
+/// Takes half of it away, or spoils a sample now and then.
+struct Half;
+
+impl Process for Half {
+    fn process(&mut self, block: &mut [f64]) {
+        block.iter_mut().for_each(|x| *x *= 0.5);
+    }
+    fn reset(&mut self) {}
+}
+
+struct Spoiler(f64, usize);
+
+impl Process for Spoiler {
+    fn process(&mut self, block: &mut [f64]) {
+        for x in block {
+            self.1 += 1;
+            if self.1 % 30_000 == 0 {
+                *x = self.0;
+            }
+        }
     }
     fn reset(&mut self) {}
 }
@@ -127,6 +204,10 @@ pub struct Bench {
 impl Bench {
     /// Muted.
     pub fn new(outputs: Vec<OutputConfig>) -> Bench {
+        Bench::with_buffer(outputs, 400)
+    }
+
+    pub fn with_buffer(outputs: Vec<OutputConfig>, buffer_ms: u32) -> Bench {
         let server = Server::start();
         let mut registry = Registry::new();
         dsp_basic::register(&mut registry);
@@ -136,6 +217,24 @@ impl Bench {
         registry.describe(Kind::Filter, "kaiser-long", long);
         for bad in 0..2 {
             registry.add_process(["bad-left", "bad-right"][bad], Arc::new(move |s| Some((0..s.channels).map(|c| Box::new(Faulty(if c == bad { 50_000 } else { usize::MAX })) as Box<dyn Process>).collect())));
+        }
+        // The second takes its time to be made, as a long filter does.
+        for (name, ms) in [("between", 0), ("between-slow", 60)] {
+            registry.add_filter(name, Arc::new(move |from, to, n| {
+                std::thread::sleep(Duration::from_millis(ms));
+                Some((0..n).map(|_| Box::new(Between { step: from as f64 / to as f64, place: 0.0, taken: 0.0, last: 0.0 }) as Box<dyn Resampler>).collect())
+            }));
+        }
+        // Works at the rates of music only, not behind a filter.
+        registry.add_process("half-low", Arc::new(|s| (s.rate_hz <= 192_000).then(|| (0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
+        // The same for a part that says there is nothing to do elsewhere, and one that wants the samples of the file.
+        registry.add_process("half-96k", Arc::new(|s| (s.rate_hz == 96_000).then(|| (0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
+        registry.describe(Kind::Process, "half-96k", About::new("", "", Cost::Low).offers(|_, hz| hz == 96_000).idle_elsewhere());
+        registry.add_process("half-source", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
+        registry.describe(Kind::Process, "half-source", About::new("", "", Cost::Low).source_only());
+        registry.add_process("half", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
+        for (name, bad) in [("spoils-nan", f64::NAN), ("spoils-infinite", f64::INFINITY)] {
+            registry.add_process(name, Arc::new(move |s| Some((0..s.channels).map(|_| Box::new(Spoiler(bad, 0)) as Box<dyn Process>).collect())));
         }
         let simple = registry.modulator("simple-2").unwrap();
         registry.add_modulator("late", Arc::new(move |s| Some(simple(s)?.into_iter().map(|m| Box::new(Late(m, vec![0x69; 256].into())) as Box<dyn Modulator>).collect())));
@@ -149,7 +248,7 @@ impl Bench {
             output_cpu: None,
             event_cpu: None,
             two_threads: true,
-            buffer_ms: 400,
+            buffer_ms,
         };
         let sender = Sender::new_fake(&FakeOptions { capture_bytes: 256 << 20, ..FakeOptions::manual() }).unwrap();
         Bench { engine: CoreEngine::new(config, sender).unwrap(), server }
@@ -165,6 +264,21 @@ impl Bench {
     pub fn activate(&mut self, output: Output) {
         let level = outputs()[output.index()].limits.start();
         activate(&mut self.engine, output, level).unwrap();
+    }
+
+    /// Runs `what` while the target goes on asking, as a real one does.
+    pub fn while_it_asks(&mut self, what: impl FnOnce(&mut CoreEngine)) {
+        let (sender, over) = (self.engine.sender().clone(), std::sync::atomic::AtomicBool::new(false));
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                while !over.load(std::sync::atomic::Ordering::Relaxed) {
+                    let _ = sender.fake().advance(5_000_000);
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            what(&mut self.engine);
+            over.store(true, std::sync::atomic::Ordering::Relaxed);
+        });
     }
 
     /// Serves a track of noise and tones under its name and returns its samples, interleaved.

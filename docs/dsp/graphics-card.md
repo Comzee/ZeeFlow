@@ -122,19 +122,17 @@ A program that ends with `exit` calls `card.close()` first. Another maker's card
 | Letting the card sleep again | NVIDIA, [Runtime API](https://docs.nvidia.com/cuda/cuda-runtime-api/index.html), `cudaDeviceReset`; measured with [`worth.rs`](../../host/engine/crates/dsp-card/examples/worth.rs) |
 | Takeover block by block, trust after 8, refusing impossible values, a million taps as the limit | worked out here: [notes](graphics-card-notes.md#the-audio-side) |
 
-## Two versions, and why this one
+## How large the blocks are
 
-We built the offload twice. **Large blocks** (this one) uses blocks of up to a million samples and a thread of its own for the card. **Small batches** used blocks of at most 2048 samples, up to 16 at a time, and waited for the card on the audio thread. Best passes on the same busy machine, stereo, nanoseconds per output sample:
+The card gets blocks of up to a million samples, and a thread of its own feeds it. Best passes on a busy machine, stereo, nanoseconds per output sample:
 
-| Taps, ratio | Large blocks | Small batches |
-| --- | --- | --- |
-| 4096, ×1 | 41 | **16** |
-| 1 million, ×1 | **9.3** | 45 |
-| 1 million, ×16 | **2.3** | 10 |
-| 16 million, ×16 | **2.4** | 29 |
-| 16 million, ×256 | **1.7** | 10 |
+| Taps | Ratio 1 | 16 | 256 |
+| --- | --- | --- | --- |
+| 4096 | 41 | | |
+| 1 million | 9.3 | 2.3 | |
+| 16 million | | 2.4 | 1.7 |
 
-Small batches won only where the processor beats both. It had two real advantages, both in the notes: card and processor agreed bit for bit, and a filter too large for the card could be split between the two.
+Short blocks do not pay: at 4096 taps the processor alone is faster than the card. What else was tried is in the [notes](graphics-card-notes.md).
 
 ## Open
 

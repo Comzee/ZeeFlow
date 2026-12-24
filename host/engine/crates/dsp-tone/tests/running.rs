@@ -88,6 +88,16 @@ fn hostile_input_does_no_lasting_harm() {
     }
 }
 
+/// Numbers too small for full precision are a hundred times slower to work with, and no sound.
+#[test]
+fn nothing_is_computed_with_denormals() {
+    for (name, mut p) in processes().into_iter().filter(|(n, _)| *n != "delay") {
+        let mut x: Vec<f64> = Noise(3).vec(1000).into_iter().map(|v| v * 1e-305).collect();
+        p.process(&mut x);
+        assert!(x.iter().all(|v| *v == 0.0), "{name}");
+    }
+}
+
 #[test]
 fn dsd_delay_moves_whole_bits_and_changes_none() {
     let mut noise = Noise(6);

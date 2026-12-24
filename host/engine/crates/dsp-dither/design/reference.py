@@ -61,7 +61,28 @@ def polynomial(roots):
     return [mp.re(v) for v in c]
 
 
+# SOURCE: own | the sections printed by published.py: b1 b2 a1 a2 of (1 + b1/z + b2/z^2) / (1 + a1/z + a2/z^2)
+PUBLISHED = {
+    'tilt-4': ['-1.0618 0.325 0 0', '0.0697 0.2346 0 0'],
+    'step-5': ['-2 1 -1.5008 0.5971', '-1.9363 0.9659 -1.5771 0.7444', '-1 0 -0.9625 0'],
+    'step-9': ['-1.8458 0.9227 -1.4864 0.8093', '0.706 0.3577 0 0', '-0.5087 0.3379 0 0', '0.4868 -0.1694 0 0', '-1 0 0 0'],
+}
+
+
+def times(p, q):
+    out = [mp.mpf(0)] * (len(p) + len(q) - 1)
+    for i, a in enumerate(p):
+        for j, b in enumerate(q): out[i + j] += a * b
+    return out
+
+
 def error_filter(mode, rate):
+    if mode in PUBLISHED:
+        top, bottom = [mp.mpf(1)], [mp.mpf(1)]
+        for section in PUBLISHED[mode]:
+            b1, b2, a1, a2 = map(mp.mpf, section.split())
+            top, bottom = times(top, [mp.mpf(1), b1, b2]), times(bottom, [mp.mpf(1), a1, a2])
+        return top, bottom
     band = min(mp.mpf(20000), rate * mp.mpf(20) / mp.mpf('88.2')) / rate
     level = lambda text: mp.mpf(10) ** (mp.mpf(text) / 20)
     if mode == 'peak-1':
@@ -94,6 +115,8 @@ def dither(mode, s, last):
         return mp.mpf(0)
     if mode == 'rectangular':
         return uniform()
+    if mode == 'bell-narrow':
+        return mp.mpf(bin(generator.draw(s)).count('1') - 32) / 24 + uniform()
     if mode == 'triangular-high':
         new = uniform()
         old, last[0] = last[0], new
@@ -135,7 +158,8 @@ if __name__ == '__main__':
     for mode, rates in (('rounding', [705600]), ('rectangular', [705600]), ('triangular', [705600]), ('bell', [705600]), ('triangular-high', [705600]),
                         ('gaussian', [705600]), ('peak-1', [88200, 192000]), ('fir-4', [88200, 192000]), ('deep-5', [352800, 768000]), ('deep-9', [176400, 192000, 768000]),
                         ('slope-5', [192000, 352800, 705600, 768000, 1536000]), ('shelf-1', [176400, 192000]), ('slope-4', [44100, 88200, 192000]), ('shelf-5', [352800, 705600, 768000]),
-                        ('shelf-9', [88200, 176400, 192000, 768000]), ('slope-15', [192000, 352800, 705600, 768000, 1536000])):
+                        ('shelf-9', [88200, 176400, 192000, 768000]), ('slope-15', [192000, 352800, 705600, 768000, 1536000]), ('bell-narrow', [705600]), ('tilt-4', [88200, 192000]),
+                        ('step-5', [88200, 705600]), ('step-9', [88200, 352800])):
         for rate in rates:
             for bits, seed, channel in ((16, 1, 0), (20, 7, 1), (24, 2 ** 64 - 1, 2), (32, 0, 5)):
                 words = run(mode, rate, bits, seed, channel)

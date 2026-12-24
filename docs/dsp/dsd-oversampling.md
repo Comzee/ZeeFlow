@@ -1,11 +1,12 @@
 # Up to a DSD rate
 
-`Status: built and measured by us` (digital measurements, behind stand-in filters and modulators). Code: [`host/engine/crates/dsp-dsd-rate`](../../host/engine/crates/dsp-dsd-rate/src/lib.rs), run by the [resampling engine](resampling.md).
+`Status: built and measured by us` (digital measurements, with FIR filters and one-bit modulators). Code: [`host/engine/crates/dsp-dsd-rate`](../../host/engine/crates/dsp-dsd-rate/src/lib.rs), run by the [resampling engine](resampling.md).
 
-A DSD modulator wants its music at 2.8 to 98 million samples per second. The filter you choose does the part that can matter to the ear: it brings the music from the file's rate to 705.6 or 768 kHz. This part does the rest, up to 128 times more samples, and should add nothing
-of its own. It is always needed for DSD output, and never for PCM.
+A DSD modulator needs 2.8224 to 98.304 million samples a second. The filter you choose normally takes the music to **16 times the source rate**. This part fills in the rest. Both families work, including a switch of family, at DSD64, 128, 256, 512, 1024 and 2048.
 
 ## The choices
+
+Figures below for the steps alone, with a rate in between of 705.6 or 768 kHz. The choice of that rate affects both cost and bandwidth.
 
 | | `SpreadComb` (**recommended**) | `Polynomial` |
 | --- | --- | --- |
@@ -37,14 +38,13 @@ want every 16th (32nd, …) sample to be exactly the one your filter computed, o
 | DSD256 of the 48 kHz family | 640/147 × 9, 4 × 6 | 3.1 | 3.9 % |
 | DSD2048 of the 48 kHz family, 98.3 MHz | 640/147 × 9, 32 × 7 | 0.4 | 4.4 % |
 
-A one-bit modulator of order 7 costs [about ten times as much](../research/dsp/10-numerics-realtime-implementation/modulator-computation.md), so this part never decides whether a machine is fast enough.
-
 ## Using it
 
-The host runs `SpreadComb`. For a program of your own both have names, `spread-comb` and `polynomial`, and a text for the listener: `dsp_dsd_rate::options()`.
+The host uses `spread-comb`, or `polynomial` with `dsd_step = "polynomial"` in the section `[host]` of its config, and chooses its own intermediate rate, up to 768 kHz. Both methods have a name and a description in `dsp_dsd_rate::options()`. The rate check assumes the first filter can do its part.
 
-`dsp_dsd_rate::filter(design, method, options)` makes the whole way, chosen filter included, one part for the registry: `design` to 705.6 or 768 kHz, then these steps. The delay is taken off and the length exact. The design is only ever asked for a doubling of its own source rate, also for
-output in the other family. To other rates than DSD it runs the design alone. `steps(…)` gives the filters for a chain of your own.
+`filter(design, method, options)` builds both stages in one plan. For PCM output it runs just the chosen design. For DSD it asks for the power of two given by `first_rate`. If the filter cannot do it, the helper tries the next smaller power down to four. For a chain of your own, pass the actual first rate to `steps`. For a less costly first filter on hi-res music, `intermediate_rate` gives the compact choice in the table below.
+
+The plan takes off the whole samples of delay and reports the fraction. To play the end, flush it. When preallocating, allow space for the tail as well as the output of a block. A 48 kHz file with samples +1, +1, −1, −1 repeated reached **1.43** behind a Kaiser filter, and 1.55 where it stopped after half a pair. Leave room for peaks before the [one-bit decision](dsd-compensated.md).
 
 ## How it works
 
@@ -65,20 +65,32 @@ Multiplications per output. Half-bands come near, but need seven passes over the
 
 ### The rate in between
 
-**705.6 / 768 kHz** for sources up to 192 kHz, four times the source above that. HQPlayer's manual gives "minimum 16x" of the *source*, so 192 kHz goes to 3.072 MHz first, which its author says makes the first stage four times heavier than for 48 kHz. Here it is not needed: from 768 kHz the images are just
-as far down for 6 more taps in the cheap step, and your long filter runs at a quarter of the rate. `steps` accepts 16x too. Below 4x it stops working well: at 2x the comb would lower the edge of the music by 20 dB. If a chain must stop at 2x, as with a 352.8 kHz source at 705.6 kHz, treat the source as a 176.4 kHz one: images of everything up to 88 kHz are then below −300 dB, of 120 kHz −228 dB, of 176 kHz −151 dB (polynomial: −261 and −145), and the level at 176 kHz falls by 0.03 dB.
+| Source | First choice to 11.2896 MHz¹ | To 2.8224 MHz | Compact |
+| --- | --- | --- | --- |
+| 8 kHz | 128 kHz | 128 kHz | 1.024 MHz |
+| 44.1 / 48 kHz | 705.6 / 768 kHz | same | same |
+| 96 kHz | 1.536 MHz | 1.536 MHz | 768 kHz |
+| 192 kHz | 3.072 MHz | 1.536 MHz | 768 kHz |
+| 384 kHz | 6.144 MHz | 1.536 MHz | 1.536 MHz |
+| 768 kHz | 6.144 MHz | 3.072 MHz | 3.072 MHz |
+
+¹ For a 768 kHz file, the first rate is 6.144 MHz on the way to 11.2896 MHz and 12.288 MHz on the way to 12.288 MHz. For the latter the second stage has nothing to do.
+
+At 192 kHz, 16× keeps more of the filter's response above the music. The compact rate saves three quarters of the work on a long first filter. Its second stage needs six more taps for the same image rejection. Below 4x it stops working well: at 2x the comb would lower the edge of the music by 20 dB. If a chain must stop at 2x, as with a 352.8 kHz source at 705.6 kHz, treat the source as a 176.4 kHz one: images of everything up to 88 kHz are then below −300 dB, of 120 kHz −228 dB, of 176 kHz −151 dB (polynomial: −261 and −145), and the level at 176 kHz falls by 0.03 dB.
 
 ### The other family
 
-44.1 to 48 is exactly 160/147. The first step goes to the *lowest* DSD rate of the other family (640/147 or 147/40), a second one doubles from there. Going straight to DSD2048 would need 20,480 sets of weights, over a megabyte, too much for the fast cache.
+44.1 to 48 is exactly 160/147. The first step goes to the *lowest* DSD rate of the other family (640/147 or 147/40), a second one multiplies by a power of two from there. Going straight to DSD2048 would need 20,480 sets of weights, over a megabyte, too much for the fast cache.
+
+With awkward clocks such as 44,099 Hz, one step can need thousands of phases. Both methods use polynomial interpolation for that fraction. See [Unusual ratios](dsd-oversampling-notes.md#unusual-ratios).
 
 ### How deep, how flat
 
-Five taps would do for every modulator we tried (see below). We took 300 dB all the same: it is the figure HQPlayer's author named as his aim, it lies at the rounding noise of 64-bit numbers, so the question is closed, and it costs 1.7 % of a core at DSD2048. Flat within 10⁻¹⁰ dB costs one more tap at the low rate than his 5·10⁻⁹.
+Five taps would do for every modulator we tried (see below). We took 300 dB all the same: it is the figure HQPlayer's author named for PCM filters, it lies at the rounding noise of 64-bit numbers, so the question is closed, and it costs 1.7 % of a core at DSD2048. Flat within 10⁻¹⁰ dB costs one more tap at the low rate than his 5·10⁻⁹.
 
 ### The polynomial
 
-The number of neighbours is the smallest multiple of 4 whose error is below 3.2·10⁻¹⁶ (−310 dB) for the source's band: 16 for a 44.1 or 48 kHz source, 24 for 96, 40 for 192. Error formula: [resampling notes](resampling-notes.md#the-bridges-error).
+The number of neighbours is the smallest multiple of 4 whose error is below 3.2·10⁻¹⁶ (−310 dB) for the source's band: 16 at 16×, 24 at 8×, 40 at 4×. Error formula: [resampling notes](resampling-notes.md#the-bridges-error).
 
 ## What should happen to images?
 
@@ -107,18 +119,18 @@ The same holds for what your *own* filter leaves above 22 kHz. This part keeps i
 | Polynomial through the neighbours | textbook: Lagrange interpolation; number of points: new here |
 | The modulator study | new here; the loop: [our survey](../research/dsp/07-delta-sigma-dsd/theory-linear-model-and-sqnr.md) |
 
-## Two versions, both kept
+## How the two methods run
 
 Measured by one program, the spread comb and the polynomial both reach what they promise.
 
-- **Run by the shared engine.** We first wrote separate loops for each. The shared engine gives the same output. From 8x up it is 1.3 to 4 times faster than the loops made for the comb and 2 to 8 times faster than those for the polynomial; at 4x (DSD64) it is 1.6 times slower than the comb's, where a whole channel costs 1 % of a core. With it comes exact alignment.
-- **No split for the polynomial.** With slower loops it paid to go to 8x and then on with 8 taps. In one step the shared engine is faster.
-- **16x of the source as the rate in between,** never above the output rate, needs no code: `steps` takes it. It is the dearer choice for hi-res sources, 192 kHz via 3.072 MHz.
+- **Run by the shared engine**, which aligns them exactly. Loops written for one method alone give the same output. From 8x up the engine is 1.3 to 4 times faster than such loops for the comb and 2 to 8 times faster than for the polynomial; at 4x (DSD64) it is 1.6 times slower than the comb's, where a whole channel costs 1 % of a core.
+- **No split for the polynomial.** One step is faster in the shared engine than 8x followed by a step with 8 taps.
+- **16× of the source** is the first choice in `filter`. The compact path remains available through `steps`.
 - **Hi-res input at 768 kHz is too much for 16 points:** 192 kHz content would come out only 148 dB clean. That is why the number of points now follows the source.
 
 ## What is not known
 
-- Behaviour with the real modulators of this project, and measurements at a DAC's output. The noise figures come from single runs of 1 to 5 million samples and compare steps, not modulators.
+- Measurements at a DAC's output. The noise figures come from single runs of 1 to 5 million samples and compare steps, not modulators.
 - How large an image a given DAC or amplifier takes in its stride. We found no published figure.
 - Listening comparisons: open; both methods are there to try.
 - Speed on ARM.
