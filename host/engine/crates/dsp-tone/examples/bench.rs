@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 //! Prints the cost of what a setup can hold, in ns per sample and channel: the best of nine runs each.
 //! `cargo run --release -p dsp-tone --example bench`
+use dsp_api::LinkedProcess;
+use dsp_tone::all_channels;
 use dsp_tone::matrix::Matrix;
 use dsp_tone::output::OutputStage;
 use dsp_tone::setup::Setup;
@@ -27,17 +29,24 @@ fn main() {
         ("cross-feed, middle=kept", both("", "", "crossfeed out0 out1 middle=kept")),
         ("loudness", both("", "", "loudness out0 out1")),
         ("correction from a measurement", "correct out0 out1 \"measured.txt\"".into()),
+        ("stage", "stage out0 out1".into()),
+        ("stage, room=yes", "stage out0 out1 room=yes".into()),
+        ("headphone", "headphone out0 out1 \"measured.txt\"".into()),
+        ("stage, room=yes, headphone", "stage out0 out1 room=yes\nheadphone out0 out1 \"measured.txt\"".into()),
     ];
     println!("{:36}{:>22}{:>22}{:>22}", "ns per sample; delay; start-up", 44_100, 192_000, 705_600);
-    for (name, text) in cases {
+    // One word as an argument: only the cases with it in their name.
+    let only = std::env::args().nth(1).unwrap_or_default();
+    for (name, text) in cases.into_iter().filter(|(name, _)| name.contains(&only)) {
         print!("{name:36}");
         let setup = Setup::parse(&text, &dir).expect("the cases are valid");
         for rate in [44_100u32, 192_000, 705_600] {
             let begun = Instant::now();
+            let mut ears = setup.ears().expect("a valid setup").map(|_| all_channels(&setup, rate, 2).expect("a valid setup").0);
             let mut matrix = (!setup.pipes.is_empty()).then(|| Matrix::new(&setup, rate, 2, 2, -30.0).expect("a valid setup"));
-            let mut output = matrix.is_none().then(|| OutputStage::new(&setup, rate, 2).expect("a valid setup"));
+            let mut output = (matrix.is_none() && ears.is_none()).then(|| OutputStage::new(&setup, rate, 2).expect("a valid setup"));
             let made = begun.elapsed().as_secs_f64() * 1e3;
-            let delay = matrix.as_ref().map_or(0, |m| m.delay()) + output.as_ref().map_or(0, |o| o.delay());
+            let delay = matrix.as_ref().map_or(0, |m| m.delay()) + output.as_ref().map_or(0, |o| o.delay()) + ears.as_ref().map_or(0, |e| e.delay());
             let n = (4 * delay).max(1 << 17);
             let mut best = f64::MAX;
             for _ in 0..9 {
@@ -47,6 +56,9 @@ fn main() {
                 for (a, b) in x.chunks_mut(2048).zip(y.chunks_mut(2048)) {
                     if let Some(m) = &mut matrix {
                         m.process_in_place(&mut [&mut *a, &mut *b]);
+                    }
+                    if let Some(e) = &mut ears {
+                        e.process(&mut [&mut *a, &mut *b]);
                     }
                     if let Some(o) = &mut output {
                         o.process(&mut [a, b]);

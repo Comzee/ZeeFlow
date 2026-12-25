@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-ladder"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Noise shapers for resistor-ladder DACs with 16 to 20 good bits: noise fitted to the ear at every rate, and quiet music kept off the half-scale switch"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-dither = { path = "../dsp-dither" }
+
+[dev-dependencies]
+dsp-clear = { path = "../dsp-clear" }
+rustfft = "6.4"

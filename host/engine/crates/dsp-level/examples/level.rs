@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 //! Try the level stage on files of raw little-endian 64-bit floats, channels interleaved.
 
-use dsp_api::Process;
-use dsp_level::{advice, analysis::*, fader::Fader, knee::*, limiter::*, units::*, volume::Volume};
+use dsp_api::{LinkedProcess, Process};
+use dsp_level::{advice, analysis::*, crest::CrestLimiter, fader::Fader, knee::*, limiter::*, units::*, volume::Volume};
 use std::time::Instant;
 
 const HELP: &str = "\
 level volume IN OUT RATE CHANNELS DB [DB2 SECONDS]      play at DB; go to DB2 after SECONDS ('mute' works too)
-level limit  IN OUT RATE CHANNELS [pcm|modulator|peaks|quick|steady|keep|simple] [look=MS] [hold=MS:MS] [grace=MS] [scale=FACTOR]
+level limit  IN OUT RATE CHANNELS [pcm|modulator|peaks|quick|steady|keep|simple|crest] [look=MS] [hold=MS:MS] [grace=MS] [scale=FACTOR]
 level scan   RATE CHANNELS FILE...                      loudness, true peak and advice per track and for the album
 level speed                                             nanoseconds per sample, volume and limiter";
 
@@ -57,7 +57,7 @@ fn limit(input: &str, output: &str, rate: &str, channels: &str, options: &[&str]
     let mut scale = 1.0;
     for &o in options {
         match o.split_once('=') {
-            None if matches!(o, "quick" | "steady" | "keep" | "simple") => {}
+            None if matches!(o, "quick" | "steady" | "keep" | "simple" | "crest") => {}
             None if o == "pcm" => s = LimiterSettings::PCM,
             None if o == "modulator" => s = LimiterSettings::MODULATOR,
             None if o == "peaks" => s = LimiterSettings::MODULATOR_WITH_PEAKS,
@@ -69,6 +69,13 @@ fn limit(input: &str, output: &str, rate: &str, channels: &str, options: &[&str]
         }
     }
     let mut audio = read(input, channels.parse()?)?;
+    if options.first() == Some(&"crest") {
+        let mut limiter = CrestLimiter::new(rate.parse()?, audio.len());
+        let delay = limiter.delay();
+        for c in &mut audio { c.resize(c.len() + delay, 0.0); }
+        limiter.process(&mut audio.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>());
+        return write(output, &audio, delay);
+    }
     if let Some(&name @ ("quick" | "steady" | "keep" | "simple")) = options.first() {
         let hz = rate.parse()?;
         for c in &mut audio {

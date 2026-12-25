@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-overs"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A limiter that moves what passes full scale above the range of hearing instead of turning the music down"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }

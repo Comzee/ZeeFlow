@@ -8,16 +8,37 @@ The host computes in 64-bit numbers, a DAC takes whole numbers of 16 to 32 bits.
 **What it is for.** Three kinds of DAC, three jobs:
 
 - **A 24 or 32-bit delta-sigma DAC** (most DACs). Flat dither at 24 bits lies at −142 dBFS or lower, under the noise of [low-noise chips](../research/dsp/06-dither-noise-shaping/word-length-and-the-dac.md) (−127 to −132). Start: `triangular`, 10 dB or more under the chip's noise at 0.6 % of a core for stereo at 1536 kHz.
-- **A resistor-ladder DAC.** Its lowest bits are often wrong. Send it fewer bits, 18 to 20, so that the bad ones are never used, and a shaper at a high rate to make up for the lost ones.
+- **A resistor-ladder DAC.** Its lowest bits are often wrong. Send it fewer bits, 18 to 20, so that the bad ones are never used, and a shaper to make up for the lost ones, best at a high rate.
 - **An old 16-bit chip.** Flat 16-bit noise is above the chip's own; at 176.4 kHz a shaper brings it below.
 
 ## The choices
 
-| Your DAC | At 44.1, 48 | 88.2, 96 | 176.4, 192 | 352.8, 384 | 705.6, 768 and up |
-| --- | --- | --- | --- | --- | --- |
-| takes 24 or 32 good bits | **`triangular`** | **`triangular`** | **`triangular`** | **`triangular`** | **`triangular`** |
-| 16 to 20 good bits | `triangular`, or `slope-4` | **`slope-4`** | **`shelf-9`** | **`shelf-5`** | **`slope-15`** |
-| the same, another balance | | `fir-4` | `deep-9`, more depth; `shelf-1`, least ultrasound | `deep-5`, more depth | `shelf-5`, least noise in all; `slope-5`; `deep-5` |
+| Your DAC and your music | Take | What you gain | What you pay |
+| --- | --- | --- | --- |
+| 24 or 32 good bits, any rate | **`triangular`** | no distortion, a steady hiss far under the DAC's own | nothing you can hear |
+| 16 to 20 good bits, any rate | **[`ladder-quiet`](ladder.md)** | 1 to 9 dB less noise in all than the older shaper with the least audible hiss, at every rate, and at 44.1 and 88.2 kHz 8 to 9 dB less audible hiss too. From 352.8 kHz up some older ones go deeper, [far under hearing](#when-it-matters) | 3 dB more noise in all than `triangular` at 44.1 kHz |
+| 16 good bits at 44.1 or 48 kHz, quiet music played loud | [`hearing-16`](dither-follow.md) | the least audible hiss of all: 3 to 4 dB less than `ladder-quiet` | 7 dB more noise in all than `ladder-quiet`, nearly all above 14 kHz |
+| the same, and a shaper that uses the music to hide the hiss | [`mask-follow`](mask-follow.md) | the best worst case in our test with 11 pieces: at least 4 dB less audible than any older shaper | 2 dB more noise in all than `hearing-16`, three times the computing |
+| the same, and only music that is held, such as strings | [`music-16`](dither-follow.md) | 6 dB less audible than `hearing-16` with quiet strings | for 5 to 10 ms after a sound stops its noise lies bare, in speech up to 6.5 dB over what the music hides; ten times the computing |
+| 16 to 20 good bits, and a hiss that must not stop in silence | [`ladder-steady`](ladder-steady.md) | like `ladder-quiet`; at 352.8 kHz 6 dB less noise at 20 to 40 kHz | up to 1 dB more noise in all than `ladder-quiet` |
+| an R2R ladder of 16 to 18 good bits, quiet music, and something behind it that blocks direct current | [`ladder-lifted`](ladder.md) | music under −57 dBFS misses the ladder's worst step: errors 13 dB lower at 44.1 kHz, almost 50 at 352.8 | direct current of 0.13 % of full scale at the output |
+| an R2R ladder whose step across zero you have measured | [`ladder-measured`](ladder-steady.md#a-dac-you-have-measured) | takes that one error out, for loud and quiet music | a measurement for each channel; a wrong figure adds distortion |
+
+### When it matters
+
+At 16 bits, with a full-scale sine at 105 dB SPL, the noise in the worst hearing band lies this far from the threshold of hearing (dB, under 0 is not heard). "Older" is the one of the older shapers with the lowest figure at that rate. In brackets: noise in all, dBFS.
+
+| kHz | Older | `ladder-quiet` | `hearing-16` | `mask-follow` |
+| --- | --- | --- | --- | --- |
+| 44.1 | `shelf-9` −6.4 (−87.9) | −14.3 (−90.5) | −17.0 (−83.4) | −16.1 (−81.4) |
+| 88.2 | `peak-1` −15.2 (−87.3) | −24.7 (−89.9) | −31.7 (−85.3) | −29.9 (−82.3) |
+| 176.4 | `deep-9` −43.0 (−83.6) | −42.4 (−88.7) | −54.9 (−84.3) | −53.8 (−82.4) |
+| 352.8 | `slope-5` −60.3 (−83.8) | −51.3 (−91.1) | | |
+| 705.6 | `clear-24` −141.5 (−77.8) | −90.0 (−86.8) | | |
+
+So from 88.2 kHz up, or with more than 16 bits, nobody hears a difference between them; take the one with the least noise in all, `ladder-quiet`. If your ears or your tweeters mind treble, take it at 44.1 kHz too. Nobody has listened yet: all figures on this page come from measured words and from models of hearing.
+
+**The older shapers** for 16 to 20 good bits stay as they were: `slope-4` (or `fir-4`) at 88.2 and 96 kHz, `shelf-9` (`deep-9` for more depth, `shelf-1` for the least ultrasound) at 176.4 and 192, `shelf-5` (`deep-5`) at 352.8 and 384, `slope-15` (`slope-5`, `shelf-5`) at 705.6 and 768.
 
 **The bits to set** are those the DAC is truly straight to, not those it accepts. If in doubt take the lower number together with a shaper: in our ladder model one bit too many costs far more than one too few. To find it, play a 1 kHz tone at −120 dBFS through `slope-15` at the
 highest rate, look at the DAC's output with an analyser, and take the longest word that shows no harmonics. The setting affects PCM only. Every word from 16 to 32 bits is left-aligned in a signed 32-bit integer. A 19-bit word leaves the low 13 bits zero. It cannot fix errors in the 19 bits that remain.
@@ -78,6 +99,8 @@ Every option at every rate, for your word length: `cargo run --release --example
   peak of `slope-5`. In theory less noise just above 20 kHz leaves less for an amplifier's or a DAC's non-linearity to fold back into the audible band; how much depends on the model.
 - **Following the rate or the ear.** `shelf-*`, `slope-4` and `slope-15` end their quiet band at 20 kHz at every rate, and at 44.1 and 48 kHz they shrink it to 10 kHz. `deep-*`, `step-*`, `tilt-4`, `peak-1`, `rise-1`, `fir-4` and `slope-5` keep their shape and stretch with the rate. The lowest rate each is offered at is one where it lowers the noise, or, for `step-*`, one with a published curve.
 - **At 44.1 and 48 kHz there is no room above.** Every shaper then makes 0 to 20 kHz louder as a whole; `slope-4` still lowers what the ear hears by 5 dB. With 16 bits that is a change at −93 dBFS, with 24 bits at −142.
+
+**For ladder DACs** and all others with 16 to 20 good bits there are newer shapers: [`ladder-quiet` and `ladder-lifted`](ladder.md), [`ladder-steady` and `ladder-measured`](ladder-steady.md), and up to 192 kHz [`hearing-16` and `music-16`](dither-follow.md) and [`mask-follow`](mask-follow.md).
 
 One more shaper for 705.6 and 768 kHz has a page of its own: [`clear-24`](clear.md#the-shaper), 24th order, the deepest to 20 kHz, with more noise above 150 kHz; and `clear-24-even`, with the noise in all of `slope-5`.
 
@@ -178,11 +201,11 @@ For each order the choices also include two designs for depth or low total noise
 | Design | from formulas at start, any rate | `deep-*` from formulas, the others fixed tables |
 | Time per sample, 15th order | `slope-15` 11 ns | `slope-5` 7 ns; 21 ns with all fifteen poles |
 
-Start: the first of each pair, with 1.5 to 3 dB less noise in all. The second is up to 18 dB deeper below 10 kHz, from 176.4 kHz on at levels under the noise of the chips named above. `slope-4` and `fir-4` make the same noise in all; weighted by the threshold of hearing `slope-4` is 2 dB lower at 88.2 kHz. All run in the same loop. For the twenty modes included in the 60-digit reference, all 264,000 words agree. All 23 modes are tested through the registry.
+Start: the first of each pair, with 1.5 to 3 dB less noise in all. The second is up to 18 dB deeper below 10 kHz, from 176.4 kHz on at levels under the noise of the chips named above. `slope-4` and `fir-4` make the same noise in all; weighted by the threshold of hearing `slope-4` is 2 dB lower at 88.2 kHz. All run in the same loop. For the twenty modes included in the 60-digit reference, all 264,000 words agree. Every mode is tested through the registry, and a pinned sum of its words shows any change.
 
 ## Open
 
 - Measurements at the output of a DAC. The figures for ladder DACs come from a static model ([`ladder.py`](../../host/engine/crates/dsp-dither/design/ladder.py)) without glitches and settling. Errors of a ladder's **upper** bits stay with every setting here.
 - The effect of ultrasonic noise at these levels in a given amplifier or DAC.
-- Listening comparisons of all 23 options.
+- Listening comparisons of all options.
 - On another computer system the last digit of a coefficient could differ, which would change single words but not the noise.

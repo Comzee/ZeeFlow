@@ -317,10 +317,13 @@ pub enum DspKind {
     Format,
     /// Which rate is sent for music of another one, up to what [`DspKind::Format`] allows.
     Rate,
+    /// Whether bass and treble follow the volume, and from which volume down. `here` is the volume set now; what is chosen by it, kept and shown is
+    /// `from-` and that volume, such as `from-14.5` for -14.5 dB. Like the volume it is heard at once, also with [`Apply::NextTrack`].
+    Loudness,
 }
 
 impl DspKind {
-    pub const ALL: [DspKind; 6] = [DspKind::Filter1x, DspKind::FilterHires, DspKind::Shaper, DspKind::Modulator, DspKind::Rate, DspKind::Format];
+    pub const ALL: [DspKind; 7] = [DspKind::Filter1x, DspKind::FilterHires, DspKind::Shaper, DspKind::Modulator, DspKind::Rate, DspKind::Format, DspKind::Loudness];
     pub fn name(self) -> &'static str {
         match self {
             DspKind::Filter1x => "filter_1x",
@@ -329,6 +332,7 @@ impl DspKind {
             DspKind::Modulator => "modulator",
             DspKind::Format => "format",
             DspKind::Rate => "rate",
+            DspKind::Loudness => "loudness",
         }
     }
     pub fn from_name(s: &str) -> Option<DspKind> {
@@ -439,6 +443,14 @@ pub trait Engine: Send {
     fn loudest_db(&self) -> f32;
     /// Sets the level, by a short ramp. The engine checks it again against the limits of its own active output.
     fn set_volume(&mut self, level: Level) -> Result<(), EngineError>;
+    /// The ceiling in force on an output, a guard's or its own. The level is never above it; this is for what is louder than the level, the
+    /// bass and treble of [`DspKind::Loudness`]: from now on no sample is made louder than full scale at this level. `false`: some that are
+    /// louder, by those or by the level itself, are still on their way out, or in what a target loads: ask again. An engine that plays everything at
+    /// the level has nothing to do.
+    fn set_ceiling(&mut self, output: Output, ceiling_db: f32) -> bool {
+        let _ = (output, ceiling_db);
+        true
+    }
 
     /// The output that is enabled; `None` while muted (no audio can leave).
     fn output(&self) -> Option<Output>;
@@ -454,6 +466,11 @@ pub trait Engine: Send {
     fn dsp(&self, output: Output) -> Dsp {
         let _ = output;
         Dsp::default()
+    }
+    /// The option that `id` means: itself, or the one that has replaced it. A choice kept in a file may hold an old name.
+    fn dsp_today(&self, kind: DspKind, id: Id) -> Id {
+        let _ = kind;
+        id
     }
     /// Changes the kinds named, all or none. It checks what can be checked without designing a filter; what fails later ends the play with
     /// `DspFailed`. `Now` keeps `play_serial`, the place, and paused or playing. The level is not touched. For an output that is not

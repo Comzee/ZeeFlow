@@ -16,6 +16,7 @@
 
 pub mod advice;
 pub mod analysis;
+pub mod crest;
 pub mod fader;
 pub mod knee;
 mod lanes;
@@ -30,8 +31,8 @@ pub mod volume;
 use dsp_api::{About, Cost, Kind, LinkedProcess, Process, Registry, Setup};
 use std::sync::Arc;
 
-/// Puts the limiters into the registry. `limiter-patient` gives both channels one gain, in the others each channel limits by
-/// itself.
+/// Puts the limiters into the registry. `limiter-patient` and `limiter-crest` give both channels one gain, in the others
+/// each channel limits by itself.
 ///
 /// The volumes are not in it: a volume takes commands while it runs, which the registry's `Process` has no way to give.
 pub fn register(registry: &mut Registry) {
@@ -45,6 +46,9 @@ pub fn register(registry: &mut Registry) {
     registry.add_linked_process("limiter-patient", Arc::new(|s| Some(Box::new(LinkedLimiter::new(s.rate_hz, s.channels, LimiterSettings::PCM)) as Box<dyn LinkedProcess>)));
     registry.describe(Kind::Process, "limiter-patient",
         About::new("Patient limiter", "One gain for left and right. Back 0.2 s after one stray peak; dense, clipped music gets one steady level, 1 to 4 dB lower.", Cost::Low).measured_ns(1.7).recommended());
+    registry.add_linked_process("limiter-crest", Arc::new(|s| Some(Box::new(crest::CrestLimiter::new(s.rate_hz, s.channels)) as Box<dyn LinkedProcess>)));
+    registry.describe(Kind::Process, "limiter-crest",
+        About::new("Crest limiter", "Loud music: the mildest worst moment, 0.8 dB softer on average. Adds ultrasound, answers 0.16 s later; from 88.2 kHz up.", Cost::Low).measured_ns(12.0));
     add(registry, "limiter-patient-separate",
         About::new("Patient limiter, channels apart", "0.2 to 0.4 dB louder on dense music; the balance can shift by 2 dB, or 3 when one side is louder.", Cost::Low).measured_ns(2.0),
         |hz| Limiter::new(hz, LimiterSettings::PCM));

@@ -5,6 +5,8 @@
 Below about 300 Hz the response at your chair is made mostly by the resonances of the room: some notes ring on, others nearly cancel. Above that, direct sound and reflections mix; ears separate them, a microphone adds them up ([Toole, 2015](https://www.linkwitzlab.com/Toole-Room%20calibration.pdf)).
 So this page corrects peaks in the bass.
 
+**Two ways.** This page does it by hand, with Room EQ Wizard: you see everything and decide. [The player can do it itself](../dsp/room.md) from recordings at the same places, up to the setup file. In rooms made by computer its bass was about as even as very good work by hand, with less bass taken away, but resonances rang longer. Steps 2, 3, 7 and 8 here are the same for both, and so are the places of step 4. Either way a limiter follows the correction.
+
 **First without electronics:** measure with the chair and the speakers in two or three places. A dip that no filter can fill is often gone half a metre further on.
 
 ## What you need
@@ -144,7 +146,7 @@ pipe in0 > eq "left-filters.txt" > lshelf f=80 g=2 > out0
 pipe in1 > eq "right-filters.txt" > lshelf f=80 g=2 > out1
 ```
 
-In the blind test above the preferred corrections were smooth with **extended bass**, not flat. To compare with and without at equal loudness: [check by ear](headphones.md#5-check-by-ear).
+In the blind test above the preferred corrections were smooth with **extended bass**, not flat. To compare with and without at equal loudness: [check by ear](headphones.md#6-check-by-ear).
 
 Measure again when speakers, chair or large furniture have moved.
 

@@ -44,6 +44,19 @@ def test_only_changed_kinds_are_sent(tmp_path):
     ) == [{}, {}, {"shaper": "x"}]
 
 
+def test_loudness_is_heard_at_once_and_the_rest_from_the_next_track(tmp_path):
+    cases = [  # changes, something plays, the target can be reached
+        ({"loudness": "here"}, True, True, "now"),
+        ({"shaper": "x"}, True, True, "next"),
+        ({"shaper": "x", "loudness": "here"}, True, True, "both"),
+        ({"loudness": "here"}, True, False, "next"),
+        ({"shaper": "x"}, False, True, "now"),
+        ({}, True, True, "next"),
+    ]
+    heard = run_node(tmp_path, f"{json.dumps(cases)}.map(c => d.heard(c[0], c[1], c[2]))")
+    assert heard == [c[3] for c in cases]
+
+
 def test_cost_says_where_the_figure_is_from(tmp_path):
     cases = [(None, None), (0.004, "author"), (0.4, "author"), (0.4, "host")]
     options = [{"cost": "low", "cpu_share": c, "cpu_share_from": w} for c, w in cases]

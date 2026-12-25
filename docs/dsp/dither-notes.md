@@ -196,6 +196,5 @@ tried two other made-up faults. A smooth bend that vanishes on the 20-bit grid w
 
 ## Open
 
-- Shaping that follows the music was not tried.
 - The generator runs in digital silence. There is no timed mute.
 - Where a player's `slope` should rise depends on the DAC's own output filter. A shaper made for one measured DAC could do better than any here ([our survey](../research/dsp/06-dither-noise-shaping/optimal-high-rate-shapers.md)).

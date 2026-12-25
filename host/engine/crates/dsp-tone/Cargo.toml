@@ -10,5 +10,6 @@ publish = false
 [dependencies]
 dsp-api = { path = "../dsp-api" }
 dsp-convolver = { path = "../dsp-convolver" }
+dsp-level = { path = "../dsp-level" }
 num-complex = "0.4"
 rustfft = "6"

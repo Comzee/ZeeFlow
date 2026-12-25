@@ -28,6 +28,7 @@ Run as the player runs it ([`compare`](../../host/engine/crates/zeeflow-host/exa
 | Music held back by the host | 311 ms | 26 | 232 | 26 |
 | One core, both channels | 0.7 % | 0.4 % | 0.7 % | 0.4 % |
 
+- **Fainter ringing for a little treble:** [`clear-faint`](clear-faint.md) and [`taper-20`](taper.md), side by side with `clear` and others in [one table](clear-faint.md#which-one-do-i-pick). By every figure there the ringing of all of them, `clear` included, is under the threshold of hearing.
 - **What you gain:** treble to 21.1 kHz within 0.001 dB, nothing let through above 22.05 kHz, and a seventh of the ringing of `flattop-short` above −100 dB.
 - **What you pay:** twice the ringing of `deep-linear`, and a third of a second of delay.
 - Calculated from the taps, the strongest image is at −315 dB and the level up to 20 kHz is right to −313 dB. Running it in 64-bit numbers leaves noise and errors at −318 dBFS to 20 kHz.
@@ -48,7 +49,7 @@ Run as the player runs it ([`compare`](../../host/engine/crates/zeeflow-host/exa
 | One core, both channels | 0.7 % | 1.5 % |
 
 - **What you gain:** 1.6 kHz more, all of it far above hearing.
-- **What you pay:** 17 times the ringing above −100 dB, at 44 kHz, and 0.3 s more wait. For the shortest ringing keep `clear`.
+- **What you pay:** 17 times the ringing above −100 dB, at 44 kHz, and 0.3 s more wait. Of these two `clear` rings less; [`clear-faint`](clear-faint.md) and [`taper-hires`](taper.md) begin to fall near 30 kHz from 88.2 and ring less still.
 - The steeper the edge, the longer it rings. The same search with the edge begun at 43.9 kHz gives 16 ms above −100 dB, at 43.8 kHz 11 ms, at 43.5 kHz 6 ms.
 
 ## The shaper
@@ -142,7 +143,6 @@ No patent search was made.
 
 - Listening, and measurements at the output of a DAC.
 - What a certain DAC or amplifier does with −126 dBFS of noise above 150 kHz.
-- A gentler version for files of 88.2 kHz and up. There the edge could begin at 30 kHz and ring much shorter.
 - `clear-hires` and `clear-24-even` have not been listened to.
 
 ## Ask your LLM

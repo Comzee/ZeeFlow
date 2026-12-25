@@ -19,7 +19,7 @@ const CHUNK: usize = 64;
 /// What is still missing at `x` = 0..1 of the way through a change: 1 at the start, 0 at the end, four zero
 /// derivatives at both ends. All terms are positive, so it is monotone and accurate to the last bits.
 #[inline(always)]
-fn remaining(x: f64) -> f64 {
+pub fn remaining(x: f64) -> f64 {
     let y = 1.0 - x;
     let y2 = y * y;
     y2 * y2 * y * (1.0 + x * (5.0 + x * (15.0 + x * (35.0 + x * 70.0))))

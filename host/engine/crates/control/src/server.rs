@@ -665,6 +665,7 @@ fn command(host: &mut Host, engine: &mut dyn Engine, method: &str, parts: &[&str
             let o = named(host, id)?;
             let n = field.and_then(|v| v.parse::<u64>().ok()).filter(|n| (1..=WHOLE_MAX).contains(n));
             host.end_guard(o, n.ok_or_else(|| Refusal::invalid("`generation` must be a whole number from 1"))?)?;
+            host.tell_ceiling(engine, o);
         }
     }
     Ok(None)

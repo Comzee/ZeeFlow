@@ -57,6 +57,41 @@ fn a_louder_moment_on_its_way_out_is_told_until_it_has_left() {
     }
 }
 
+/// A process behind the volume still has what was made louder, long after the volume has come down.
+#[test]
+fn a_louder_moment_inside_a_process_is_told_until_it_has_left() {
+    for (process, up_ms) in ["holds-200ms", "late-200ms", "limiter-crest"].into_iter().flat_map(|p| [20, 120, 300].map(|ms| (p, ms))) {
+        let mut list = outputs();
+        list[0].processes = vec![process.into()];
+        let mut b = Bench::new(list);
+        b.activate(PLAIN);
+        constant(&b, "a", 3 * 44_100);
+        volume(&mut b, -40.0);
+        b.play(&["a"]);
+        b.advance(0.5);
+        volume(&mut b, 0.0);
+        b.settle();
+        b.engine.sender().fake().advance(up_ms * 1_000_000).unwrap();
+        b.settle();
+        volume(&mut b, -40.0);
+        let (mut from, mut waited) = (b.sent(1).len(), 0);
+        while b.engine.loudest_db() > -40.0 {
+            assert!(waited < 1000, "it never comes down");
+            let told = b.engine.loudest_db();
+            b.engine.sender().fake().advance(5_000_000).unwrap();
+            let all = b.sent(1);
+            assert!(loudest(&all[from..]) <= told + 0.001, "raised for {up_ms} ms: {} dB left, and {told} dB was told", loudest(&all[from..]));
+            from = all.len();
+            b.settle();
+            waited += 5;
+        }
+        b.play_out();
+        let all = b.sent(1);
+        assert!(loudest(&all[from..]) < -39.99, "raised for {up_ms} ms: {} dB left after that", loudest(&all[from..]));
+        assert!(up_ms < 120 || loudest(&all) == 0.0, "the raise was heard");
+    }
+}
+
 /// The target asks for 100 ms at a time, which is more than one block: the loudest of them counts, not the last.
 #[test]
 fn a_louder_block_counts_while_the_words_behind_it_go_out_with_it() {
@@ -90,10 +125,18 @@ fn a_play_that_is_over_is_not_loud_any_more() {
     assert_eq!(b.engine.loudest_db(), -40.0);
 }
 
-/// Tracks of 5 ms, every second one with a trim of its own, give blocks as short: levels change at any point of a ramp.
+/// Tracks of 5 ms, every second one with a trim of its own, give blocks as short: levels change at any point of a ramp. With loudness on the
+/// volume is another one, whose moves overlap; here all levels are over the one from which it adds something.
 #[test]
 fn nothing_leaves_louder_than_was_told() {
-    let mut b = Bench::on(PLAIN);
+    nothing_louder("none");
+    nothing_louder("from-60");
+}
+
+fn nothing_louder(loudness: &str) {
+    let mut b = Bench::with_parts(outputs(), 400, dsp_loudness::register);
+    b.activate(PLAIN);
+    b.engine.set_dsp(PLAIN, &[(DspKind::Loudness, id(loudness))], Apply::Now).unwrap();
     constant(&b, "a", 220);
     let items: Vec<Item> = (0..240).map(|i| Item { item_id: id(&format!("a{i}")), trim_db: [0.0, -0.01][i % 2], ..b.item("a") }).collect();
     let first = Start { item_id: items[0].item_id, position_s: 0.0, play: true };
@@ -123,7 +166,7 @@ fn nothing_leaves_louder_than_was_told() {
     let all = b.sent(1);
     for (words, told) in steps {
         let left = loudest(&all[words.clone()]);
-        assert!(left <= told + 0.001, "{left} dB in the words {words:?}, and {told} dB was the most");
+        assert!(left <= told + 0.001, "{loudness}: {left} dB in the words {words:?}, and {told} dB was the most");
     }
 }
 

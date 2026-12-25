@@ -78,17 +78,11 @@ impl<D: Dither, const N: usize> Quantiser for Requantiser<D, N> {
             state.push(word - x - owed);
             // SOURCE: own | docs/dsp/dither.md "The loop": clip only the output, so that the loop never winds up
             // SOURCE: own | docs/dsp/dither-notes.md "Clipped crests". Return at most four lost steps on the same crest.
-            let mut wanted = word;
-            if N > 0 && carry != 0 {
-                let adjusted = word + carry as f64;
-                if x.abs() >= 0.5 * self.full_scale && x * carry as f64 > 0.0 && (adjusted - x).abs() <= 16.5 {
-                    wanted = adjusted;
-                }
-            }
-            let clipped = wanted.clamp(-self.full_scale, self.full_scale - 1.0);
-            if N > 0 {
-                carry = if clipped != wanted && self.restore { ((wanted - clipped) as i8).clamp(-4, 4) } else { 0 };
-            }
+            let clipped = if N > 0 {
+                clip_crest(word, x, self.full_scale, self.restore, &mut carry)
+            } else {
+                word.clamp(-self.full_scale, self.full_scale - 1.0)
+            };
             *out = (clipped as i32) << (32 - self.bits);
         }
         self.carry = carry;
@@ -106,10 +100,26 @@ impl<D: Dither, const N: usize> Quantiser for Requantiser<D, N> {
     }
 }
 
+/// Clip outside the loop. With room on the next sample of the same crest,
+/// return at most four lost steps. See docs/dsp/dither-notes.md.
+#[inline(always)]
+pub(crate) fn clip_crest(word: f64, x: f64, scale: f64, restore: bool, carry: &mut i8) -> f64 {
+    let mut wanted = word;
+    if *carry != 0 {
+        let adjusted = word + *carry as f64;
+        if x.abs() >= 0.5 * scale && x * *carry as f64 > 0.0 && (adjusted - x).abs() <= 16.5 {
+            wanted = adjusted;
+        }
+    }
+    let clipped = wanted.clamp(-scale, scale - 1.0);
+    *carry = if clipped != wanted && restore { ((wanted - clipped) as i8).clamp(-4, 4) } else { 0 };
+    clipped
+}
+
 /// To the nearest whole number, halves to even, for |v| below 2^51.
 // SOURCE: common | adding and subtracting 1.5 * 2^52; it needs no function call on any processor
 #[inline(always)]
-fn round(v: f64) -> f64 {
+pub(crate) fn round(v: f64) -> f64 {
     const SHIFT: f64 = 6_755_399_441_055_744.0;
     (v + SHIFT) - SHIFT
 }

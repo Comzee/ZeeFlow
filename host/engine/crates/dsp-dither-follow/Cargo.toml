@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-dither-follow"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Noise shapers for 44.1 to 192 kHz: one that follows the threshold of hearing, one that follows the music"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-dither = { path = "../dsp-dither" }
+rustfft = "6.4"

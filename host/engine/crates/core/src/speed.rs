@@ -6,6 +6,7 @@
 //! multiple of 44.1 or 48 kHz, 16 for 705.6 and 768 kHz, because the cost for a sample is the same in both.
 
 use crate::chain::CHANNELS;
+use crate::choice::dither_today;
 use dsp_api::{Kind, Registry, Setup};
 use std::collections::BTreeMap;
 use std::hint::black_box;
@@ -95,7 +96,7 @@ pub fn jobs(registry: &Registry) -> Vec<Job> {
                 continue;
             }
         };
-        for name in registry.names(kind).into_iter().filter(|n| registry.about(kind, n).is_none_or(class)) {
+        for name in registry.names(kind).into_iter().filter(|n| registry.about(kind, n).is_none_or(class) && (stage != Stage::Shaper || dither_today(registry, n) == n)) {
             all.extend(stage.rates().iter().map(|rate| Job { stage, name: name.clone(), rate: *rate }));
         }
     }

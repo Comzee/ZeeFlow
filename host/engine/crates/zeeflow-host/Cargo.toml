@@ -15,6 +15,7 @@ dsp-classic-sinc = { path = "../dsp-classic-sinc" }
 dsp-clear = { path = "../dsp-clear" }
 dsp-convolver = { path = "../dsp-convolver" }
 dsp-dither = { path = "../dsp-dither" }
+dsp-dither-follow = { path = "../dsp-dither-follow" }
 dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }
 dsp-dsd-follow = { path = "../dsp-dsd-follow" }
 dsp-dsd-rate = { path = "../dsp-dsd-rate" }
@@ -22,11 +23,18 @@ dsp-dsd-words = { path = "../dsp-dsd-words" }
 dsp-edge-sinc = { path = "../dsp-edge-sinc" }
 dsp-gauss = { path = "../dsp-gauss" }
 dsp-interpolate = { path = "../dsp-interpolate" }
+dsp-ladder = { path = "../dsp-ladder" }
+dsp-ladder-steady = { path = "../dsp-ladder-steady" }
 dsp-level = { path = "../dsp-level" }
+dsp-loudness = { path = "../dsp-loudness" }
 dsp-long-sinc = { path = "../dsp-long-sinc" }
+dsp-overs = { path = "../dsp-overs" }
 dsp-plateau = { path = "../dsp-plateau" }
+dsp-room = { path = "../dsp-room" }
 dsp-short = { path = "../dsp-short" }
 dsp-source-care = { path = "../dsp-source-care" }
+dsp-taper = { path = "../dsp-taper" }
+dsp-rebuild-peaks = { path = "../dsp-rebuild-peaks" }
 dsp-tone = { path = "../dsp-tone" }
 engine-control = { path = "../control" }
 engine-core = { path = "../core" }

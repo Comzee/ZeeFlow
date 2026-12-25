@@ -39,9 +39,15 @@ allow = ["http://192.168.1.10:8878"]
 # output_cpu = "any"
 
 # Your own equaliser or room correction: a name and its setup file, counted from this file's folder. Then put the name into an
-# output's `processes`, before the limiter, or into its `source_processes`. How to write one: docs/dsp/tone-setups.md. It is read at the start of the program.
+# output's `processes`, before the limiter, or into its `source_processes`. How to write one: docs/dsp/tone-setups.md; how to have one made from
+# measurements of your room: docs/dsp/room.md. It is read at the start of the program.
 # [tone]
 # my-room = "room.tone"
+
+# Only for the dither "ladder-measured", and only with your own measurement of your DAC: the bits, then the step from word -1 to word 0 in the left and
+# in the right channel, 1.0 being right. The output's `bits` must be the same. How to measure it: docs/dsp/ladder-steady.md. Not measured: "ladder-quiet".
+# [ladder]
+# measured = [18, 1.23, 1.16]
 
 [output.speakers]
 # name = "speakers"
@@ -60,16 +66,21 @@ bits = 24
 filter = "deep-linear"
 # Another filter for music above 48 kHz. Without this line: the same.
 filter_hires = "bell-gentle-linear"
-# For a DAC with 16 to 20 good bits: those bits above, and here "slope-15" (at 705.6 and 768 kHz).
+# For a DAC with 16 to 20 good bits: those bits above, and here "ladder-quiet".
 dither = "triangular"
 # A limiter keeps peaks between the samples from being cut off after upsampling: "limiter-patient"
 # (one gain for left and right), "limiter-patient-separate", "limiter-quick", "limiter-steady", "limiter-keep" or the plain "limiter".
+# "limiter-ultrasonic" and "limiter-crest" keep more level of loud masters at 88.2 kHz and above, and add ultrasound: read docs/dsp/level.md first.
+# For headphones: "speakers-30" gives each ear what two loudspeakers would, "speakers-30-timed" does it nearer in time and
+# with more colour; what each costs is in docs/dsp/stage.md. Take one. "speakers-30" has the limiter inside; the timed ones want "limiter-patient" behind them.
 # One that needs both channels runs behind the others, wherever it stands here.
 # Clean-up filters take out a band of the treble, such as "edge20-linear" or "soft30": the list is in docs/dsp/source-care.md.
 processes = ["limiter-patient"]
 # Corrections that run ahead of the filter, at the file's own rate: less work than behind it. They run before the volume.
-# Clean-up filters can stand here too, and two repairs only here: "declip" rebuilds cut-off peaks, up to 6 dB over full scale, so turn
-# the volume down that much; "edge-repair" empties a folded top at sharp sounds. Leave them off for music without these faults.
+# Clean-up filters can stand here too, and the repairs only here. Peaks that were cut or rounded off, one of these: "rebuild-peaks" (the
+# strongest; much work, listens 1.7 s ahead), "declip-adaptive-half" (slight, clean cuts; always 6 dB quieter), "declip" (little work).
+# The first and the last raise peaks up to 6 dB over full scale, so turn the volume down that much. "edge-repair" empties a folded top at
+# sharp sounds. Leave them off for music without these faults: docs/dsp/source-care.md.
 # source_processes = []
 # DSD, if your DAC takes it: "native", "dop" (inside PCM; needs a max_rate_hz of 192000 for DSD64, 384000 for DSD128, 768000 for DSD256) or "none".
 # dsd = "none"

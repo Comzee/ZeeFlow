@@ -134,3 +134,24 @@ fn the_spectrum_has_a_preallocated_workspace() {
     assert_eq!(CALLS.get(), start);
     assert!(spectrum.level(0.0, 500.0).is_finite());
 }
+
+#[test]
+fn adaptive_passages_allocate_nothing() {
+    use dsp_source_care::adaptive::AdaptiveDeclip;
+    for rate in [44100, 705600] {
+        let mut p = weigh("adaptive declipping", rate, || AdaptiveDeclip::new(rate));
+        let mut x = music(rate, 1.5, 77);
+        // The noise level in this fixture decreases with increasing rate.
+        // Drive the repair just as hard in both families.
+        let peak = x.iter().fold(0.0_f64, |m,v| m.max(v.abs()));
+        let ceiling = 0.60 * peak;
+        for v in &mut x { *v = v.clamp(-ceiling, ceiling); }
+        let before = CALLS.get();
+        p.process(&mut x);
+        let n = p.rebuilt();
+        p.reset();
+        p.process(&mut x);
+        assert_eq!(CALLS.get(), before);
+        assert!(n > 0, "no repairs at {rate} Hz, peak {peak}");
+    }
+}

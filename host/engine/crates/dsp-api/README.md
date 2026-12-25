@@ -7,7 +7,7 @@ so a new part is a new crate and one line in the program. No dependency beyond s
 
 | File | What |
 | --- | --- |
-| [`src/api.rs`](src/api.rs) | the traits: `FirDesign`, `Resampler`, `Process`, `LinkedProcess`, `Quantiser`, `Modulator`; the rules they share stand above each |
+| [`src/api.rs`](src/api.rs) | the traits: `FirDesign`, `Resampler`, `Process`, `LinkedProcess`, `VolumeStage`, `Quantiser`, `Modulator`; the rules they share stand above each |
 | [`src/registry.rs`](src/registry.rs) | `Registry`: parts by kind and name, each registered as a function that makes it |
 
 ## Rules for a part
@@ -51,6 +51,9 @@ A FIR filter needs only its design: `add_fir(design, convolver)` joins it to a c
 
 A modulator gets music at the DSD rate, 1.0 being 0 dBFS, and makes 50 % modulation of it. Before it the music goes from the chosen filter's rate up to the DSD rate; that
 step is one for the whole program, `set_dsd_step`.
+
+A part that has to know the volume is a `VolumeStage`: it takes the place of the volume, one for the whole program (`set_volume_stage`), and is told the volume,
+the one the listener called right, and the ceiling, always together. [`dsp-loudness`](../dsp-loudness/src/lib.rs) is the one there is.
 
 ## Test
 

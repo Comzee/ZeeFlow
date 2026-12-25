@@ -72,6 +72,16 @@ name = "dsp-dither"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
+ "realfft",
+ "rustfft",
+]
+
+[[package]]
+name = "dsp-dither-follow"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-dither",
  "rustfft",
 ]
 
@@ -196,6 +206,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-ladder"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-clear",
+ "dsp-dither",
+ "rustfft",
+]
+
+[[package]]
+name = "dsp-ladder-steady"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-dither",
+ "rustfft",
+]
+
+[[package]]
 name = "dsp-level"
 version = "0.1.0"
 dependencies = [
@@ -214,6 +243,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-loudness"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-level",
+]
+
+[[package]]
+name = "dsp-overs"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+]
+
+[[package]]
 name = "dsp-plateau"
 version = "0.1.0"
 dependencies = [
@@ -221,6 +265,26 @@ dependencies = [
  "dsp-classic-sinc",
  "dsp-convolver",
  "dsp-fir-tools",
+]
+
+[[package]]
+name = "dsp-rebuild-peaks"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-source-care",
+ "num-complex",
+ "realfft",
+]
+
+[[package]]
+name = "dsp-room"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-tone",
+ "num-complex",
+ "rustfft",
 ]
 
 [[package]]
@@ -258,11 +322,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-taper"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-convolver",
+ "dsp-fir-tools",
+]
+
+[[package]]
 name = "dsp-tone"
 version = "0.1.0"
 dependencies = [
  "dsp-api",
  "dsp-convolver",
+ "dsp-level",
  "num-complex",
  "rustfft",
 ]
@@ -283,7 +357,10 @@ dependencies = [
  "dsp-dsd-compensated",
  "dsp-dsd-to-dsd",
  "dsp-from-dsd",
+ "dsp-ladder",
  "dsp-level",
+ "dsp-loudness",
+ "dsp-rebuild-peaks",
  "dsp-seam",
  "engine-control",
  "engine-loader",
@@ -390,6 +467,7 @@ dependencies = [
  "dsp-clear",
  "dsp-convolver",
  "dsp-dither",
+ "dsp-dither-follow",
  "dsp-dsd-compensated",
  "dsp-dsd-follow",
  "dsp-dsd-rate",
@@ -397,12 +475,19 @@ dependencies = [
  "dsp-edge-sinc",
  "dsp-gauss",
  "dsp-interpolate",
+ "dsp-ladder",
+ "dsp-ladder-steady",
  "dsp-level",
  "dsp-long-sinc",
+ "dsp-loudness",
+ "dsp-overs",
  "dsp-plateau",
+ "dsp-rebuild-peaks",
+ "dsp-room",
  "dsp-seam",
  "dsp-short",
  "dsp-source-care",
+ "dsp-taper",
  "dsp-tone",
  "engine-control",
  "engine-core",

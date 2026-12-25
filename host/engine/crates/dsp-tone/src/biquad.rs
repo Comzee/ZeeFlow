@@ -159,6 +159,77 @@ impl Cascade {
     pub fn response(&self, w: f64) -> C {
         self.sections.iter().map(|(s, _)| s.response(w)).product()
     }
+
+    /// The same as [`Process::process`], bit for bit, with all sections in one loop. A section waits for its own last sample; side by side
+    /// the processor works on the others in that time.
+    // SOURCE: common | loop interchange; docs/dsp/stage-notes.md "Speed"
+    pub(crate) fn process_side_by_side(&mut self, block: &mut [f64]) {
+        let mut rest = block;
+        while !rest.is_empty() {
+            let n = rest.len().min(TIDY_EVERY - self.count);
+            let (head, tail) = rest.split_at_mut(n);
+            for x in head.iter_mut() {
+                *x = crate::clean(*x);
+            }
+            for some in self.sections.chunks_mut(6) {
+                match some.len() {
+                    1 => side_by_side::<1>(some, head),
+                    2 => side_by_side::<2>(some, head),
+                    3 => side_by_side::<3>(some, head),
+                    4 => side_by_side::<4>(some, head),
+                    5 => side_by_side::<5>(some, head),
+                    _ => side_by_side::<6>(some, head),
+                }
+            }
+            self.count += n;
+            if self.count == TIDY_EVERY {
+                self.count = 0;
+                self.sections.iter_mut().for_each(|(_, state)| tidy(state));
+            }
+            rest = tail;
+        }
+    }
+}
+
+/// `N` sections, one sample through all of them after the other. The same sums as in [`Biquad::run`].
+#[inline(always)]
+fn side_by_side<const N: usize>(sections: &mut [(Biquad, [f64; 2])], block: &mut [f64]) {
+    let c: [Biquad; N] = std::array::from_fn(|k| sections[k].0);
+    let mut u: [f64; N] = std::array::from_fn(|k| sections[k].1[0]);
+    let mut v: [f64; N] = std::array::from_fn(|k| sections[k].1[1]);
+    for x in block {
+        let mut z = *x;
+        for k in 0..N {
+            let y = c[k].b0 * z + u[k];
+            u[k] += c[k].b1 * z - c[k].a1 * y + v[k];
+            v[k] += c[k].b2 * z - c[k].a2 * y;
+            z = y;
+        }
+        *x = z;
+    }
+    for (k, s) in sections.iter_mut().enumerate() {
+        s.1 = [u[k], v[k]];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn side_by_side_is_the_same_bit_for_bit() {
+        for count in 1..=13 {
+            let made = |i: usize| Biquad::from_z([1.0, -1.2 + 0.05 * i as f64, 0.4], [1.0, -1.7 + 0.02 * i as f64, 0.75]);
+            let mut a = Cascade::new((0..count).map(made));
+            let mut b = a.clone();
+            let mut x: Vec<f64> = (0..5000).map(|i| if i < 3000 { ((i * i % 977) as f64 / 488.0 - 1.0) * 1e-3 } else { 0.0 }).collect();
+            (x[100], x[200]) = (f64::NAN, 1e300);
+            let mut y = x.clone();
+            x.chunks_mut(777).for_each(|x| a.process(x));
+            y.chunks_mut(130).for_each(|y| b.process_side_by_side(y));
+            assert!(x == y && x.iter().any(|v| *v != 0.0), "{count}");
+        }
+    }
 }
 
 impl Process for Cascade {

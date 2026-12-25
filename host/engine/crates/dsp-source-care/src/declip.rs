@@ -95,10 +95,10 @@ impl Process for Declip {
 }
 
 /// Work space for one frame, allocated once.
-struct Solver {
-    missing: Vec<usize>,
+pub(crate) struct Solver {
+    pub(crate) missing: Vec<usize>,
     free: Vec<usize>,
-    x: Vec<f64>,
+    pub(crate) x: Vec<f64>,
     windowed: Vec<f64>,
     taper: Vec<f64>,
     band: Vec<f64>, // Cholesky factor of the banded system, ORDER + 1 entries a row
@@ -106,7 +106,7 @@ struct Solver {
 }
 
 impl Solver {
-    fn new(n: usize) -> Self {
+    pub(crate) fn new(n: usize) -> Self {
         let taper = (0..n).map(|i| 0.5 - 0.5 * (2.0 * std::f64::consts::PI * (i as f64 + 0.5) / n as f64).cos()).collect();
         Solver {
             missing: Vec::with_capacity(n),
@@ -122,7 +122,7 @@ impl Solver {
     /// A single sustained partial has a second-order model that can be identified even when
     /// there are no reliable triples. Accept it only if it predicts the entire observed frame.
     // SOURCE: own | docs/dsp/source-care-notes.md "Reliable pairs", identity, checks and tolerances
-    fn resonance(&mut self, frame: &[f64]) -> bool {
+    pub(crate) fn resonance(&mut self, frame: &[f64]) -> bool {
         let peak = frame.iter().map(|v| v.abs()).fold(0.0, f64::max);
         if peak <= SAME { return false; }
         self.missing.clear();
@@ -167,7 +167,7 @@ impl Solver {
     }
 
     /// Fills `self.x` with the frame, its `missing` samples replaced. SOURCE: own | docs/dsp/source-care-notes.md "Declipping" (active set)
-    fn rebuild(&mut self, frame: &[f64]) {
+    pub(crate) fn rebuild(&mut self, frame: &[f64]) {
         self.x.copy_from_slice(frame);
         for _ in 0..ROUNDS {
             let b = self.model();
@@ -198,7 +198,7 @@ impl Solver {
 
     /// Autocorrelation of the prediction-error filter of an autoregressive model of the current frame.
     /// SOURCE: common | autocorrelation method, Levinson-Durbin recursion
-    fn model(&mut self) -> [f64; ORDER + 1] {
+    pub(crate) fn model(&mut self) -> [f64; ORDER + 1] {
         let n = self.x.len();
         for ((v, x), t) in self.windowed.iter_mut().zip(&self.x).zip(&self.taper) {
             *v = x * t;

@@ -92,17 +92,17 @@ impl Default for CorrectionSpec {
 
 /// Points per octave of the working grid.
 // SOURCE: own | four points within the narrowest useful smoothing, 1/24 octave; docs/dsp/tone-notes.md "Correction of a measurement"
-const PER_OCTAVE: f64 = 96.0;
+pub(crate) const PER_OCTAVE: f64 = 96.0;
 
 /// A curve on an even grid of log frequency.
-struct Curve {
-    start: f64, // log2 Hz
-    y: Vec<f64>,
+pub(crate) struct Curve {
+    pub(crate) start: f64, // log2 Hz
+    pub(crate) y: Vec<f64>,
 }
 
 impl Curve {
     /// Mean of the points that fall into a grid cell, a straight line between points where they are sparse.
-    fn from_points(hz: &[f64], y: &[f64], band: (f64, f64)) -> Curve {
+    pub(crate) fn from_points(hz: &[f64], y: &[f64], band: (f64, f64)) -> Curve {
         let start = band.0.log2();
         let n = ((band.1.log2() - start) * PER_OCTAVE).ceil() as usize + 1;
         let at = |i: usize| (start + i as f64 / PER_OCTAVE).exp2();
@@ -155,6 +155,16 @@ impl Curve {
     }
 }
 
+/// Columns that can be worked with.
+pub(crate) fn check(m: &Measured) -> Result<()> {
+    let valid = |v: &[f64]| v.len() == m.hz.len() && v.iter().all(|x| x.is_finite());
+    let rising = m.hz.len() >= 2 && m.hz[0] > 0.0 && m.hz.windows(2).all(|v| v[0] < v[1]);
+    if !rising || !valid(&m.hz) || !valid(&m.db) || m.degrees.as_ref().is_some_and(|v| !valid(v)) {
+        return err("a measurement needs columns of the same length without gaps, and rising frequencies above 0 Hz");
+    }
+    Ok(())
+}
+
 /// The correction in dB (and in radians, if the phase is corrected too) as a function of frequency.
 pub struct Correction {
     db: Curve,
@@ -163,6 +173,11 @@ pub struct Correction {
 }
 
 impl Correction {
+    /// A curve that was worked out elsewhere.
+    pub(crate) fn from_curve(db: Curve, band: (f64, f64)) -> Correction {
+        Correction { db, radians: None, band }
+    }
+
     /// `target` is the wanted response; without one it is flat. The level is matched around 1 kHz, so the filter leaves
     /// the loudness as it is.
     // SOURCE: common | equalisation by the inverse of a smoothed response, limited in band and gain
@@ -176,13 +191,7 @@ impl Correction {
         if !((0.0..=120.0).contains(&most_boost) && (0.0..=120.0).contains(&most_cut) && (0.0..=3.0).contains(&smooth) && (0.0..=1.0).contains(&strength)) {
             return err("boost and cut limits must be 0 to 120 dB, smoothing must be 0 to 3 octaves, strength 0 to 1");
         }
-        for m in std::iter::once(measured).chain(target) {
-            let valid = |v: &[f64]| v.len() == m.hz.len() && v.iter().all(|x| x.is_finite());
-            let rising = m.hz.len() >= 2 && m.hz[0] > 0.0 && m.hz.windows(2).all(|v| v[0] < v[1]);
-            if !rising || !valid(&m.hz) || !valid(&m.db) || m.degrees.as_ref().is_some_and(|v| !valid(v)) {
-                return err("a measurement needs columns of the same length without gaps, and rising frequencies above 0 Hz");
-            }
-        }
+        std::iter::once(measured).chain(target).try_for_each(check)?;
         // Where the measurement ends, the correction ends.
         let band = (lo.max(measured.hz[0]), hi.min(measured.hz[measured.hz.len() - 1]));
         if band.1 <= 1.05 * band.0 {

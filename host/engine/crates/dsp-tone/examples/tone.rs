@@ -3,19 +3,22 @@
 //! `cargo run --release -p dsp-tone --example tone -- show setup.tone 44100`
 
 use std::path::Path;
+use dsp_api::LinkedProcess;
 use dsp_tone::matrix::{Matrix, design, response};
 use dsp_tone::output::OutputStage;
 use dsp_tone::setup::Setup;
-use dsp_tone::{eqfile, ir::Ir, to_db, Error, Result};
+use dsp_tone::{Error, Result, all_channels, eqfile, ir::Ir, to_db};
 
 const HELP: &str = "tone run    SETUP RATE IN.f64 OUT.f64 [in=2] [out=2] [volume=0] [block=4096]   run the pipes, cross-feed and loudness
 tone output SETUP RATE IN.f64 OUT.f64 [out=2] [block=4096]                     run levels, distances and corrections
 tone show   SETUP RATE [in=2] [out=2]           what each pipe became, and what is taken off so that nothing clips
 tone plot   SETUP RATE [from=0] [to=0]          Hz, dB, degrees from one input to one output
+tone ears   SETUP RATE                          with a stage or headphone line: Hz, near and far ear in dB, microseconds between them, from a sound on the left
+tone whole  SETUP RATE IN.f64 OUT.f64 [out=2] [headphones=off] [block=4096]    run everything as the host does, limiter included
 tone eq     FILTERS.txt                         a REW or AutoEq file as pipe stages
 tone ir     FILE.wav [channel=0] [rate=HZ] [expand=yes] [edge=sharp] [save=OUT.f64]   gain of an impulse response, rate change
 tone fir    SETUP RATE OUT.f64 [pipe=1]         save the FIR filter of a pipe
-tone fix    SETUP RATE OUT.f64 [correct=1]      save the filter of a `correct` line";
+tone fix    SETUP RATE OUT.f64 [correct=1]      save the filter of a `correct` line, or with headphone=1 of a `headphone` line";
 
 fn main() {
     let words: Vec<String> = std::env::args().skip(1).collect();
@@ -68,6 +71,49 @@ fn run(plain: &[String], get: &dyn Fn(&str) -> Option<String>) -> Result<()> {
             }
             report(start, len, rate()?, stage.delay());
             save(arg(4)?, &audio, stage.delay())
+        }
+        "whole" => {
+            let outs = number(get("out"), 2)?;
+            let mut all = all_channels(&setup()?, rate()?, outs)?.0;
+            all.set_headphones(get("headphones").as_deref() != Some("off"));
+            all.reset();
+            let mut audio = split(&load(arg(3)?)?, outs)?;
+            let len = audio[0].len() + all.delay();
+            audio.iter_mut().for_each(|x| x.resize(len, 0.0));
+            let block = number(get("block"), 4096usize)?.max(1);
+            let start = std::time::Instant::now();
+            for at in (0..len).step_by(block) {
+                all.process(&mut audio.iter_mut().map(|x| &mut x[at..len.min(at + block)]).collect::<Vec<_>>());
+            }
+            report(start, len, rate()?, all.delay());
+            if let Some(g) = all.guard() {
+                println!("its limiter: {} times, {:.2} dB at most", g.events(), g.deepest_db());
+            }
+            save(arg(4)?, &audio, all.delay())
+        }
+        "ears" => {
+            let (setup, rate) = (setup()?, rate()?);
+            let [l, r] = setup.ears()?.ok_or(Error("the setup has no `stage` and no `headphone` line".into()))?;
+            let outs = l.max(r) + 1;
+            let (mut all, trim_db) = all_channels(&setup, rate, outs)?;
+            let e = all.ears().ok_or(Error(HELP.into()))?;
+            eprintln!("{:.2} dB taken off; the plain sound to compare with is at {:.2} dB", 0.0 - trim_db, trim_db - e.trim_db() + e.without_db());
+            let mut x = vec![vec![0.0; all.delay() + rate as usize / 5]; outs];
+            x[l][0] = 0.1;
+            all.process(&mut x.iter_mut().map(|x| &mut x[..]).collect::<Vec<_>>());
+            println!("Hz,near dB,far dB,far later by us");
+            let mut turn = 0.0;
+            for i in 0..=200 {
+                let f = 20.0 * (20_000f64.min(0.48 * rate as f64) / 20.0).powf(i as f64 / 200.0);
+                let w = std::f64::consts::TAU * f / rate as f64;
+                let at = |x: &[f64]| x.iter().enumerate().fold([0.0; 2], |[c, s], (n, x)| [c + 10.0 * x * (w * n as f64).cos(), s - 10.0 * x * (w * n as f64).sin()]);
+                let ([a, b], [c, d]) = (at(&x[l]), at(&x[r]));
+                // The phase between the ears, followed from frequency to frequency.
+                let phase = (a * d - b * c).atan2(a * c + b * d);
+                turn += (phase - turn + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI;
+                println!("{f:.1},{:.2},{:.2},{:.0}", to_db(a.hypot(b).max(1e-15)), to_db(c.hypot(d).max(1e-15)), -turn / (std::f64::consts::TAU * f) * 1e6);
+            }
+            Ok(())
         }
         "show" => {
             let (rate, ins, outs) = (rate()?, number(get("in"), 2usize)?, number(get("out"), 2usize)?);
@@ -122,7 +168,14 @@ fn run(plain: &[String], get: &dyn Fn(&str) -> Option<String>) -> Result<()> {
             save(arg(3)?, std::slice::from_ref(&h.taps), 0)
         }
         "fix" => {
-            let (setup, n) = (setup()?, number(get("correct"), 1usize)?);
+            let setup = setup()?;
+            if let Some(n) = get("headphone") {
+                let c = setup.headphone.get(number(Some(n), 1usize)?.wrapping_sub(1)).ok_or(Error("the setup has no such `headphone` line".into()))?;
+                let h = dsp_tone::headphone::filter(&c.load()?, rate()?)?;
+                describe(&h);
+                return save(arg(3)?, std::slice::from_ref(&h.taps), 0);
+            }
+            let n = number(get("correct"), 1usize)?;
             let c = setup.correct.get(n.wrapping_sub(1)).ok_or(Error("the setup has no such `correct` line".into()))?;
             let h = c.load()?.fir(&c.spec, rate()?)?;
             describe(&h);

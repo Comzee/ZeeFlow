@@ -49,7 +49,7 @@ level out0 gain=-1.5dB
 level out1 gain=0dB
 ```
 
-How the host loads a setup: [tone.md](tone.md#in-the-player). It runs all of these but `loudness`, which needs the volume. Behind a setup that mixes channels (the second, third and fifth example) use `limiter-patient`. A setup that names more than two channels works on tracks with that many. The program below runs all of them on files.
+How the host loads a setup: [tone.md](tone.md#in-the-player). It runs all of these but `loudness`, which needs the volume; the player has [its own](loudness.md). Behind a setup that mixes channels (the second, third and fifth example) use `limiter-patient`. A setup that names more than two channels works on tracks with that many. The program below runs all of them on files.
 
 ## Lines
 
@@ -59,6 +59,9 @@ How the host loads a setup: [tone.md](tone.md#in-the-player). It runs all of the
 | `options` | see below |
 | `crossfeed out0 out1` | `preset=1`, `2` or `3` (700 Hz 4.5 dB, 700 Hz 6 dB, 650 Hz 9.5 dB), or `f=` and `level=`; `middle=softer` (default) or `kept` |
 | `loudness out0 out1` | `from=` the volume with the full effect, `to=` the volume with none; then, if you like, up to four bands of your own: `> lshelf f=110 q=0.4 g=22 > hshelf f=10000 q=0.7 g=6`. A shelf written with `s=` keeps its slope at every volume, one with `q=` its Q. One loudness line for an output, no more; one whose boost would pass full scale at any volume is refused |
+| `stage out0 out1` | Each ear gets what two loudspeakers would give it: `strength=` 0 to 1, `room=yes`. All about it: [stage.md](stage.md) |
+| `headphone out0 out1 "file"` | The correction of a headphone for ears that were not measured. Several files, `target="file"`, `rigs=`, `boost=`: [stage.md](stage.md#with-a-setup-of-your-own) |
+| `headphone-level-kept "file"` | Another correction of a headphone, which keeps the loudness. A setup of this one line only: [stage.md](stage.md#the-correction-that-keeps-the-level) |
 | `correct out0 "file"` | A filter from a measurement: lines of Hz, dB and perhaps degrees. `lo=` `hi=` band, `boost=` `cut=` limits in dB, `smooth=` octaves, `strength=` 0 to 1, `target="file"`, `phase=minimum`, `linear` or `measured`, `prering=`. `rate=352.8kHz`: for this output rate only; an output with such lines needs one that matches |
 | `level out0` | `gain=-1.5dB`, `distance=250cm`: the nearer speaker waits for the farther one |
 | `testtone` | Pink noise in place of the music. `level=` its mean level, −20 dB at most; **the volume control does not turn it down**. `each=2s`: one output after the other; without it, all at once |

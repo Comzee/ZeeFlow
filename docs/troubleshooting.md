@@ -154,7 +154,7 @@ and [the buffers take it up](concepts/clocks-and-buffers.md).
 | faint noise in place of DSD | the DAC does not know DoP, or something changes the samples on the way | the DAC's display says PCM: use native DSD or none |
 | roar over I2S, or swapped channels | the pin order of the HDMI socket | [I2S](../target/i2s-output.md#pins) |
 | crackle on loud passages only | clipping | 3 dB less, and the [limiter](dsp/level.md#the-limiter) |
-| faint hiss that stops with the music | noise shaping at too low a rate, or a DAC that dislikes much ultrasound | choose `tpdf` as dither and compare |
+| faint hiss that stops with the music | noise shaping at too low a rate, or a DAC that dislikes much ultrasound | choose `triangular` as dither and compare |
 | hum or whine, also without music | a ground loop or the power supply, reaching the DAC through a cable's shield | an isolator, an optical link or another supply: [the electrical side](setups/host-target-one-box.md#the-electrical-side). Measurements with and without an isolator: [what matters](concepts/what-matters.md#what-is-measured-so-far) |
 
 ## 7. DAC not found or busy
@@ -179,7 +179,7 @@ A choice that this output cannot use is grey in the player, with the reason. Tho
 
 | Reason | Meaning |
 | --- | --- |
-| `it works at no rate up to 96000 Hz, this output's limit` | this noise shaper needs room above the audible range: 176.4 kHz or more. Take `tpdf` |
+| `it works at no rate up to 96000 Hz, this output's limit` | this noise shaper needs room above the audible range: 176.4 kHz or more. Take `ladder-quiet` or `triangular` |
 | `this output takes 96000 Hz at most` | the format is above `max_rate_hz` |
 | `no filter is chosen for music of 88200 Hz: the dither "deep-9" does not work at 88200 Hz with 24 bits` | also on a DAC that takes 768 kHz, and only after you choose it: the list does not mark it before. The filter for music above 48 kHz is `none`, so such files stay at 88.2 kHz, too low for this shaper. Choose a filter there too |
 

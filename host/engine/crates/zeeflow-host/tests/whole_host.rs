@@ -425,6 +425,34 @@ fn a_tone_setup_from_the_config_is_heard() {
     }
 }
 
+/// The listener's way over the control API: this volume is right, then 20 dB softer. What arrives has the bass of 9.6 dB more, and the middle as the
+/// volume says; and the program remembers it.
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn loudness_follows_the_volume_to_the_target() {
+    let mut rig = Rig::new("loudness", "max_rate_hz = 44100\nbits = 24\nvolume_max_db = 0\nvolume_start_db = -10", &["--once"]);
+    let rate = 44_100;
+    let samples = (0..2 * 5 * rate).map(|i| (0.5 * (std::f64::consts::TAU * [50.0, 1000.0][i % 2] * (i / 2) as f64 / rate as f64).sin() * 8_388_608.0).round() as i32).collect();
+    rig.start(&[&encode_samples(&Spec::new(rate as u32, 24, 2, 5 * rate), samples, Lies::default()).bytes]);
+    let body = format!("{{\"session_id\": \"{}\", \"command_id\": \"c-0002-loud\", \"choose\": {{\"loudness\": \"here\"}}}}", rig.session);
+    let s = rig.ask("PUT", "/v1/outputs/dac/dsp", &body);
+    assert!(s.contains("\"from-10\""), "{s}");
+    rig.ask("PUT", "/v1/outputs/dac/volume", "{\"level_db\": -30.0}");
+    let words = rig.finish();
+    // Behind the end the bass rings out for 0.1 s.
+    assert_eq!(words.len(), 2 * (5 * rate + rate / 10));
+    for (channel, hz, more) in [(0, 50.0, 9.6), (1, 1000.0, -0.1)] {
+        let x: Vec<f64> = words[2 * 4 * rate..].iter().skip(channel).step_by(2).map(|w| *w as f64 / 2_147_483_648.0).take(rate * 9 / 10).collect();
+        let got = 20.0 * (size(&x, hz, rate as f64) / 0.5).log10();
+        assert!((got - (-30.0 + more)).abs() < 0.1, "{hz} Hz: {got} dB, not {}", -30.0 + more);
+    }
+    let _ = rig.host.0.kill();
+    let _ = rig.host.0.wait();
+    rig.host = Rig::run(&rig.config);
+    let s = rig.ask("GET", "/v1/outputs/dac/dsp", "");
+    assert!(s.contains("\"chosen\":\"from-10\""), "{s}");
+}
+
 #[test]
 #[ignore = "needs the real sender: see the head of the file"]
 fn a_switch_that_takes_long_shows_the_place_all_the_time() {

@@ -313,3 +313,14 @@ fn the_examples_in_the_docs_are_valid() {
     let third = text.split("```setup\n").nth(3).unwrap().split("```").next().unwrap();
     assert!(Matrix::new(&setup(third), 44_100, 2, 2, 0.0).unwrap().delay() > 0);
 }
+
+/// A pipe that is late on purpose has no common delay, but a volume guard must know how long it still holds the music.
+#[test]
+fn a_late_pipe_and_a_far_loudspeaker_say_how_long_they_hold_the_music() {
+    let make = |text: &str| dsp_tone::matrix::Matrix::new(&Setup::parse(text, std::path::Path::new(".")).unwrap(), 48_000, 2, 2, 0.0).unwrap();
+    let m = make("pipe in0 > out0\npipe in1 > delay 1s > out1");
+    assert_eq!((m.delay(), m.holds()), (0, 48_000));
+    let far = Setup::parse("pipe in0 > out0\npipe in1 > out1\nlevel out0 distance=1m\nlevel out1 distance=35.3m", std::path::Path::new(".")).unwrap();
+    let o = dsp_tone::output::OutputStage::new(&far, 48_000, 2).unwrap();
+    assert!((4_700..5_000).contains(&(o.holds() - o.delay())), "0.1 s of air: {}", o.holds());
+}

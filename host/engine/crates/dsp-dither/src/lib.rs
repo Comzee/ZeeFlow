@@ -9,11 +9,13 @@
 //! left.process(&input, &mut words);
 //! ```
 //!
-//! Every mode is one [`Requantiser`]: a rounding quantiser, a [`dither`] source, and an error filter of zero or more
+//! Every fixed mode is one [`Requantiser`]: a rounding quantiser, a [`dither`] source, and an error filter of zero or more
 //! [`Section`]s from [`design`]. Which one to take, with figures: docs/dsp/dither.md.
 
 pub mod design;
 pub mod dither;
+mod follow;
+pub use follow::mask_follow;
 mod requantiser;
 
 pub use design::Section;
@@ -203,6 +205,7 @@ fn about(mode: Mode) -> About {
 
 /// Puts all modes into the registry. The dither is the same in every run; each channel has its own.
 pub fn register(registry: &mut Registry) {
+    follow::register(registry);
     for mode in Mode::ALL {
         registry.add_quantiser(mode.name(), Arc::new(move |s| {
             if !(16..=32).contains(&s.bits) || s.rate_hz < mode.lowest_rate() {

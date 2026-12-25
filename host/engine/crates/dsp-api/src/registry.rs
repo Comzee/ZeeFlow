@@ -17,7 +17,7 @@
 //! # }
 //! ```
 
-use crate::api::{Fir, FirDesign, LinkedProcess, Modulator, Process, Quantiser, Resampler};
+use crate::api::{Fir, FirDesign, LinkedProcess, Modulator, Process, Quantiser, Resampler, VolumeStage};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
@@ -47,6 +47,9 @@ pub type MakeModulator = Arc<dyn Fn(&Setup) -> Option<Vec<Box<dyn Modulator>>> +
 /// Rate of the music's source, of the input and of the DSD, channels: the resamplers from the chosen filter's rate, where volume
 /// and limiter are, on to the modulator.
 pub type MakeDsdStep = Arc<dyn Fn(u32, u32, u32, usize) -> Option<Vec<Box<dyn Resampler>>> + Send + Sync>;
+
+/// One stage per channel, for the output rate. `None`: not at this rate, and the volume is then the plain gain.
+pub type MakeVolumeStage = Arc<dyn Fn(&Setup) -> Option<Vec<Box<dyn VolumeStage>>> + Send + Sync>;
 
 /// The four kinds of part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -246,6 +249,7 @@ pub struct Registry {
     modulators: BTreeMap<String, MakeModulator>,
     about: BTreeMap<(Kind, String), About>,
     dsd_step: Option<MakeDsdStep>,
+    volume_stage: Option<MakeVolumeStage>,
 }
 
 fn insert<T>(map: &mut BTreeMap<String, T>, kind: Kind, name: &str, part: T) {
@@ -297,6 +301,14 @@ impl Registry {
     }
     pub fn dsd_step(&self) -> Option<MakeDsdStep> {
         self.dsd_step.clone()
+    }
+
+    /// What takes the place of the plain gain when the listener wants the tone to follow the volume. There is one; a later call replaces it.
+    pub fn set_volume_stage(&mut self, make: MakeVolumeStage) {
+        self.volume_stage = Some(make);
+    }
+    pub fn volume_stage(&self) -> Option<MakeVolumeStage> {
+        self.volume_stage.clone()
     }
 
     /// Adds the text to a part that is registered; panics when there is none of that name.

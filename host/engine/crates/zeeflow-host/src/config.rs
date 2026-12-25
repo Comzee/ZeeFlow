@@ -226,6 +226,8 @@ pub struct Settings {
     pub outputs: Vec<OutputSettings>,
     /// Name and file of each tone setup.
     pub tone: Vec<(String, String)>,
+    /// For `ladder-measured`: the word length, and the measured step from word -1 to word 0, left and right.
+    pub ladder: Option<(u32, [f64; 2])>,
 }
 
 /// `1-3,5` as a list of processors.
@@ -292,6 +294,26 @@ impl Reader {
             Some(Value::Int(i)) if (0..1024).contains(&i) => Ok(CpuSpec::One(i as usize)),
             Some(_) => err(format!("{key} is \"any\", \"first\", \"last\" or the number of a processor")),
         }
+    }
+
+    fn ladder(&mut self) -> Result<Option<(u32, [f64; 2])>, ConfigError> {
+        let Some(given) = self.take("ladder.measured") else { return Ok(None) };
+        let number = |v: &Value| match v {
+            Value::Float(f) => Some(*f),
+            Value::Int(i) => Some(*i as f64),
+            _ => None,
+        };
+        let read = match &given {
+            Value::List(l) => match &l[..] {
+                [Value::Int(bits), left, right] => u32::try_from(*bits).ok().zip(number(left).zip(number(right))),
+                _ => None,
+            },
+            _ => None,
+        };
+        let (bits, (left, right)) = read.ok_or_else(|| ConfigError(format!("ladder.measured: {LADDER}")))?;
+        // The part itself knows what it can work with.
+        dsp_ladder_steady::register_measured(&mut dsp_api::Registry::new(), bits, [left, right]).map_err(|e| ConfigError(format!("ladder.measured: {e}")))?;
+        Ok(Some((bits, [left, right])))
     }
 
     fn output(&mut self, id: &str) -> Result<OutputSettings, ConfigError> {
@@ -425,8 +447,17 @@ impl Settings {
         }
         let names: Vec<String> = r.0.iter().filter_map(|(k, _)| k.strip_prefix("tone.").map(String::from)).collect();
         let tone = names.into_iter().map(|n| Ok((r.string(&format!("tone.{n}"), "")?, n))).map(|x| x.map(|(file, n)| (n, file))).collect::<Result<Vec<_>, ConfigError>>()?;
+        let ladder = r.ladder()?;
+        for o in outputs.iter().filter(|o| o.engine.dither == dsp_ladder_steady::MEASURED) {
+            match ladder {
+                None => return err(format!("output.{}.dither is \"{}\", which needs the steps you measured at this DAC: {LADDER}. Not measured? Take \"ladder-quiet\"", o.id, dsp_ladder_steady::MEASURED)),
+                Some((bits, _)) if bits != o.engine.bits => return err(format!("ladder.measured was measured with {bits} bits, but output.{} sends {}: they must be the same", o.id, o.engine.bits)),
+                Some(_) => {}
+            }
+        }
         let settings = Settings {
             tone,
+            ladder,
             name: r.string("host.name", "ZeeFlow host")?,
             start: Output(u8::try_from(start).map_err(|_| ConfigError("too many outputs".into()))?),
             buffer_ms: match r.take("host.buffer_ms") {
@@ -477,6 +508,7 @@ impl Settings {
     }
 }
 
+const LADDER: &str = "a section [ladder] with measured = [bits, left, right], such as [18, 1.23, 1.16] (docs/dsp/ladder-steady.md)";
 const DSP_CPUS: &str = "threads.dsp_cpus is \"any\", \"middle\" or one or two processors such as \"1-2\"";
 
 #[cfg(test)]
@@ -548,8 +580,55 @@ mod tests {
             engine_core::CoreEngine::new(config, engine_sender::Sender::new().unwrap()).map(|_| ())
         };
         takes("source_processes = [\"declip\", \"edge-repair\", \"soft30\", \"band8x\"]\nprocesses = [\"edge20-linear\", \"limiter-patient\"]").unwrap();
-        assert!(takes("processes = [\"declip\"]").unwrap_err().contains("source_processes"));
+        for repair in ["declip", "declip-adaptive", "declip-adaptive-half", "rebuild-peaks"] {
+            takes(&format!("source_processes = [\"{repair}\"]")).unwrap();
+            assert!(takes(&format!("processes = [\"{repair}\"]")).unwrap_err().contains("source_processes"));
+        }
         assert!(takes("dop_input = true\ndsd_to_pcm = \"matched\"").unwrap_err().contains("dsd-matched, dsd-matched-6db"));
+    }
+
+    fn engine_of(s: &Settings) -> engine_core::CoreEngine {
+        let config = engine_core::Config {
+            outputs: s.outputs.iter().map(|o| o.engine.clone()).collect(),
+            registry: crate::parts(),
+            loader: engine_loader::Config::new(&["http://192.168.1.10:8878"]).unwrap(),
+            realtime: false,
+            output_cpu: None,
+            event_cpu: None,
+            two_threads: true,
+            buffer_ms: s.buffer_ms,
+        };
+        engine_core::CoreEngine::new(config, engine_sender::Sender::new().unwrap()).unwrap()
+    }
+
+    /// `round` and `tpdf` are gone from the list: `rounding` and `triangular` do the same in less time. An old config or saved choice still holds them.
+    #[test]
+    fn old_names_of_dithers_mean_the_new_parts() {
+        use engine_control::engine::{Apply, DspKind, Engine, EngineError, Id, Output};
+        let file = std::env::temp_dir().join(format!("zeeflow-old-names-{}", std::process::id()));
+        for (old, new, other, other_new) in [("round", "rounding", "tpdf", "triangular"), ("tpdf", "triangular", "round", "rounding")] {
+            let make = || engine_of(&ok(&format!("{MIN}dither = \"{old}\"")));
+            let mut engine = make();
+            let shaper = |e: &engine_core::CoreEngine| e.dsp(Output(0)).chosen.iter().find(|c| c.0 == DspKind::Shaper).unwrap().1;
+            assert_eq!(shaper(&engine).as_str(), new);
+            engine.set_dsp(Output(0), &[(DspKind::Shaper, Id::new("bell").unwrap())], Apply::Now).unwrap();
+            assert_eq!(shaper(&engine).as_str(), "bell");
+            engine.set_dsp(Output(0), &[(DspKind::Shaper, Id::new(old).unwrap())], Apply::Now).unwrap();
+            assert_eq!(shaper(&engine).as_str(), new);
+            let list = engine.dsp_options(Output(0));
+            let list = &list.iter().find(|l| l.0 == DspKind::Shaper).unwrap().1;
+            assert!(list.iter().any(|o| o.id.as_str() == new) && list.iter().all(|o| o.id.as_str() != old));
+            // A file from before, with the same configuration: the choice in it still holds.
+            let id = Id::new("dac").unwrap();
+            std::fs::write(&file, format!("{{\"{id}\":{{\"default\":{{\"shaper\":\"{old}\"}},\"chosen\":{{\"shaper\":\"{other}\"}}}}}}")).unwrap();
+            let mut engine = make();
+            engine_control::keep::Keep::restore(file.clone(), &[id], &mut engine);
+            assert_eq!(shaper(&engine).as_str(), other_new);
+            // One that needs a setting says so.
+            let refused = engine.set_dsp(Output(0), &[(DspKind::Shaper, Id::new("ladder-measured").unwrap())], Apply::Now);
+            assert!(matches!(refused, Err(EngineError::OptionRefused(why)) if why.contains("[ladder] measured")));
+        }
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]
@@ -581,6 +660,29 @@ mod tests {
         let o = &s.outputs[0].engine;
         assert_eq!((s.dsd_step, o.dsd_to_pcm.as_str(), o.dsd_to_dsd.as_str()), (Some(dsp_dsd_rate::Method::Polynomial), "dsd-wall", "dsd-dsd-gentle-wide"));
         bad(&format!("{MIN}[host]\ndsd_step = \"comb\""), "\"spread-comb\" or \"polynomial\"");
+    }
+
+    /// Without the owner's own measurement, or with one that cannot be right, `ladder-measured` does not play.
+    #[test]
+    fn a_measured_ladder_needs_its_measurement() {
+        let with = |line: &str| format!("{}dither = \"ladder-measured\"\n{line}", MIN.replace("bits = 24", "bits = 18"));
+        assert_eq!(ok(MIN).ladder, None);
+        assert_eq!(ok(&with("[ladder]\nmeasured = [18, 1.23, 1]")).ladder, Some((18, [1.23, 1.0])));
+        for (line, why) in [
+            ("", "needs the steps you measured"),
+            ("[ladder]\nmeasured = [16, 1.23, 1.16]", "measured with 16 bits, but output.dac sends 18"),
+            ("[ladder]\nmeasured = [18, 1.23]", "[bits, left, right]"),
+            ("[ladder]\nmeasured = 1.23", "[bits, left, right]"),
+            ("[ladder]\nmeasured = [18, \"a\", 1]", "[bits, left, right]"),
+            ("[ladder]\nmeasured = [-18, 1, 1]", "[bits, left, right]"),
+            ("[ladder]\nmeasured = [18, 1.0, 1.51]", "from 0.5 to 1.5, not 1.51"),
+            ("[ladder]\nmeasured = [18, 0.49, 1.0]", "not 0.49"),
+            ("[ladder]\nmeasured = [24, 1.0, 1.0]", "16 to 20 bits, not 24"),
+            ("[ladder]\nmy-dac = [18, 1.0, 1.0]", "needs the steps you measured"),
+        ] {
+            bad(&with(line), why);
+        }
+        bad(&format!("{MIN}[ladder]\nmy-dac = [18, 1.0, 1.0]"), "ladder.my-dac is not a setting");
     }
 
     #[test]

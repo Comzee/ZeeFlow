@@ -87,6 +87,10 @@ stream holds all queued tracks of one rate, so an album is one stream.
 `processes`, before the limiter: it works behind the volume, at the output's rate. In `source_processes` it works ahead of the filter, at the file's rate, on 1/16 of the samples when 44.1 kHz becomes 705.6. The host says at the start how much level it takes off, and ends with the reason if the file has a mistake. What a setup costs is not
 measured: neither `--bench` nor the "too slow" check counts it.
 
+**A room correction from your own measurements:** `zeeflow-host --room-sweep sweep.wav` writes the test file, `zeeflow-host --room FOLDER low=45` makes `room.tone` and `room-report.txt` from the recordings in the folder, prints the report and says what to write into the config. Neither plays anything. A limiter has to follow the correction in `processes`: loud drums and bass reach up to 3 dB over full scale behind it. How, and all settings: [Room](../../../../docs/dsp/room.md).
+
+**An R2R DAC whose step across zero you have measured:** write the figures under `[ladder]` (`measured = [18, 1.23, 1.16]`: bits, left, right) and take the dither [`ladder-measured`](../../../../docs/dsp/ladder-steady.md#a-dac-you-have-measured).
+
 **What a filter costs here:** `zeeflow-host --bench` prints it for every filter, dither, limiter and modulator at every rate, in less than a minute. On a processor with fast and slow
 cores put `taskset -c 0` in front. The host measures the same by itself, once, while nothing plays: some four minutes with little load, given up at once for a play. The player then shows
 figures from your computer in place of the author's, and with `dsp_cpus` set, a choice too slow for it is refused with the reason. `measure = false` turns it off.
@@ -100,6 +104,7 @@ Set `max_rate_hz` to what the DAC takes and `volume_max_db` to what your ears an
 | 2, 3 | no config file; something wrong in it |
 | 4, 5 | the processors, the priority or the locked memory it was told to use are not to be had |
 | 6, 7, 8 | the sender library; an output's DSP; the control port |
+| 9 | `--room`, `--room-sweep`: nothing was made, and why |
 
 ## Test
 
@@ -109,7 +114,7 @@ ZF_SENDER_LIB_DIR=/var/tmp/zfsender cargo test -p zeeflow-host --test whole_host
 ```
 
 The second needs python3 and the real sender. It serves FLAC files over HTTP, plays them through the program and compares what the receiver wrote: two tracks bit for bit
-with DSP off, the same with preload, a tone through filter, volume, limiter and dither within 2.5 steps of 24 bits, DSD256 native and as DoP, DSD inside FLAC bit for bit, a tone setup behind the volume and ahead of the filter, and another filter chosen during a play, which goes on at the same place and is still
+with DSP off, the same with preload, a tone through filter, volume, limiter and dither within 2.5 steps of 24 bits, DSD256 native and as DoP, DSD inside FLAC bit for bit, a tone setup behind the volume and ahead of the filter, [loudness](../../../../docs/dsp/loudness.md) chosen over the control API and heard at the target, and another filter chosen during a play, which goes on at the same place and is still
 chosen after a restart.
 
 ## Ask your LLM

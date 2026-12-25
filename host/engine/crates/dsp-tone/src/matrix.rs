@@ -252,8 +252,7 @@ impl Headroom {
         let most = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
         let reach_db = if setup.trim_peaks {
             let plain = Setup { trim_peaks: false, no_trim: true, loudness: Vec::new(), ..setup.clone() };
-            let longest = designs.iter().map(|d| d.delay + d.fir.as_ref().map_or(0, |h| h.taps.len())).max().unwrap_or(0);
-            Matrix::new(&plain, rate, inputs, outputs, 0.0)?.bounds_db(longest)
+            Matrix::new(&plain, rate, inputs, outputs, 0.0)?.bounds_db(longest(designs))
         } else {
             reach(designs)
         };
@@ -291,6 +290,7 @@ pub struct Matrix {
     inputs: usize,
     outputs: usize,
     delay: usize,
+    holds: usize,
     headroom: Headroom,
     bypass_gain: f64,
     filters_on: bool, // as asked for
@@ -305,8 +305,16 @@ pub struct Matrix {
 // SOURCE: own | size of the work buffers; no effect on the sound, docs/dsp/tone-notes.md "Speed"
 const CHUNK: usize = 256;
 
+/// The latest pipe: its own delay and the length of its filter.
+fn longest(designs: &[PipeDesign]) -> usize {
+    designs.iter().map(|d| d.delay + d.fir.as_ref().map_or(0, |h| h.taps.len())).max().unwrap_or(0)
+}
+
 impl Matrix {
     pub fn new(setup: &Setup, rate: u32, inputs: usize, outputs: usize, volume_db: f64) -> Result<Matrix> {
+        if setup.stage.is_some() || !setup.headphone.is_empty() {
+            return err("`stage` and `headphone` run behind the matrix: build the whole with `all_channels`");
+        }
         let designs = design(setup, rate)?;
         for d in &designs {
             if let Some((ch, _)) = d.from.iter().find(|(ch, _)| *ch >= inputs) {
@@ -318,6 +326,7 @@ impl Matrix {
         }
         let convolvers = designs.iter().map(|d| d.fir.as_ref().map(convolver).transpose()).collect::<Result<Vec<_>>>()?;
         let delay = convolvers.iter().flatten().map(|c| c.delay()).max().unwrap_or(0);
+        let holds = delay + longest(&designs);
         let present = |ch: usize| if ch < outputs { Ok(ch) } else { err(format!("the setup uses out{ch}, but there are only {outputs} outputs")) };
         let mut crossfeed = Vec::new();
         for (l, r, spec) in &setup.crossfeed {
@@ -356,6 +365,7 @@ impl Matrix {
             inputs,
             outputs,
             delay,
+            holds,
             bypass_gain: from_db(headroom.bypass_trim_db),
             headroom,
             filters_on: true,
@@ -400,6 +410,11 @@ impl Matrix {
     /// Delay in samples that every pipe has in common.
     pub fn delay(&self) -> usize {
         self.delay
+    }
+
+    /// Samples after which a sample has left every pipe, with the pipes' own delays and the length of their filters.
+    pub fn holds(&self) -> usize {
+        self.holds
     }
 
     /// What was taken off, and why. **Show it to the user.**

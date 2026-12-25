@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 dsp-api = { path = "../dsp-api" }
+realfft = "3.5"
 
 [dev-dependencies]
 rustfft = "6.4"

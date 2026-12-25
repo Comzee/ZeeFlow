@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-//! The figures of docs/dsp/clear.md:  cargo run --release -p dsp-clear --example figures
+//! The figures of docs/dsp/clear.md and docs/dsp/clear-faint.md:  cargo run --release -p dsp-clear --example figures
 //! The words themselves, for a check in higher precision:  ... --example figures -- IN.f64 OUT.s32 SOURCE_HZ [FILTER SHAPER]
 //! (one channel of raw 64-bit floats at 44.1 to 352.8 kHz in; words at 705.6 or 768 kHz out, 24 bits left-justified in 32).
 
 use dsp_api::{FirDesign, Quantiser, Resampler};
-use dsp_clear::{Clear, Clear24, Clear24Even, ClearHires, shaper::{Deep, Even, noise_gain}};
+use dsp_clear::{Clear, Clear24, Clear24Even, ClearFaint, ClearHires, shaper::{Deep, Even, noise_gain}};
 use dsp_fir_tools::measure::{figures, gain};
 use std::time::Instant;
 
@@ -18,6 +18,7 @@ fn main() {
         let filter: &dyn FirDesign = match parts.first().map(String::as_str) {
             None | Some("clear") => &Clear,
             Some("clear-hires") => &ClearHires,
+            Some("clear-faint") => &ClearFaint,
             Some(other) => panic!("no filter {other}"),
         };
         let source: u32 = source.parse().expect("a source rate");
@@ -36,8 +37,12 @@ fn main() {
         std::fs::write(format!("{output}.f64"), y.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         return;
     }
-    let designs: [(&dyn FirDesign, u32); 6] = [(&Clear, 44_100), (&Clear, 48_000), (&Clear, 88_200), (&Clear, 96_000), (&ClearHires, 88_200), (&ClearHires, 192_000)];
-    for (filter, source) in designs {
+    // the filter, the file's rate, and up to where it is to be flat
+    let designs: [(&dyn FirDesign, u32, f64); 12] = [
+        (&ClearFaint, 44_100, 20e3), (&ClearFaint, 48_000, 20e3), (&ClearFaint, 88_200, 28e3), (&ClearFaint, 96_000, 28e3), (&ClearFaint, 176_400, 28e3), (&ClearFaint, 192_000, 28e3),
+        (&Clear, 44_100, 20e3), (&Clear, 48_000, 21.77e3), (&Clear, 88_200, 40e3), (&Clear, 96_000, 43.54e3), (&ClearHires, 88_200, 40e3), (&ClearHires, 192_000, 87.07e3),
+    ];
+    for (filter, source, flat) in designs {
         let output = if source % 44_100 == 0 { 705_600 } else { 768_000 };
         let started = Instant::now();
         let fir = filter.design(source, output).unwrap();
@@ -46,16 +51,16 @@ fn main() {
         let half = source as f64 / 2.0;
         // crowded towards the edge, where the lobes are highest
         let worst = (0..=300).map(|i| half + (output as f64 / 2.0 - half) * (i as f64 / 300.0).powi(3)).map(|hz| gain(&fir, hz, output as f64)).fold(0.0, f64::max);
-        let pass = (0..=100).map(|i| (gain(&fir, half / 22_050.0 * 200.0 * i as f64, output as f64) - 1.0).abs()).fold(0.0, f64::max);
+        let pass = (0..=100).map(|i| (gain(&fir, flat * i as f64 / 100.0, output as f64) - 1.0).abs()).fold(0.0, f64::max);
         let edge = |least: f64| {
-            let (mut lo, mut hi) = (0.9 * half, half);
+            let (mut lo, mut hi) = (flat, half);
             while hi - lo > 0.01 {
                 let mid = 0.5 * (lo + hi);
                 if gain(&fir, mid, output as f64) > 10f64.powf(-least / 20.0) { lo = mid } else { hi = mid }
             }
             lo
         };
-        println!("  images {:.0} dB at most, off by {:.0} dB at most to {:.0} kHz; -0.001 dB at {:.0} Hz", 20.0 * worst.log10(), 20.0 * pass.log10(), half / 22_050.0 * 20.0, edge(0.001));
+        println!("  images {:.0} dB at most, off by {:.0} dB at most to {:.0} kHz; -0.001 dB at {:.0} Hz", 20.0 * worst.log10(), 20.0 * pass.log10(), flat / 1e3, edge(0.001));
     }
 
     println!("noise of clear-24 and clear-24-even against plain triangular dither, dB, at 705.6 kHz");

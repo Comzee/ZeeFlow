@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: MIT
+//! `clear-faint`: the ringing an ear could come nearest to noticing made small, with an edge of its own for each kind of file.
+//!
+//! The kernel is that of [`edge`](crate::edge): many narrow falling steps, each a sinc with its own cut, under one Kaiser window.
+//! Here a step may also weigh less than nothing, as long as the whole response stays under +0.001 dB, and the weights are the answer of
+//! a least-squares problem with limits in place of a linear program: least ringing, weighed by the threshold of hearing at its frequency
+//! and by what the sound itself hides before and after it. design/faint.py finds them, design/ear.py is the ruler,
+//! docs/dsp/clear-faint.md has the figures.
+//!
+//! A CD leaves 2 kHz between 20 kHz and the end of what it holds, a file of 48 kHz 4 kHz, and hi-res files far more. One shape stretched
+//! over all of them would waste that, so there are four.
+
+use crate::edge::{MAX_TAPS, window};
+use dsp_api::{Fir, FirDesign, Phase};
+use dsp_fir_tools::exact::{ratio, sin_turn, sum};
+use std::f64::consts::PI;
+
+/// An edge in Hz. `per`: the lower rate it is drawn for, with which it stretches; None: it stays where it is at any rate.
+struct Shape {
+    per: Option<f64>,
+    half_s: f64,
+    first_hz: f64,
+    last_hz: f64,
+    weights: &'static [f64],
+}
+
+/// By the lower of the two rates: up to 48 kHz, below 88.2, below 176.4, and from there on.
+// SOURCE: own | each closes at or below half of the lowest rate it is used for; docs/dsp/clear-faint.md "Four edges"
+fn shape(low_hz: u32) -> &'static Shape {
+    match low_hz {
+        0..48_000 => &CD,
+        48_000..88_200 => &DAT,
+        88_200..176_400 => &DOUBLE,
+        _ => &QUAD,
+    }
+}
+
+/// For music of any rate; the name in the player is `clear-faint`.
+#[derive(Clone, Copy, Debug)]
+pub struct ClearFaint;
+
+impl FirDesign for ClearFaint {
+    fn name(&self) -> &'static str {
+        "clear-faint"
+    }
+
+    fn design(&self, source_hz: u32, output_hz: u32) -> Option<Fir> {
+        let (up, down) = ratio(source_hz, output_hz)?;
+        if up == down {
+            return Some(Fir { name: self.name(), up, down, taps: vec![1.0], centre: 0.0, phase: Phase::Linear });
+        }
+        let low = source_hz.min(output_hz);
+        let shape = shape(low);
+        let steps = up.max(down) as f64; // table steps per sample of the lower rate
+        let drawn_for = shape.per.unwrap_or(low as f64);
+        let reach = shape.half_s * drawn_for * steps; // half the window, in table steps
+        if 2.0 * reach > MAX_TAPS as f64 {
+            return None;
+        }
+        let centre = reach as usize;
+        // Angles as fractions of a turn, 2^64 = one turn: the last tap is as exact as the first.
+        let turn = |hz: f64| (hz / drawn_for / steps * 2f64.powi(64)) as u64;
+        let apart = (shape.last_hz - shape.first_hz) / (shape.weights.len() - 1) as f64;
+        let (first, step) = (turn(shape.first_hz), turn(apart));
+        let mut taps = vec![0.0; 2 * centre + 1];
+        for n in 1..=centre {
+            let mut angle = first.wrapping_mul(n as u64);
+            let by = step.wrapping_mul(n as u64);
+            let mut kernel = 0.0;
+            for w in shape.weights {
+                kernel += w * sin_turn(angle);
+                angle = angle.wrapping_add(by);
+            }
+            let tap = kernel * steps / (PI * n as f64) * window(n as f64 / reach);
+            taps[centre + n] = tap;
+            taps[centre - n] = tap;
+        }
+        // At t = 0 a term is its cut.
+        taps[centre] = shape.weights.iter().enumerate().map(|(j, w)| w * (shape.first_hz + apart * j as f64) / (drawn_for / 2.0)).sum::<f64>() * window(0.0);
+        let gain = up as f64 / sum(taps.iter().copied());
+        taps.iter_mut().for_each(|t| *t *= gain);
+        Some(Fir { name: self.name(), up, down, taps, centre: centre as f64, phase: Phase::Linear })
+    }
+}
+
+// SOURCE: own | all numbers below: printed by design/faint.py
+
+/// 44.1 kHz: within 0.001 dB to 20 kHz, -3 dB at 20.7, closed at 22.05.
+#[rustfmt::skip]
+static CD: Shape = Shape { per: Some(44_100.0), half_s: 0.036, first_hz: 19_577.383402534026, last_hz: 21_872.616597465974, weights: &[
+    1.971281499168276e-06, 5.613985351741104e-06, 1.2212513997586055e-05, 1.8461522806028336e-05, 1.9745516168461456e-05, 8.616987922711392e-06,
+    -1.8899976742568695e-05, -5.778854664554356e-05, -8.539427683305212e-05, -5.658107621972434e-05, 9.672523856683514e-05, 0.0004578775713955916,
+    0.0011112440191529474, 0.0021235550362635005, 0.003526230041523478, 0.005303580740252874, 0.007390948276276288, 0.009683764641863117,
+    0.012055691095168483, 0.014381357477723102, 0.016558240427063373, 0.018522630539215674, 0.02025646463933045, 0.02178418248759945,
+    0.02316112889989793, 0.024456710133871358, 0.025736324398773977, 0.027045986455474933, 0.028402765106214978, 0.02979285471990715,
+    0.0311775213985538, 0.03250546687538511, 0.03372856701641268, 0.03481676511347274, 0.03576753022149117, 0.03660605552587233,
+    0.03737442733647069, 0.03811105523051416, 0.03882507857208834, 0.03947314313435029, 0.03994691013844093, 0.04007800105086343,
+    0.039663034884807734, 0.03850546354778714, 0.036465300194062675, 0.03350366593434887, 0.029709275392257217, 0.025297179110537325,
+    0.020578363303241785, 0.015905727338429793, 0.011611206111800377, 0.007948314687650372, 0.005057366006106387, 0.002956333973942348,
+    0.0015630030514535772, 0.0007293025344530441, 0.00028987660215610823, 9.026494624307672e-05, 1.9580889966230863e-05,
+] };
+
+/// 48 kHz: within 0.001 dB to 20 kHz, -3 dB at 21.6, closed at 24.
+#[rustfmt::skip]
+static DAT: Shape = Shape { per: Some(48_000.0), half_s: 0.018, first_hz: 19_354.766805068055, last_hz: 23_645.233194931945, weights: &[
+    -7.559350946891151e-07, -3.420034913811714e-06, -9.720026268215545e-06, -2.0528056436335715e-05, -3.360712925695566e-05, -4.0188574819217055e-05,
+    -2.1502436562115365e-05, 5.348975587364938e-05, 0.00022756659357572683, 0.0005509763182202253, 0.0010735385294766606, 0.0018346848605156215,
+    0.0028541580615323325, 0.004126487531727097, 0.0056216274426594956, 0.0072924075936875166, 0.009087166313711032, 0.010963914658381674,
+    0.012901385390685836, 0.014902860809918286, 0.01699073703353198, 0.01919282070846313, 0.021524402592745316, 0.023972144531937193,
+    0.026485935502494274, 0.028982859727862603, 0.031363717630940674, 0.03353820484380842, 0.03545127738549796, 0.03710169216816735,
+    0.03854498248215818, 0.03987711831884826, 0.04120087764507149, 0.04258283534089397, 0.04401306178421752, 0.04538049766426339,
+    0.04647402457559445, 0.0470127780920671, 0.0467012044734429, 0.04529660741775934, 0.04267255173660599, 0.038861045430401045,
+    0.0340618190039071, 0.02861465371723812, 0.022941729177029947, 0.01747309914895365, 0.012575211165695623, 0.008496738504376412,
+    0.0053463211761769335, 0.0030984669286394993, 0.0016296609690379857, 0.0007596653557044497, 0.00030355826822509794, 9.564733327996813e-05,
+    2.1510498348753515e-05,
+] };
+
+/// 88.2 and 96 kHz: within 0.001 dB to 28.4 kHz, -3 dB at 33.9, closed at 44.1.
+#[rustfmt::skip]
+static DOUBLE: Shape = Shape { per: None, half_s: 0.004, first_hz: 27_596.450622806246, last_hz: 42_503.549377193754, weights: &[
+    4.355436790716681e-06, 7.879016950610542e-06, 2.573320206147375e-05, 5.001538093061385e-05, 0.00010446455018494767, 0.0001873490285641205,
+    0.0003287619188612327, 0.0005387600843292696, 0.0008539646465651882, 0.0012970979628036858, 0.0019103702651082641, 0.0027253710581919195,
+    0.003785065690800358, 0.005121366924091806, 0.006768621611870098, 0.008746784612844003, 0.011069353206175674, 0.013731129098693217,
+    0.016713352374413966, 0.01997582707436714, 0.023461543707920023, 0.027093173385873186, 0.030778675479576197, 0.03441182675635655,
+    0.03787925497056282, 0.04106397964910061, 0.04385323726890053, 0.046143327620108074, 0.04784683401343929, 0.04889675418421838,
+    0.049251539575839505, 0.048896754185217044, 0.04784683401539504, 0.046143327622930955, 0.0438532372724716, 0.04106397965327204,
+    0.0378792549751623, 0.03441182676121851, 0.030778675484521165, 0.02709317339075246, 0.02346154371258752, 0.01997582707871647,
+    0.016713352378357374, 0.013731129102183194, 0.01106935320918258, 0.008746784615371801, 0.006768621613941293, 0.00512136692574262,
+    0.003785065692083368, 0.0027253710591561425, 0.0019103702658188092, 0.0012970979632986495, 0.0008539646469139887, 0.0005387600845462402,
+    0.00032876191900803195, 0.00018734902864645046, 0.00010446455023206577, 5.001538095565618e-05, 2.5733202073520778e-05, 7.8790169551771e-06,
+    4.355436794223344e-06,
+] };
+
+/// 176.4 kHz and up: within 0.001 dB to 33.4 kHz, -3 dB at 49.7, closed at 80.
+#[rustfmt::skip]
+static QUAD: Shape = Shape { per: None, half_s: 0.0012, first_hz: 31_321.502076020814, last_hz: 74_678.49792397919, weights: &[
+    8.068981622717196e-06, 2.1045108534963917e-05, 6.346057558192121e-05, 0.00014002492029560666, 0.000292847893990677, 0.0005489202186982115,
+    0.0009703211445040085, 0.0016109101496198778, 0.0025500153243558765, 0.0038585045863922906, 0.005616628179961282, 0.00788653574303296,
+    0.01071888887651897, 0.014131092753987192, 0.018109061191418096, 0.02259305970398049, 0.02748111907560033, 0.032625011876459976,
+    0.03783973980312256, 0.04291017459221125, 0.047607099460549036, 0.05170145285343462, 0.05498313046702224, 0.057276627370008305,
+    0.0584562591556749, 0.058456259155533756, 0.05727662736960323, 0.05498313046636727, 0.05170145285257499, 0.04760709945952196,
+    0.042910174591079035, 0.03783973980193105, 0.032625011875270206, 0.02748111907445376, 0.022593059702916828, 0.018109061190468467,
+    0.014131092753164582, 0.010718888875834796, 0.007886535742481646, 0.005616628179534786, 0.0038585045860751598, 0.0025500153241305393,
+    0.0016109101494655232, 0.000970321144407409, 0.0005489202186372891, 0.0002928478939592532, 0.00014002492027849107, 6.346057557604754e-05,
+    2.104510853022384e-05, 8.068981625086735e-06,
+] };

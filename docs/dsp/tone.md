@@ -5,11 +5,11 @@
 Every other part of the engine tries not to change the music. This one changes it on purpose, because your room, your headphones or your DAC change it first:
 
 - **Equaliser**: peaks, shelves, high-pass and low-pass filters, notches; files from Room EQ Wizard and AutoEq.
-- **Room correction**: runs an impulse response (a WAV file from Room EQ Wizard, Acourate, Audiolense or DRC), at any sampling rate.
+- **Room correction**: runs an impulse response (a WAV file from Room EQ Wizard, Acourate, Audiolense or DRC), at any sampling rate. [Room](room.md) makes one from your recordings, as bands.
 - **Correction from a measurement**: you give the measured response of a DAC, a headphone or a speaker, it makes the filter.
 - **Matrix**: any input to any output, gains, polarity, middle and side, delays; level and distance of each speaker.
 - **Test tone**: pink noise from all speakers or one after the other, to set their levels.
-- **For headphones**: cross-feed. **For quiet listening**: loudness that follows the volume. **For vinyl**: the RIAA curve.
+- **For headphones**: cross-feed; [a stage as from two loudspeakers, and a correction made from other people's measurements](stage.md). **For quiet listening** in a program of your own: loudness that follows the volume; the player has [another one](loudness.md). **For vinyl**: the RIAA curve.
 
 You write what you want in a short text:
 
@@ -83,11 +83,11 @@ On headphones each ear hears one channel only. Cross-feed gives it some of the o
 | `middle=kept`: own ear / other ear | −3.9 / −8.7 | −1.6 / −11.6 | −0.1 / −21.6 | 0 / −33.3 | 356 µs | 4 |
 | a voice in the middle | 0 | 0 | 0 | 0 | | |
 
-The known kind lowers the treble of what is in the middle, usually the singer, by up to 1.7 dB. `middle=kept` leaves it alone, bit for bit, and is brighter at the sides instead: a sound on one side only is 1.8 dB louder in the treble. 264 µs is close to a real speaker at 30 degrees (261 µs). Preset 1 is the strongest, 3 the mildest. [Listening tests disagree](../research/dsp/11-level-headroom-eq-convolution/crossfeed-matrix-bass-management.md) on cross-feed. It changes most where instruments sit hard left or right, as in many early stereo recordings.
+The known kind lowers the treble of what is in the middle, usually the singer, by up to 1.7 dB. `middle=kept` leaves its tone alone and is brighter at the sides instead. The level of the middle falls with everything else: the default `trim=auto` takes 0.9 dB off with preset 1, so the middle is bit for bit only with `trim=off`. At the sides a sound is 1.8 dB louder in the treble than with the known kind. The time is that of a real speaker at 30 degrees in the treble (261 µs); in the bass a speaker has [about 380 µs](stage-notes.md#what-two-loudspeakers-do). What comes nearer to speakers in level, time and tone is the [stage](stage.md). Preset 1 is the strongest, 3 the mildest. [Listening tests disagree](../research/dsp/11-level-headroom-eq-convolution/crossfeed-matrix-bass-management.md) on cross-feed. It changes most where instruments sit hard left or right, as in many early stereo recordings.
 
 ### Loudness
 
-The ear loses bass first when music gets softer. The default raises two shelves by what the hearing standard ISO 226 asks for: within 0.3 dB (mean) at 10 dB down and 1 dB at 40 dB down. Set `to=` to the volume at which your music sounds right.
+The ear loses bass first when music gets softer. The default raises two shelves by what the hearing standard ISO 226 asks for: within 0.3 dB (mean) at 10 dB down and 1 dB at 40 dB down. Set `to=` to the volume at which your music sounds right. For music, as against tones, it gives too little treble, and the player cannot use it: there [the volume itself](loudness.md) does this job.
 
 ### Correction from a measurement
 
@@ -118,6 +118,7 @@ ns per sample and channel, one core of an i9-12900K, machine shared, the lowest 
 | 10 bands, `exact` | 30 | 30 | 29 | 1 to 19 ms | 3 ms |
 | 10 bands, `fir=linear` | 13 | 16 | 24 | 0.15 s | 0.2 s |
 | 10 bands, `prering=5ms` | 10 | 13 | 20 | 0.05 to 0.17 s | 0.2 s |
+| [stage](stage.md#cost), with its limiter | 19 | 13 | 10 | 5 ms | under 1 ms |
 | cross-feed / `middle=kept` | 11 / 4 | 11 / 4 | 9 / 4 | 0 | under 1 ms |
 | loudness | 10 | 10 | 8 | 0 | 30 ms |
 | correction | 12 | 14 | 24 | 0.05 s | 0.1 s |
@@ -142,7 +143,7 @@ It runs at the output rate, behind the volume. The host prints at its start how 
 - **Channels mixed** (matrix, middle and side, cross-feed): one process for both. **Put `limiter-patient` behind it, not the plain `limiter`:** the core runs everything that works on one channel first, so a plain limiter would sit in front of the setup, and nothing would catch the peaks behind it.
 - **More channels than two:** a setup that names them works on tracks with that many. A mixdown leaves the outputs it does not use silent, and the description names them.
 - **The test tone** plays instead of the music while its setup is on. It is made behind the volume, so its level is what you write, whatever the volume is.
-- **Loudness** is refused: a process is not told the volume, and a bass boost that stays while the volume rises can reach +18.9 dB. A program of your own can use it through `Matrix`, `set_volume` and `safe_volume_db`.
+- **Loudness** is refused: a process is not told the volume, and a bass boost that stays while the volume rises can reach +18.9 dB. In the player choose [Loudness](loudness.md) in place of it. A program of your own can use this one through `Matrix`, `set_volume` and `safe_volume_db`.
 
 **The same at the file's rate:** a name in `source_processes` runs in front of the upsampling filter and ahead of the volume, on 1/16 of the samples from 44.1 to 705.6 kHz. The limiter in `processes` still catches the peaks. The correction of a DAC and the speaker distances belong at the output rate.
 
@@ -182,6 +183,6 @@ This part does the jobs of HQPlayer's publicly documented matrix, parametric equ
 
 - Listening comparisons: open. Filters can be switched on and off in step (`set_filters`), and each `curve=`, `fir=` and cross-feed kind is there to try.
 - All figures come from invented rooms and devices. A real room, measured before and after, is open.
-- The loudness shelves follow a standard for tones. How well they fit music is not measured.
+- The loudness shelves follow a standard for tones. For music they are right in the bass and up to 5 dB short above 8 kHz at 20 dB down, in models of hearing: [measured beside the newer way](loudness.md#does-it-fit-music).
 - Filter files were written after the public descriptions. Exports of old versions may differ.
 - Speed on ARM boards.

@@ -18,8 +18,10 @@ Our own code and text are under the [MIT licence](LICENSE); the kernel module in
 | Colour combinations after Sanzo Wada, *A Dictionary of Color Combinations* | book, 1930s | idea only | same |
 | libbs2b, cross-feed for headphones: its formulas and presets, B. Mikhaylov | <https://github.com/alexmarsev/libbs2b> | MIT, notice in the file | `host/engine/crates/dsp-tone/src/crossfeed.rs` |
 | libDSP 5.1.0, its default FFT filter design, J. Laako | <https://sourceforge.net/projects/libdsp/> | GPL-2.0-or-later; the script too | `docs/research/dsp/09-hqplayer-and-commercial-upsamplers/scripts/libdsp_fft_filter.py` |
+| Numbers from standards on hearing: ISO 226:2003 and :2023; ANSI S3.4 and ISO 532-2 (Moore and Glasberg); DIN 45631 and ISO 532-1 (Zwicker) | written down from memory, no text and no code of theirs | the standards are their publishers' | `host/engine/crates/dsp-loudness/design/hearing.py`, for design only; nothing of it is in the program |
 | libebur128, loudness: the constants of its two filters, J. Kokemüller | <https://github.com/jiixyj/libebur128> | MIT, `LICENSE-libebur128` | `host/engine/crates/dsp-source-care/` |
-| Random number generators xoshiro256++ and xoroshiro128+, D. Blackman and S. Vigna | <https://prng.di.unimi.it> | public domain | `host/engine/crates/dsp-dither/`, `target/upnp-image/decimator/` |
+| Random number generators xoshiro256++ and xoroshiro128+, D. Blackman and S. Vigna | <https://prng.di.unimi.it> | public domain | `host/engine/crates/dsp-dither/` (also used by `dsp-ladder`, `dsp-ladder-steady` and `dsp-dither-follow`), `target/upnp-image/decimator/` |
+| Hearing threshold data, ISO 389-7:2005 | [Research notes, section 1](docs/research/dsp/05-psychoacoustics-audibility/hearing-limits-and-ultrasound.md) | ISO standard, some numbers from our notes | `host/engine/crates/dsp-dither/`, `host/engine/crates/dsp-dither-follow/`, `host/engine/crates/dsp-ladder/design/`, `host/engine/crates/dsp-ladder-steady/design/` |
 | Linux kernel drivers `bcm2835-i2s`, `bcm2835-dma`, `clk-bcm2835`, `dwc_otg`: register names and some sequences | <https://github.com/raspberrypi/linux> | GPL-2.0 | `target/driver/` |
 | Linux `irq-bcm2836.c` and `dwc_otg`, changed by our patches | <https://github.com/raspberrypi/linux> | GPL-2.0 or later; see the files' headers | `target/kernel/patches/` |
 

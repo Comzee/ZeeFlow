@@ -69,6 +69,7 @@ These must see the samples of the file, so they stand in front of the upsampling
 | Name | What you gain | What you pay | Take it |
 | --- | --- | --- | --- |
 | `declip` | cut-off peaks rebuilt: 5 to 10 dB nearer to the original with sustained music | drums gain next to nothing. **Peaks go up to 6 dB over full scale**: turn the volume down that much | for a master the scan calls clipped |
+| [`rebuild-peaks`](rebuild-peaks.md), [`declip-adaptive`, `declip-adaptive-half`](adaptive-declip.md) | the same, nearer to the original, and rounded peaks too | more work and a longer wait | [see below](#which-repair-for-clipped-peaks) |
 | `edge-repair` | the folded top is emptied, only for some hundredths of a second at each sharp sound | the music above 19 kHz goes with it there | to keep an open filter for the rest of the track; otherwise a filter that closes early removes the same |
 | `PeakLift` | 0.4 to 1.6 dB nearer to the original | an average, not a reconstruction | to try out; needs the scan's figures |
 
@@ -84,6 +85,24 @@ These must see the samples of the file, so they stand in front of the upsampling
 On a single clipped sine wave, pairs of uncut samples can determine the missing peaks. At 44.1 kHz with a ceiling of 0.8 a sine of 997 Hz is recovered to within 0.000001. This needs a steady frequency and level across the whole frame. The figures for mixtures above are a better guide to music.
 
 One of the eight, with only 263 samples cut, came out 0.2 dB worse. Files that were never clipped pass bit for bit. A synthesizer pulse that jumps to one level and back looks like a cut-off peak: that is why it is off by default.
+
+#### Which repair for clipped peaks
+
+**For a clipped master take [`rebuild-peaks`](rebuild-peaks.md)**, with the volume 6 dB lower. The others win in one case each. Take one of them, not two.
+
+| | `rebuild-peaks` | `declip-adaptive-half` | `declip-adaptive` | `declip` |
+| --- | --- | --- | --- | --- |
+| **Take it** | for most clipped masters: cut by 3 dB or more, rounded, dithered or equalised afterwards | for slight, clean cuts; on a smaller computer | only for a file that was turned down well under full scale after clipping | for the least work and wait; for steady tones |
+| Cut flat by 1 / 3 / 6 dB (file: −24.9 / −18.5 / −13.7) | −35.2 / **−31.2** / **−26.3** | **−45.0** / −30.8 / −22.6 | nothing: a peak cut flat at full scale has no room above | −29.3 / −24.5 / −19.0 |
+| Rounded, 1 / 3 / 6 dB (file: −30.3 / −22.1 / −15.6) | **−35.5** / **−36.7** / **−38.2** | −33.0 / −29.1 / −23.2 | −31.7 / −25.4 / −17.4 | nothing |
+| Time with audible error, cut by 6 dB (file: 44 %) | **20 %** | 26 % | 44 % | 34 % |
+| Cut by 6 dB, then equalised (file: −17.5)* | **−24.9** | −17.6 | −17.6 | nothing |
+| False repairs: distorted instruments alone in the file, changed audibly, of 72* | 36 | **29** | **29** | 35 |
+| Room it needs | volume 6 dB down: peaks rise to twice full scale | built in: **always 6 dB quieter** | in the file itself | volume 6 dB down |
+| Delay | 1.72 s | 0.74 s | 0.74 s | 0.05 s |
+| Work, one channel, of one core | 11 % | 1.2 % | 1.2 % | 0.4 % |
+
+Error at the damaged samples in dB, lower is better: nine kinds of made music, 16 bits, 44.1 kHz, **at full scale** as masters are; the rows with * at half of it, so that all had room. The −45.0 is for clean cuts: with a dither behind the clipping it is −31.5, and `rebuild-peaks` stays at −35.2. `declip-adaptive` cannot raise a peak that was cut flat at full scale; rounded ones, and those turned down a little afterwards, have a little room and gain a little (rounded by 6 dB: −15.6 → −17.4). Nobody has listened yet. In mixes with a distorted guitar or a square synthesizer neither `rebuild-peaks` nor the adaptive pair changed anything audibly. An instrument alone that was driven softly into a round curve is safest with `declip`: it changed 0 of 36, the adaptive pair 4, `rebuild-peaks` 11.
 
 ## Cost
 
@@ -109,10 +128,10 @@ source_processes = ["declip", "soft30"]      # ahead of the filter, on the sampl
 processes = ["edge20-linear", "limiter-patient"]    # behind it, at the output's rate
 ```
 
-- **`declip` and `edge-repair` stand in `source_processes` only**; the host refuses them in `processes`. They run at every rate up to 768 kHz.
+- **`declip`, the other repairs of peaks and `edge-repair` stand in `source_processes` only**; the host refuses them in `processes`. They run at every rate up to 768 kHz.
 - **A clean-up filter stands in either.** At a rate where it has nothing to remove the music passes untouched.
 - **`PeakLift` and the scan are not in the host yet.** `Scan` is for the player's library, `LevelMeter` and `Spectrogram` for its display.
-- **In a program of your own:** `register` adds the `clean-edge` filters and the clean-up filters, `register_repairs` the two repairs. [`ahead`](../../host/engine/crates/dsp-source-care/src/ahead.rs) joins processes to a filter where the engine has no place in front of it.
+- **In a program of your own:** `register` adds the `clean-edge` filters and the clean-up filters, `register_repairs` the repairs; `rebuild-peaks` has a crate of its own. [`ahead`](../../host/engine/crates/dsp-source-care/src/ahead.rs) joins processes to a filter where the engine has no place in front of it.
 - By hand on raw 64-bit files: `cargo run --release -p dsp-source-care --example source_care`.
 
 ## How it works

@@ -57,6 +57,10 @@ pub struct FakeEngine {
     pub slow_loads: bool,
     /// A new level is applied only at the next `advance`.
     pub ramps: bool,
+    /// Bass and treble are louder than any guard, until the next `advance`.
+    pub boosted: bool,
+    /// What `set_ceiling` said last, for each output.
+    pub ceiling_db: Vec<f32>,
     /// The next row is already on its way out: changing it is `TooLate`.
     pub next_committed: bool,
     pub fault: Option<Fault>,
@@ -114,6 +118,8 @@ impl FakeEngine {
         FakeEngine {
             peak_db: vec![f32::NEG_INFINITY; limits.len()],
             preload: vec![false; limits.len()],
+            boosted: false,
+            ceiling_db: limits.iter().map(|l| l.max_db()).collect(),
             left: vec![None; limits.len()],
             dsp: limits.iter().map(|_| Dsp { chosen: DspKind::ALL.into_iter().filter_map(|k| OPTIONS.iter().find(|x| x.0 == k)).map(|x| (x.0, Id::new(x.1).unwrap())).collect(), pending: false }).collect(),
             limits,
@@ -241,6 +247,7 @@ impl FakeEngine {
         self.observe();
         self.gain.applied_db = self.gain.target_db;
         self.coming_db = f32::NEG_INFINITY;
+        self.boosted = false;
         self.observe();
         for left in &mut self.left {
             *left = left.map(|p| PlaysOn { left_s: p.left_s - seconds, ..p }).filter(|p| p.left_s > 0.0);
@@ -468,6 +475,11 @@ impl Engine for FakeEngine {
         }
         self.observe();
         Ok(())
+    }
+
+    fn set_ceiling(&mut self, output: Output, ceiling_db: f32) -> bool {
+        self.ceiling_db[output.index()] = ceiling_db;
+        !self.boosted || self.output != Some(output)
     }
 
     fn output(&self) -> Option<Output> {

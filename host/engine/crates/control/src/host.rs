@@ -375,6 +375,7 @@ impl Host {
     /// Sets a checked level. On an output that is not in use it only takes effect when that output is chosen.
     fn apply(&mut self, engine: &mut dyn Engine, o: Output, level: Level) -> Result<(), Refusal> {
         if engine.output() == Some(o) {
+            engine.set_ceiling(o, self.outputs[o.index()].ceiling_db());
             engine.set_volume(level).map_err(from_engine)?;
             if engine.gain().target_db != level.db() {
                 return Err(output_unavailable("the engine did not take the level"));
@@ -398,8 +399,13 @@ impl Host {
             if level > ceiling_db {
                 return Err(Refusal::new(409, "above_ceiling", format!("{id} is at {level} dB: lower it first")));
             }
+            // Told first: bass and treble come down while the client waits. It stays when the guard is refused here; until the client is back, less is boosted.
+            let settled = engine.set_ceiling(o, ceiling_db.min(out.config.limits.max_db()));
             if engine.output() == Some(o) && engine.loudest_db() > ceiling_db {
                 return Err(Refusal::new(409, "above_ceiling", format!("{id} still has music on its way out at a higher level")).later());
+            }
+            if !settled {
+                return Err(Refusal::new(409, "above_ceiling", format!("bass and treble of {id} are still coming down from a higher level")).later());
             }
             if engine.plays_on(o).is_some_and(|p| p.level_db > ceiling_db) {
                 return Err(Refusal::new(409, "above_ceiling", format!("the target of {id} still plays from its memory, at a higher level")).later());
@@ -472,6 +478,11 @@ impl Host {
             _ => return Err(Refusal::new(409, "old_generation", format!("{} has no guard of generation {generation}", out.config.id))),
         }
         Ok(())
+    }
+
+    /// Tells the engine the ceiling in force, after a guard has ended.
+    pub fn tell_ceiling(&self, engine: &mut dyn Engine, o: Output) {
+        engine.set_ceiling(o, self.outputs[o.index()].ceiling_db());
     }
 
     // ---- what clients see -------------------------------------------------------------------------------------------

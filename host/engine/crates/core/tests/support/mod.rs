@@ -127,11 +127,51 @@ impl Resampler for Between {
 /// Takes half of it away, or spoils a sample now and then.
 struct Half;
 
+/// Only holds the music back, and calls that its delay, or keeps it to itself like a pipe that is late on purpose.
+struct Holds(std::collections::VecDeque<f64>, bool);
+
+impl Process for Holds {
+    fn process(&mut self, block: &mut [f64]) {
+        for x in block {
+            self.0.push_back(*x);
+            *x = self.0.pop_front().unwrap();
+        }
+    }
+    fn reset(&mut self) {
+        self.0.iter_mut().for_each(|x| *x = 0.0);
+    }
+    fn delay(&self) -> usize {
+        if self.1 { self.0.len() } else { 0 }
+    }
+    fn holds(&self) -> usize {
+        self.0.len()
+    }
+}
+
 impl Process for Half {
     fn process(&mut self, block: &mut [f64]) {
         block.iter_mut().for_each(|x| *x *= 0.5);
     }
     fn reset(&mut self) {}
+}
+
+/// Holds back 1.7 s, and breaks if it gets more than 50 ms at once: a part that much of whose work is due when the music ends.
+struct Patient(std::collections::VecDeque<f64>, usize);
+
+impl Process for Patient {
+    fn process(&mut self, block: &mut [f64]) {
+        assert!(block.len() <= self.1 / 20, "{} samples at once", block.len());
+        for x in block {
+            self.0.push_back(*x);
+            *x = self.0.pop_front().unwrap();
+        }
+    }
+    fn reset(&mut self) {
+        self.0.iter_mut().for_each(|x| *x = 0.0);
+    }
+    fn delay(&self) -> usize {
+        self.0.len()
+    }
 }
 
 struct Spoiler(f64, usize);
@@ -208,11 +248,18 @@ impl Bench {
     }
 
     pub fn with_buffer(outputs: Vec<OutputConfig>, buffer_ms: u32) -> Bench {
+        Bench::with_parts(outputs, buffer_ms, |_| {})
+    }
+
+    /// `more`: parts beside the usual ones.
+    pub fn with_parts(outputs: Vec<OutputConfig>, buffer_ms: u32, more: impl FnOnce(&mut Registry)) -> Bench {
         let server = Server::start();
         let mut registry = Registry::new();
         dsp_basic::register(&mut registry);
+        dsp_ladder::register(&mut registry);
         dsp_level::register(&mut registry);
         dsp_dsd_compensated::register(&mut registry);
+        dsp_rebuild_peaks::register(&mut registry);
         let long = registry.about(Kind::Filter, "kaiser-long").unwrap().clone().recommended_hires();
         registry.describe(Kind::Filter, "kaiser-long", long);
         for bad in 0..2 {
@@ -232,6 +279,10 @@ impl Bench {
         registry.describe(Kind::Process, "half-96k", About::new("", "", Cost::Low).offers(|_, hz| hz == 96_000).idle_elsewhere());
         registry.add_process("half-source", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
         registry.describe(Kind::Process, "half-source", About::new("", "", Cost::Low).source_only());
+        for (name, told) in [("holds-200ms", true), ("late-200ms", false)] {
+            registry.add_process(name, Arc::new(move |s| Some((0..s.channels).map(|_| Box::new(Holds(vec![0.0; s.rate_hz as usize / 5].into(), told)) as Box<dyn Process>).collect())));
+        }
+        registry.add_process("patient", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Patient(vec![0.0; s.rate_hz as usize * 17 / 10].into(), s.rate_hz as usize)) as Box<dyn Process>).collect())));
         registry.add_process("half", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
         for (name, bad) in [("spoils-nan", f64::NAN), ("spoils-infinite", f64::INFINITY)] {
             registry.add_process(name, Arc::new(move |s| Some((0..s.channels).map(|_| Box::new(Spoiler(bad, 0)) as Box<dyn Process>).collect())));
@@ -240,6 +291,7 @@ impl Bench {
         registry.add_modulator("late", Arc::new(move |s| Some(simple(s)?.into_iter().map(|m| Box::new(Late(m, vec![0x69; 256].into())) as Box<dyn Modulator>).collect())));
         registry.add_linked_process("swap", Arc::new(|_| Some(Box::new(Swap([vec![0.0; 300], vec![0.0; 300]])) as Box<dyn LinkedProcess>)));
         registry.add_linked_process("bad-both", Arc::new(|_| Some(Box::new(Faulty(50_000)) as Box<dyn LinkedProcess>)));
+        more(&mut registry);
         let config = Config {
             outputs,
             registry,

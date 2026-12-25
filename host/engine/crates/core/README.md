@@ -74,7 +74,8 @@ In `host/engine`, on simulated devices only:
 | --- | --- |
 | `cargo test -p engine-core --test core` | gapless, seek, pause, volume, errors, preload of the next track; every sample is compared; another filter during a play, frame by frame; a target that preloads |
 | `… --test changes` | which rate goes out, by rule and DAC, sample by sample; another filter, dither or source rate in one stream; the turning down at pause and stop; quick pause, silence ahead, less level for PCM; the end of a short track; a correction ahead of the filter; parts that give no number |
-| `… --test level` | the loudest that can still leave, as the engine tells it, against the words that do leave; a level set while a filter is made; a lower level behind busy limiters |
+| `… --test level` | the loudest that can still leave, as the engine tells it, against the words that do leave; a louder moment that a process behind the volume still holds; a level set while a filter is made; a lower level behind busy limiters |
+| `… --test loudness` | bass and treble that follow the volume: never over the ceiling, whatever is asked in any order; off is what it was, word by word; a guard waits for them; no click at a pause and at the end |
 | `… --test dsd` | the bits turned back into music: level, length, tracks without a seam, pause, the click at the end, native against DoP; and no zeros in a DSD stream, in twelve cases from start to a play given up; DSD inside FLAC untouched, to PCM and to another DSD rate |
 | `… --test races` | thousands of commands at random moments, then a play that must be perfect |
 | `… --test alloc` | no allocation while music runs |

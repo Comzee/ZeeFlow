@@ -225,7 +225,7 @@ impl Resampler for Interpolator {
     fn delay(&self) -> f64 { (TAPS / 2 * UP) as f64 }
 }
 
-fn bessel_i0(x: f64) -> f64 {
+pub(crate) fn bessel_i0(x: f64) -> f64 {
     let (mut sum, mut term, mut k) = (1.0, 1.0, 1.0);
     while term > 1e-17 * sum { term *= (x / (2.0 * k)).powi(2); sum += term; k += 1.0; }
     sum

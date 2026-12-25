@@ -18,7 +18,9 @@
 use crate::audio::FRAME_WORDS;
 use crate::chain::Music;
 use crate::choice::Parts;
+use crate::level::Loud;
 use crate::ring::{Kind, Ring};
+use dsp_api::Level;
 use engine_control::engine::{Format, Item, ItemId, PlayError};
 use engine_loader::{Loader, Progress};
 use std::collections::VecDeque;
@@ -38,7 +40,12 @@ pub(crate) enum Cmd {
     /// Move in the track `serial`.
     Seek { serial: u32, position_s: f64, epoch: u64 },
     Volume(f32),
+    /// From which volume down bass and treble follow it, and the ceiling: both are read from the model when it is run.
+    Loudness,
 }
+
+/// Two levels this near are one: they went through a logarithm.
+pub(crate) const ROUNDING_DB: f32 = 0.001;
 
 /// What the status says about a track that was handed to the DSP.
 #[derive(Clone, Debug)]
@@ -97,8 +104,8 @@ pub(crate) struct Model {
     /// The level asked for, and the gain the volume applies to the block being made (while a play runs).
     pub target_db: f32,
     pub made_db: Option<f32>,
-    /// The highest gain a block still to be made can have, with every level asked for that the worker has not come to (while a play runs).
-    pub coming_db: Option<f32>,
+    /// The loudest a block still to be made can be, with every level asked for that the worker has not come to (while a play runs).
+    pub coming: Option<Loud>,
     /// The tracks of the running play: the one heard and those behind it on their way to the output.
     pub tracks: Vec<TrackMeta>,
     /// The loader's current row is the next one already, although nothing of it was handed to the DSP yet.
@@ -109,7 +116,9 @@ pub(crate) struct Model {
     pub memory: Vec<Option<(Instant, f32)>>,
     /// Of the stream that is being made: the ring's count where it begins, and the loudest level so far.
     pub first: u64,
-    pub loudest_db: f32,
+    pub loudest: Loud,
+    /// For each output: nothing is made louder than full scale at this level.
+    pub ceiling_db: Vec<f32>,
     /// The place shown last: track, and seconds.
     pub shown: (u32, f64),
     /// The end mark of the stream is in the ring: the tracks in it can no longer be changed.
@@ -144,6 +153,12 @@ impl Model {
     pub fn outdated(&self) -> bool {
         let Some(p) = &self.playing else { return false };
         self.tracks.iter().any(|t| !p.same_for(&self.parts[self.profile], t.music()))
+    }
+
+    /// Where the volume of the output in use is to stand.
+    pub fn level(&self) -> Level {
+        let reference_db = self.parts[self.profile].choice.loudness.reference_db();
+        Level { volume_db: self.target_db as f64, reference_db, ceiling_db: self.ceiling_db[self.profile] as f64 }
     }
 
     /// The row the loader is at. Its list is `items`, row for row: both change under one hold of the model.
@@ -238,8 +253,19 @@ pub(crate) struct Counters {
     pub lost_reason: AtomicI32,
     /// Times the stream carried silence because the next samples had not arrived.
     pub waits: AtomicU64,
-    /// The highest gain (dB bits) of the blocks in the buffer the callback fills now, or filled last: the sender has that one until it asks again.
-    pub sent_db: AtomicU32,
+    /// The loudest (dB bits) of the blocks in the buffer the callback fills now, or filled last: the sender has that one until it asks again.
+    sent_gain: AtomicU32,
+    sent_most: AtomicU32,
+}
+
+impl Counters {
+    pub fn sent(&self) -> Loud {
+        Loud { gain_db: f32::from_bits(self.sent_gain.load(Relaxed)), most_db: f32::from_bits(self.sent_most.load(Relaxed)) }
+    }
+    pub fn set_sent(&self, loud: Loud) {
+        self.sent_gain.store(loud.gain_db.to_bits(), Relaxed);
+        self.sent_most.store(loud.most_db.to_bits(), Relaxed);
+    }
 }
 
 pub(crate) struct Shared {
@@ -332,7 +358,7 @@ impl Shared {
             let frames = (self.handed.load(Acquire) - m.first) / FRAME_WORDS as u64;
             let until = Instant::now() + Duration::from_secs_f64(frames as f64 / m.frame_hz as f64);
             m.far = Some(Far::PlaysUntil(until));
-            m.memory[m.profile] = Some((until, m.loudest_db));
+            m.memory[m.profile] = Some((until, m.loudest.most_db));
         }
     }
 

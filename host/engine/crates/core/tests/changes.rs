@@ -430,6 +430,105 @@ fn a_stop_and_a_pause_are_turned_down() {
     assert!(began.elapsed().as_millis() < 1000, "{:?}", began.elapsed());
 }
 
+/// `ladder-lifted` runs the music 0.13 % of full scale above the middle. Where the words end, and where a quick pause begins, that much would be a
+/// step: they go on until it has gone.
+#[test]
+fn a_constant_of_the_shaper_is_gone_before_the_words_end() {
+    // At 0 dB the silence behind a 24-bit track needs no rounding any more, and still may not pass by the shaper.
+    for (quick, bits, level) in [(false, 16, -20.0), (true, 16, -20.0), (false, 24, 0.0), (true, 24, 0.0)] {
+        let mut b = bench(|o| {
+            (o.bits, o.quick_pause) = (16, quick);
+            (o.dither, o.limits) = ("ladder-lifted".into(), OutputLimits::new(-60.0, 0.0, level).unwrap());
+        });
+        // Up and down by turns, so that the mean of the words is the constant alone.
+        let high = if bits == 24 { 25_677 } else { 1000 };
+        let x: Vec<i32> = (0..2 * 66_150).map(|n| if n / 2 % 2 == 0 { high } else { -high }).collect();
+        b.server.ok(&path("a"), &flac::encode_samples(&flac::Spec::new(44_100, bits, 2, x.len() / 2), x, flac::Lies::default()).bytes);
+        b.play(&["a"]);
+        b.advance(0.6);
+        b.engine.pause().unwrap();
+        b.settle();
+        b.advance(1.5);
+        let falls = |b: &Bench, what: &str| {
+            let left: Vec<f64> = b.sent(1).iter().step_by(2).map(|w| (w >> 16) as f64).collect();
+            let last = left.iter().rposition(|w| *w != 0.0).unwrap();
+            // Of the lift of 41 steps nothing is left at the end, and on the way there it falls slowly: means of 5 ms, which the noise moves by one step.
+            let end = &left[last + 1 - 220 * 26..=last];
+            let means: Vec<f64> = end.chunks(220).map(|c| c.iter().sum::<f64>() / 220.0).collect();
+            assert!(means[25].abs() < 1.5, "{what}: ends at {:.1} steps", means[25]);
+            assert!(means[..10].iter().all(|m| (m - 41.0).abs() < 2.0), "{what}: {means:.0?}");
+            assert!(means.windows(2).all(|m| (-1.5..12.0).contains(&(m[0] - m[1]))), "{what}: {means:.0?}");
+        };
+        falls(&b, "a pause");
+        b.engine.resume().unwrap();
+        b.settle();
+        b.play_out();
+        falls(&b, "the end of the stream");
+        b.assert_no_underrun();
+        assert_eq!(streams(&b).len(), 1);
+    }
+}
+
+/// Another dither in the music: the old one's constant goes as slowly as it came, under the words of the new one.
+#[test]
+fn a_constant_of_the_shaper_goes_slowly_when_another_takes_over() {
+    let mut b = bench(|o| (o.bits, o.dither, o.limits) = (16, "ladder-lifted".into(), OutputLimits::new(-60.0, 0.0, -20.0).unwrap()));
+    let x: Vec<i32> = (0..2 * 5 * 44_100).map(|n| if n / 2 % 2 == 0 { 1000 } else { -1000 }).collect();
+    b.server.ok(&path("a"), &flac::encode_samples(&flac::Spec::new(44_100, 16, 2, x.len() / 2), x, flac::Lies::default()).bytes);
+    b.play(&["a"]);
+    b.advance(0.7);
+    for name in ["tpdf", "ladder-lifted", "ladder-quiet", "ladder-lifted"] {
+        b.engine.set_dsp(PLAIN, &[pick(DspKind::Shaper, name)], Apply::Now).unwrap();
+        b.settle();
+        b.advance(0.8);
+    }
+    b.play_out();
+    b.assert_no_underrun();
+    assert_eq!(streams(&b).len(), 1);
+    // Means of 5 ms: 0 or 41 steps, or up to twice that where the old one goes and the new one comes, and never a jump.
+    let left: Vec<f64> = b.sent(1).iter().step_by(2).map(|w| (w >> 16) as f64).collect();
+    let means: Vec<f64> = left.chunks_exact(220).map(|c| c.iter().sum::<f64>() / 220.0).collect();
+    let (low, high) = (means.iter().filter(|m| m.abs() < 2.0).count(), means.iter().filter(|m| (*m - 41.0).abs() < 2.0).count());
+    // The clock of the test runs on while a choice is made ready, so on a busy computer each comes later and lasts shorter.
+    assert!(low > 40 && high > 200, "{low} {high}");
+    assert!(means.iter().all(|m| (-2.0..84.0).contains(m)), "{means:.0?}");
+    let jump = means.windows(2).map(|m| (m[1] - m[0]).abs()).fold(0.0, f64::max);
+    assert!(jump < 12.0, "a jump of {jump:.1} steps");
+}
+
+/// One shaper after the other, each before the constant of the last has gone; and a 16-bit track that passes as it is, behind one that did not.
+#[test]
+fn constants_that_go_at_the_same_time_all_go_slowly() {
+    let mut b = bench(|o| (o.bits, o.dither) = (16, "ladder-lifted".into()));
+    let track = |name: &str, bits: u32, high: i32, seconds: usize| {
+        let x: Vec<i32> = (0..2 * seconds * 44_100).map(|n| if n / 2 % 2 == 0 { high } else { -high }).collect();
+        b.server.ok(&path(name), &flac::encode_samples(&flac::Spec::new(44_100, bits, 2, x.len() / 2), x, flac::Lies::default()).bytes);
+    };
+    track("a", 24, 25_677, 4);
+    track("b", 16, 100, 1);
+    b.play(&["a", "b"]);
+    b.advance(0.7);
+    for names in [&["ladder-quiet", "tpdf"][..], &["ladder-lifted"], &["tpdf", "ladder-lifted", "tpdf", "ladder-lifted"]] {
+        for name in names {
+            b.engine.set_dsp(PLAIN, &[pick(DspKind::Shaper, name)], Apply::Now).unwrap();
+            b.settle();
+            b.advance(0.06);
+        }
+        b.advance(0.6);
+    }
+    b.play_out();
+    b.assert_no_underrun();
+    assert_eq!(streams(&b).len(), 1);
+    let left: Vec<f64> = b.sent(1).iter().step_by(2).map(|w| (w >> 16) as f64).collect();
+    let means: Vec<f64> = left.chunks_exact(220).map(|c| c.iter().sum::<f64>() / 220.0).collect();
+    let jump = means.windows(2).map(|m| (m[1] - m[0]).abs()).fold(0.0, f64::max);
+    assert!(jump < 14.0, "a jump of {jump:.1} steps");
+    assert!(means.iter().filter(|m| (*m - 41.0).abs() < 2.0).count() > 200);
+    // Half a second into the second track nothing touches it.
+    let end = &left[left.len() - 22_050..];
+    assert!(end.iter().all(|w| w.abs() == 100.0));
+}
+
 #[test]
 fn a_quick_pause_is_the_pattern_of_silence() {
     for (wire, format, silence) in [(Wire::PcmS32, "pcm384", 0), (Wire::DsdU32, "dsd64", 0x6969_6969u32 as i32)] {

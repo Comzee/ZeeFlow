@@ -2,7 +2,7 @@
 
 `Status: built and measured by us` (digital measurements). Listening comparisons: open.
 
-The player lists 121 filters, 27 dithers and noise shapers, and 53 ways to make DSD. This page gives one place to start for each kind of music and DAC, with the figure behind it, and then four filters that differ clearly from it.
+The player lists 125 filters, 32 dithers and noise shapers, and 53 ways to make DSD. This page gives one place to start for each kind of music and DAC, with the figure behind it, and then four filters that differ clearly from it.
 
 **In one line:** format = the highest rate your DAC takes, filter `deep-linear` for 44.1 and 48 kHz and `bell-gentle-linear` above, dither `triangular`, `limiter-patient`, volume at −3 dB or lower.
 At 705.6 kHz that takes 1.4 % of one core for both channels (i9-12900K).
@@ -26,18 +26,18 @@ For CDs the top of the band is 20 kHz. For higher rates we took 35 kHz; that is 
 | DAC | Format | Dither or modulator | The figure behind it |
 | --- | --- | --- | --- |
 | Delta-sigma chip, 24 or 32 bit (most DACs) | the highest PCM it takes; `bits = 24` or 32 | `triangular` | its noise is at −142 dBFS or lower; low-noise chips have −127 to −132 |
-| R2R ladder with 16 to 20 good bits | the highest PCM; `bits` = the good bits, not those it accepts | at 705.6 and 768 kHz `slope-15`, at 352.8 and 384 `shelf-5`, at 176.4 and 192 `shelf-9` | rounding noise below 10 kHz falls by 53, 30 and 23 dB. The price is 8, 4 and 7 dB more noise in all, above hearing |
+| R2R ladder with 16 to 20 good bits | the highest PCM; `bits` = the good bits, not those it accepts | `ladder-quiet` at every rate. `ladder-lifted` only if something behind the DAC [blocks direct current](dsp/ladder.md#what-you-pay) | at 705.6, 352.8 and 176.4 kHz rounding noise below 10 kHz falls by 70, 35 and 29 dB, for 6.5, 2 and 5 dB more noise in all, above hearing. `ladder-lifted` adds 0.13 % of full scale of direct current, and errors of the ladder with music under −57 dBFS fall by 13 dB or more in our models |
 | R2R ladder without a filter of its own | as above | as above | it plays every mirror image it gets. With `deep-linear` those of tones up to 20 kHz are at −262 dB, and at 705.6 kHz the DAC's own begin at 685 kHz |
 | Takes DSD, and you want to use it | `dsd256`; `dsd128` if it stops there | `seven-pair` in place of the dither | everything wrong in the audio band is at −162 dB (DSD128: −159, DSD64: −130). 26 % of a core at DSD256 |
-| Stops at 192 kHz | `pcm192` | `triangular`; with 16 good bits `shelf-9` | the filter has the same edge and ringing at every output rate; at 176.4 kHz it costs 0.1 % of a core |
-| Stops at 96 or 48 kHz | `pcm96`, `pcm48` | `triangular`; with 16 to 20 good bits at 88.2 and 96 `slope-4` | a file above it is brought down by `bell-gentle-linear`: up to 20 kHz everything wrong is at −145 dBFS, the dither of 24 bits |
+| Stops at 192 kHz | `pcm192` | `triangular`; with 16 to 20 good bits [`ladder-quiet`](dsp/ladder.md) | the filter has the same edge and ringing at every output rate; at 176.4 kHz it costs 0.1 % of a core |
+| Stops at 96 or 48 kHz | `pcm96`, `pcm48` | `triangular`; with 16 to 20 good bits [`ladder-quiet`](dsp/ladder.md) | a file above it is brought down by `bell-gentle-linear`: up to 20 kHz everything wrong is at −145 dBFS, the dither of 24 bits |
 | Lacks some rates, or a family | as above; name what it takes in `rates_hz`, and `rate = "as-needed"` | as above | the highest rate it takes, from either family: with a limit of 705.6 kHz, music of 48 kHz goes out at 705.6 instead of 384; with 768, music of 44.1 kHz at 768 instead of 705.6 |
 | Clicks or falls silent when the rate changes | as above, with `rate = "all-44k"` | as above | one rate for all music. From 48 to 705.6 kHz the level stays within 10⁻⁷ dB. `deep-linear` and `bell-gentle-linear` do every ratio; with a filter for whole ratios, music of the other family is refused |
 | Takes DSD at multiples of 44.1 kHz only, as most do | `dsd256`, with `dsd_48k = false` | `seven-pair` | music of 48 kHz becomes 11.29 MHz too: everything wrong in the audio band stays at −142 dBFS |
 | Headphones | as for their DAC, on an output of their own | as for their DAC | first the ceiling, `volume_max_db` ([first power-on](first-power-on.md#headphones)), then the [correction](correction/headphones.md): it changes whole decibels |
 | Any DAC, small computer as host | `pcm384`, or `pcm192` | `triangular`; no DSD | half the rate is half the work: `deep-linear` takes 0.4 % of our core at 705.6 kHz and 0.2 % at 352.8. Not measured on an ARM board; `zeeflow-host --bench` prints it for yours |
 
-At 44.1 and 48 kHz without upsampling every shaper raises the noise up to 20 kHz as a whole; `triangular` is the start there with any DAC.
+At 44.1 and 48 kHz without upsampling every shaper raises the noise up to 20 kHz as a whole. `triangular` is the start there with 24 good bits, `ladder-quiet` with 16 to 20; for quiet music played loud there is `hearing-16` ([who takes which](dsp/dither.md#the-choices)).
 
 ## 2. Four other filters
 
@@ -81,6 +81,8 @@ Figures near −300 dB are the limit of 64-bit numbers; one step of 24 bits is �
 
 All five are level to 20 kHz within 0.01 dB; they differ above it.
 
+**For fainter ringing with nothing let through** there are `clear-faint`, `taper-20` and `taper-hires`: [who picks which](dsp/clear-faint.md#which-one-do-i-pick). By every figure the ringing of the starts is already under the threshold of hearing.
+
 ## 3. What each setting changes
 
 - **Filter.** It computes the points between the samples and removes the mirror images above the music. You choose where the treble ends, how steeply, how long the edge rings and on which side of a sound. The families: [classic](dsp/classic-sinc.md), [plateau](dsp/plateau.md),
@@ -90,9 +92,10 @@ All five are level to 20 kHz within 0.01 dB; they differ above it.
 - **Format.** The rate, and PCM or DSD. A higher rate moves the images and the shaped noise further from the music and leaves less to the filter inside the DAC.
 - **Rate.** Which family it comes from. By itself the family of the file: 44.1 kHz becomes 705.6, 48 becomes 768. The other rules are for DACs that lack a rate or do not like to change it. A step into the other family takes 1.3 to 1.6 times the computing time of a whole ratio: [which rate goes out](dsp/README.md#which-rate-goes-out)
 - **Pause.** In a normal pause the whole DSP goes on with silence. With `quick_pause = true` it rests: on our test machine 0.8 % of a processor in place of 37 to 49 at DSD256. Both are turned down and up in 10 ms.
-- **Limiter and volume.** Upsampling makes the peaks between the samples real; 54 % of the tracks we measured then go over full scale. The volume makes room, the limiter catches the rest. [Level](dsp/level.md)
+- **Limiter and volume.** Upsampling makes the peaks between the samples real; 54 % of the tracks we measured then go over full scale. The volume makes room, the limiter catches the rest. [Level](dsp/level.md). For loud masters near full volume two others [keep more level](dsp/level.md#loud-masters-who-picks-which) and add ultrasound.
+- **Loudness.** Turned down, music loses its bass first and then its top. Turn it up once until it sounds as loud as it should and choose "This volume is right": from there down the host gives back what is lost. The price: peaks are higher than the volume suggests, a 30 Hz tone by 17 dB when turned down by 40, though never over `volume_max_db`. Nobody has listened to it yet. Off by default. [Loudness](dsp/loudness.md)
 - **Correction.** Headphones and rooms change music by whole decibels; a filter takes back what they add. In `processes` it works on the finished rate, in `source_processes` ahead of the filter at the file's rate: on 1/16 of the samples from 44.1 to 705.6 kHz. The limiter behind the volume catches the peaks of both. [Correction](correction.md)
-- **Repairs.** For recordings with faults of their own, such as clipped peaks or treble folded back by the converter: `source_processes = ["declip"]` or `["edge-repair"]`. Clean-up filters such as `edge20-linear` take out what lies above the music. All off by default. [Source care](dsp/source-care.md)
+- **Repairs.** For recordings with faults of their own. Clipped or crushed peaks: `source_processes = ["rebuild-peaks"]` with the volume 6 dB lower, `["declip-adaptive-half"]` for slight, clean cuts (always 6 dB quieter), or `["declip"]` for the least work ([which one](dsp/source-care.md#which-repair-for-clipped-peaks)). Treble folded back by the converter: `["edge-repair"]`. Clean-up filters such as `edge20-linear` take out what lies above the music. All off by default. [Source care](dsp/source-care.md)
 
 ### PCM louder than DSD
 

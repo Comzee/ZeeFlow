@@ -14,6 +14,6 @@ pub mod fake;
 pub mod host;
 pub mod http;
 pub mod json;
-mod keep;
+pub mod keep;
 pub mod request;
 pub mod server;

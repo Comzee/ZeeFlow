@@ -13,6 +13,7 @@
 //! The parts that only measure have no way to change the music. Those that repair leave every sample they have no reason to
 //! touch as it is, bit for bit, and all are off until the listener asks.
 
+pub mod adaptive;
 pub mod ahead;
 pub mod band;
 mod blocks;
@@ -79,7 +80,7 @@ pub fn register_source(registry: &mut Registry) {
     register_cleanup(registry);
 }
 
-/// `declip` and `edge-repair`. They must see the samples of the file, never those behind a filter: there no top is flat any more. In the
+/// `declip`, `declip-adaptive` with its half, and `edge-repair`. They must see the samples of the file, never those behind a filter: there no top is flat any more. In the
 /// single bits of DSD there is nothing they could look for.
 pub fn register_repairs(registry: &mut Registry) {
     let pcm = |_, hz| hz <= 768_000;
@@ -91,6 +92,34 @@ pub fn register_repairs(registry: &mut Registry) {
         Kind::Process,
         "declip",
         About::new("Rebuild cut-off peaks", "For masters that were clipped. Peaks come back up to 6 dB over full scale: turn the volume down that much.", Cost::Low).offers(pcm).source_only().idle_elsewhere().measured_ns(70.0),
+    );
+    registry.add_process("declip-adaptive", Arc::new(|s| each(s.channels, || Some(adaptive::AdaptiveDeclip::new(s.rate_hz)))));
+    registry.describe(
+        Kind::Process,
+        "declip-adaptive",
+        About::new(
+            "Rebuild light clipping, only for files well under full scale",
+            "Does nothing for a hard-clipped master at full scale, because there is no room above it: take declip-adaptive-half there. The same repair without its 6 dB loss, for clipped files that were turned down a lot afterwards. Listens 0.74 s ahead. Must be the first in the list.",
+            Cost::Medium,
+        )
+        .offers(pcm)
+        .source_only()
+        .idle_elsewhere()
+        .measured_ns(660.0),
+    );
+    // The bits of DSD get quieter too, or they would be 6 dB louder than the tracks beside them.
+    registry.add_process("declip-adaptive-half", Arc::new(move |s| if pcm(0, s.rate_hz) { each(s.channels, || Some(adaptive::AdaptiveDeclip::with_headroom(s.rate_hz))) } else { each(s.channels, || Some(adaptive::Half)) }));
+    registry.describe(
+        Kind::Process,
+        "declip-adaptive-half",
+        About::new(
+            "Rebuild light clipping, 6 dB quieter",
+            "The nearest to the original with slight, clean cuts of about 1 dB; for heavier or rounded clipping take rebuild-peaks. Everything always plays 6 dB quieter, repaired or not: the room the peaks need. Listens 0.74 s ahead. Must be the first in the list.",
+            Cost::Medium,
+        )
+        .offers(|_, _| true)
+        .source_only()
+        .measured_ns(660.0),
     );
     registry.add_process("edge-repair", Arc::new(|s| each(s.channels, || edge_repair::EdgeRepair::new(s.rate_hz, s.rate_hz as f64 / 2.0))));
     registry.describe(

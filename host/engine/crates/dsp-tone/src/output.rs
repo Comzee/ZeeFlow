@@ -19,6 +19,7 @@ struct Channel {
 pub struct OutputStage {
     channels: Vec<Channel>,
     delay: usize,
+    holds: usize,
     trim_db: f64,
 }
 
@@ -77,6 +78,7 @@ impl OutputStage {
         let trim_db = if setup.no_trim || outputs == 0 { 0.0 } else { trim_for(reach_db)? };
         let convolvers = filters.iter().map(|f| f.as_ref().map(convolver).transpose()).collect::<Result<Vec<_>>>()?;
         let delay = convolvers.iter().flatten().map(|c| c.delay()).max().unwrap_or(0);
+        let holds = delay + filters.iter().zip(&whole).map(|(f, n)| n + f.as_ref().map_or(0, |f| f.taps.len())).max().unwrap_or(0);
         let channels = convolvers
             .into_iter()
             .zip(whole)
@@ -86,7 +88,7 @@ impl OutputStage {
                 Ok(Channel { tone, gain: from_db(level_db(ch) + trim_db), delay: Delay::new(delay - c.as_ref().map_or(0, |c| c.delay()) + n), convolver: c })
             })
             .collect::<Result<_>>()?;
-        Ok(OutputStage { channels, delay, trim_db })
+        Ok(OutputStage { channels, delay, holds, trim_db })
     }
 
     /// What is taken off all outputs so that no steady tone goes over full scale, 0 dB or less.
@@ -96,12 +98,17 @@ impl OutputStage {
 
     /// One stage per channel, for a host that works on each channel by itself.
     pub fn split(self) -> Vec<OutputStage> {
-        self.channels.into_iter().map(|c| OutputStage { channels: vec![c], delay: self.delay, trim_db: self.trim_db }).collect()
+        self.channels.into_iter().map(|c| OutputStage { channels: vec![c], delay: self.delay, holds: self.holds, trim_db: self.trim_db }).collect()
     }
 
     /// Delay in samples that all outputs share, apart from the alignment of the loudspeakers.
     pub fn delay(&self) -> usize {
         self.delay
+    }
+
+    /// Samples after which a sample has left every output, with the alignment of the loudspeakers and the length of the corrections.
+    pub fn holds(&self) -> usize {
+        self.holds
     }
 
     /// Works in place, one slice per output.

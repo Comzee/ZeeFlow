@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-taper"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Upsampling filters with less ringing before a click than after it, and an edge for each source rate"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+dsp-convolver = { path = "../dsp-convolver" }

@@ -32,11 +32,12 @@
 //! modulator such a value would stay for good and hold the bits at full scale.
 
 use crate::choice::{Dsd, Parts, Wire};
+use crate::level::{Loud, Volume};
 use crate::line::{Line, Ratio, step};
 use crate::ring::Kind;
 use dsp_api::registry::{MakeLinkedProcess, MakeProcess, Setup};
-use dsp_api::{LinkedProcess, Modulator, Process, Quantiser, Resampler};
-use dsp_basic::gain::{self, Gain};
+use dsp_api::{Level, LinkedProcess, Loudest, Modulator, Process, Quantiser, Resampler};
+use dsp_basic::gain;
 use dsp_basic::quantise::{Dither, Reducer};
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -90,6 +91,9 @@ pub(crate) fn dop_marker(samples: &[i32], channels: usize, mut last: Option<u8>)
     }
     last
 }
+
+/// So many runs of different loudness behind the volume are kept apart: 2.5 s of a volume that never rests.
+const HELD: usize = 64;
 
 /// A run of frames that are the same thing. `pos` is the place in the track in OUTPUT frames, held in silence.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -157,10 +161,46 @@ impl Fade {
     }
 }
 
+/// A shaper that another one has replaced while it still added a constant to the music. It gets silence until that is gone, and its words are added
+/// to those of the new one: no step.
+struct Leaving {
+    quantiser: Box<dyn Quantiser>,
+    left: usize,
+}
+
+/// So many at once, when somebody tries one shaper after the other. The next one takes the place of the oldest, which is the nearest to its end.
+const LEAVING: usize = 8;
+
+/// Gives `quantiser` silence, and adds what it makes of that to `words`.
+fn add_silence_of(quantiser: &mut dyn Quantiser, words: &mut [i32]) {
+    const N: usize = 256;
+    let highest = i32::MAX & !((1u32 << (32 - quantiser.bits())) - 1) as i32;
+    let mut made = [0; N];
+    for words in words.chunks_mut(N) {
+        let made = &mut made[..words.len()];
+        quantiser.process(&[0.0; N][..words.len()], made);
+        words.iter_mut().zip(made).for_each(|(w, more)| *w = w.saturating_add(*more).min(highest));
+    }
+}
+
+impl Leaving {
+    /// `None` for a shaper that adds nothing.
+    fn new(quantiser: Box<dyn Quantiser>, most: usize) -> Option<Leaving> {
+        let left = quantiser.settle().min(most);
+        (left > 0).then_some(Leaving { quantiser, left })
+    }
+
+    fn add_to(&mut self, words: &mut [i32]) {
+        let n = self.left.min(words.len());
+        add_silence_of(self.quantiser.as_mut(), &mut words[..n]);
+        self.left -= n;
+    }
+}
+
 /// How a lane ends: words for the DAC, or DSD bits.
 enum Finish {
     /// `made_new`: a process has made something of an untouched track that is no whole number.
-    Pcm { quantiser: Box<dyn Quantiser>, round: Reducer, made_new: bool, words: Vec<i32> },
+    Pcm { quantiser: Box<dyn Quantiser>, round: Reducer, made_new: bool, words: Vec<i32>, leaving: Vec<Leaving> },
     /// `late`: bytes still to drop at the start, which the modulator gives before the first of the music. `ending`: bytes behind the last of
     /// it, in which the noise is led to its balance, so that the stream ends without a click. No modulator: the samples are the music's own bits.
     Dsd { step: Line, modulator: Option<Box<dyn Modulator>>, bytes: Vec<u8>, frame_bytes: usize, late: usize, dsd_hz: u32, ending: usize },
@@ -174,7 +214,7 @@ struct Lane {
     source_lag: usize,
     filter: Line,
     input: Vec<f64>,
-    volume: Gain,
+    volume: Volume,
     fade: Fade,
     processes: Vec<Box<dyn Process>>,
     /// Frames the processes still hold back at the start of the stream.
@@ -237,6 +277,7 @@ impl Lane {
                 self.block.extend_from_slice(self.filter.take(audio));
                 if matches!(self.finish, Finish::Dsd { modulator: None, .. }) {
                     self.block.resize(audio + silence, 0.0);
+                    self.volume.process(&mut []);
                     return;
                 }
                 self.fade.process(&mut self.block);
@@ -269,7 +310,7 @@ impl Finish {
 
     fn run(&mut self, ready: &[f64], exact: bool, last: bool) {
         match self {
-            Finish::Pcm { quantiser, round, made_new, words } => {
+            Finish::Pcm { quantiser, round, made_new, words, leaving } => {
                 words.resize(ready.len(), 0);
                 let steps = (1u64 << (round.bits() - 1)) as f64;
                 let plain = match exact {
@@ -278,7 +319,12 @@ impl Finish {
                 };
                 *made_new |= exact && plain < ready.len();
                 round.process(&ready[..plain], &mut words[..plain]);
+                // What passes as it is needs no shaper, but one that still adds a constant from before lets go of it slowly.
+                let settling = quantiser.settle().min(plain);
+                add_silence_of(quantiser.as_mut(), &mut words[..settling]);
                 quantiser.process(&ready[plain..], &mut words[plain..]);
+                leaving.iter_mut().for_each(|old| old.add_to(words));
+                leaving.retain(|old| old.left > 0);
             }
             Finish::Dsd { step, modulator, bytes, frame_bytes, late, dsd_hz, ending } => {
                 step.feed(ready);
@@ -369,7 +415,7 @@ pub(crate) struct Made {
     /// Interleaved stereo.
     pub words: Vec<i32>,
     pub parts: Vec<Part>,
-    pub applied_db: f32,
+    pub loud: Loud,
 }
 
 pub(crate) struct Chain {
@@ -379,6 +425,8 @@ pub(crate) struct Chain {
     source_linked: Vec<Box<dyn LinkedProcess>>,
     /// Samples that the processes ahead of the filter hold back.
     source_delay: usize,
+    /// How many zeros have pushed those out already, once the music has ended.
+    pushed: Option<usize>,
     /// Samples of the music fed since it began, those held back included.
     taken: u64,
     /// The choice it was made with, and the music it takes now.
@@ -403,11 +451,17 @@ pub(crate) struct Chain {
     pending: usize,
     /// What lies in the processes, their delay long, and in the step to DSD.
     inside: VecDeque<Part>,
+    /// How loud the volume made that: runs of frames, and the loudest in each. The oldest run can reach back further.
+    held: VecDeque<(usize, Loud)>,
+    /// Frames for which that still counts once it has left `inside`: a part can send one channel, or an echo, later.
+    after: usize,
     /// Frames that have left `inside`, and frames made for the wire.
     left: u64,
     made: u64,
     packed: Vec<u8>,
-    level_db: f32,
+    level: Level,
+    /// Frames of silence made since the last of the music.
+    silent: usize,
     /// The last frame made was music that goes on: silence after it needs a fade.
     sounding: bool,
     /// Music was cut off: the next music is faded in.
@@ -439,6 +493,8 @@ struct Processes {
     lanes: Vec<Vec<Box<dyn Process>>>,
     linked: Vec<Box<dyn LinkedProcess>>,
     delay: usize,
+    /// Frames after which one has left them all, beyond `delay`.
+    after: usize,
 }
 
 impl Front {
@@ -500,7 +556,9 @@ impl Chain {
         }
         let linked = linked.iter().map(|(name, make)| make(&setup).ok_or_else(|| Self::missing("process", name, rate_hz))).collect::<Result<Vec<_>, _>>()?;
         let delay = lanes[0].iter().map(|p| p.delay()).chain(linked.iter().map(|p| p.delay())).sum();
-        Ok(Processes { lanes, linked, delay })
+        let own = lanes.iter().map(|l| l.iter().map(|p| p.holds()).sum::<usize>()).max().unwrap_or(0);
+        let after = (own + linked.iter().map(|p| p.holds()).sum::<usize>()).saturating_sub(delay);
+        Ok(Processes { lanes, linked, delay, after })
     }
 
     /// Those ahead of the filter. DSD that stays DSD has them at the rate of its bits.
@@ -526,7 +584,7 @@ impl Chain {
             }
             None => (0..CHANNELS).map(|c| Ok(Box::new(round(c)?) as Box<dyn Quantiser>)).collect::<Result<_, String>>()?,
         };
-        quantisers.into_iter().enumerate().map(|(c, quantiser)| Ok(Finish::Pcm { quantiser, round: round(c)?, made_new: false, words: Vec::new() })).collect()
+        quantisers.into_iter().enumerate().map(|(c, quantiser)| Ok(Finish::Pcm { quantiser, round: round(c)?, made_new: false, words: Vec::new(), leaving: Vec::with_capacity(LEAVING) })).collect()
     }
 
     fn modulators(d: &Dsd, wire: &Wire) -> Result<Vec<Box<dyn Modulator>>, String> {
@@ -534,12 +592,13 @@ impl Chain {
         make(&Setup { rate_hz: wire.rate_hz, bits: 1, channels: CHANNELS }).filter(|m| m.len() == CHANNELS).ok_or_else(|| Self::missing("modulator", name.as_str(), wire.rate_hz))
     }
 
-    pub fn new(front: Front, level_db: f32) -> Result<Chain, String> {
+    pub fn new(front: Front, level: Level) -> Result<Chain, String> {
         let Front { parts, music, rate_hz, wire, decoders, source, filters, finishes } = front;
         let (ratio, line_ratio) = (Ratio::of(music.hz, rate_hz), Self::line_ratio(&parts, music, rate_hz));
         let filtered = filters.iter().any(|f| f.is_some());
-        let Processes { lanes: processes, linked, delay } = if parts.is_direct(music) { Self::processes(&parts, rate_hz, &[], &[])? } else { Self::processes(&parts, rate_hz, &parts.processes, &parts.linked)? };
+        let Processes { lanes: processes, linked, delay, after } = if parts.is_direct(music) { Self::processes(&parts, rate_hz, &[], &[])? } else { Self::processes(&parts, rate_hz, &parts.processes, &parts.linked)? };
         let frames = |s: f64| (rate_hz as f64 * s) as usize;
+        let mut stages = parts.volume_stages(rate_hz, music);
         let lanes = filters.into_iter().zip(decoders).zip(source.lanes).zip(processes).zip(finishes).map(|((((filter, decoder), before), processes), finish)| {
             Box::new(Lane {
                 decoder,
@@ -547,7 +606,7 @@ impl Chain {
                 source_lag: source.delay,
                 filter: Line::new(filter, line_ratio, frames(EXCHANGE_S)),
                 input: Vec::new(),
-                volume: Gain::new(gain::from_db(level_db as f64), frames(VOLUME_RAMP_S)),
+                volume: Volume::new(frames(VOLUME_RAMP_S), stages.pop(), level),
                 fade: Fade::stay(1.0),
                 processes,
                 lag: delay,
@@ -561,6 +620,7 @@ impl Chain {
             linked,
             source_linked: source.linked,
             source_delay: source.delay,
+            pushed: None,
             taken: 0,
             parts,
             music,
@@ -575,10 +635,13 @@ impl Chain {
             ringing: 0,
             pending: 0,
             inside: VecDeque::new(),
+            held: VecDeque::with_capacity(HELD),
+            after,
             left: 0,
             made: 0,
             packed: Vec::new(),
-            level_db,
+            level,
+            silent: usize::MAX,
             sounding: false,
             faded: false,
             closed: true,
@@ -610,7 +673,8 @@ impl Chain {
         let other_music = front.music != self.music;
         if other_music {
             // The last of the old music still goes through the old filter. The processes are the same for any choice, but made for one rate.
-            self.push_out(helper)?;
+            self.push_out(usize::MAX, helper)?;
+            self.pushed = None;
             for ((lane, source), decoder) in self.lanes.iter_mut().zip(front.source.lanes).zip(front.decoders) {
                 (lane.decoder, lane.source, lane.source_lag) = (decoder, source, front.source.delay);
             }
@@ -635,9 +699,14 @@ impl Chain {
                 _ => {}
             }
             match (&mut lane.finish, finish) {
-                (Finish::Pcm { quantiser, .. }, Finish::Pcm { quantiser: new, .. }) => {
+                (Finish::Pcm { quantiser, leaving, .. }, Finish::Pcm { quantiser: new, .. }) => {
                     if front.parts.dither_name() != self.parts.dither_name() {
-                        *quantiser = new;
+                        if let Some(old) = Leaving::new(std::mem::replace(quantiser, new), self.rate_hz as usize) {
+                            if leaving.len() == LEAVING {
+                                leaving.remove(0);
+                            }
+                            leaving.push(old);
+                        }
                     }
                 }
                 // One that was made for more than the music has does no harm.
@@ -661,24 +730,42 @@ impl Chain {
         self.run(Job::Filter, helper)
     }
 
-    /// What the decoder and the processes ahead of the filter hold back of the music goes into the filter; the processes are pushed by zeros.
-    fn push_out(&mut self, helper: Option<&Helper>) -> Result<(), String> {
+    /// What the decoder and the processes ahead of the filter hold back of the music goes into the filter; the processes are pushed by zeros, at
+    /// most `most` in one call: they may do much work for them.
+    pub fn push_out(&mut self, most: usize, helper: Option<&Helper>) -> Result<(), String> {
         if self.closed {
             return Ok(());
         }
-        if self.lanes.iter().any(|l| l.decoder.is_some()) {
+        if self.pushed.is_none() && self.lanes.iter().any(|l| l.decoder.is_some()) {
             self.lanes.iter_mut().for_each(|l| l.input.clear());
             self.run(Job::Decode { last: true }, helper)?;
             self.take_in(helper)?;
         }
-        if self.source_delay == 0 {
-            return Ok(());
+        let done = self.pushed.unwrap_or(0);
+        let n = most.min(self.source_delay - done);
+        self.pushed = Some(done + n);
+        if n > 0 {
+            for lane in &mut self.lanes {
+                lane.input.clear();
+                lane.input.resize(n, 0.0);
+            }
+            self.take_in(helper)?;
+            self.count_pending();
         }
-        for lane in &mut self.lanes {
-            lane.input.clear();
-            lane.input.resize(self.source_delay, 0.0);
-        }
-        self.take_in(helper)
+        Ok(())
+    }
+
+    pub fn music(&self) -> Music {
+        self.music
+    }
+
+    /// Pushing has begun: the music that was fed cannot go on.
+    pub fn ending(&self) -> bool {
+        self.pushed.is_some()
+    }
+    /// Nothing is held back ahead of the filter any more.
+    pub fn pushed_out(&self) -> bool {
+        self.closed || self.pushed == Some(self.source_delay)
     }
 
     /// The processes ahead of the filter forget the music they had.
@@ -690,7 +777,7 @@ impl Chain {
                 d.restart();
             }
         }
-        self.marker = None;
+        (self.marker, self.pushed) = (None, None);
         self.source_linked.iter_mut().for_each(|p| p.reset());
         self.taken = 0;
     }
@@ -780,9 +867,13 @@ impl Chain {
         Ok(())
     }
 
-    /// The music fed so far has ended here: its last samples come out of the filter, and what is fed next begins afresh.
-    pub fn end(&mut self, helper: Option<&Helper>) -> Result<(), String> {
-        self.push_out(helper)?;
+    /// The music fed so far has ended here: its last samples come out of the filter, and what is fed next begins afresh. To be called until
+    /// [`Chain::closed`], with `most` as for [`Chain::push_out`].
+    pub fn end(&mut self, most: usize, helper: Option<&Helper>) -> Result<(), String> {
+        self.push_out(most, helper)?;
+        if !self.pushed_out() {
+            return Ok(());
+        }
         self.run(Job::End, helper)?;
         self.reset_source();
         self.closed = true;
@@ -811,31 +902,48 @@ impl Chain {
     }
 
     pub fn set_volume(&mut self, level_db: f32) {
-        self.level_db = level_db;
-        for l in &mut self.lanes {
-            let gain = gain::from_db(level_db as f64);
-            // In a pattern no block moves it.
-            if self.rested { l.volume.jump(gain) } else { l.volume.set(gain) }
-        }
+        self.level.volume_db = level_db as f64;
+        // In a pattern no block moves it.
+        self.lanes.iter_mut().for_each(|l| l.volume.set(self.level, self.rested));
+    }
+    /// From where down bass and treble follow the volume, and how loud full scale may become with them.
+    pub fn set_loudness(&mut self, reference_db: Option<f64>, ceiling_db: f64) {
+        (self.level.reference_db, self.level.ceiling_db) = (reference_db, ceiling_db);
+        // A plain volume hears nothing of either.
+        self.lanes.iter_mut().filter(|l| reference_db.is_some() || l.volume.is_staged()).for_each(|l| l.volume.set(self.level, self.rested));
     }
 
-    /// The same before anything is made: at that level from the first sample on.
-    pub fn start_at(&mut self, level_db: f32) {
-        self.level_db = level_db;
-        self.lanes.iter_mut().for_each(|l| l.volume.jump(gain::from_db(level_db as f64)));
+    /// Both before anything is made: there from the first sample on.
+    pub fn start_at(&mut self, level: Level) {
+        self.level = level;
+        self.lanes.iter_mut().for_each(|l| l.volume.set(level, true));
     }
 
-    /// The highest gain of the samples to come, unless another level is set: a ramp ends at that level.
-    pub fn loudest_db(&self) -> f32 {
-        self.applied_db().max(self.level_db)
+    /// How loud the next sample can be.
+    pub fn now(&self) -> Loud {
+        self.in_db(|v| v.now())
     }
-
-    /// The gain the volume applies to the next sample.
-    pub fn applied_db(&self) -> f32 {
-        match self.lanes.first() {
-            Some(l) if l.volume.is_moving() => (20.0 * l.volume.now().log10()) as f32,
-            _ => self.level_db,
-        }
+    /// At least the loudest of the samples to come, unless another level is set. What stands behind the volume still has some that were made
+    /// before.
+    pub fn coming(&self) -> Loud {
+        self.in_db(|v| v.coming()).or(self.held())
+    }
+    fn held(&self) -> Loud {
+        self.held.iter().fold(Loud::SILENT, |loud, h| loud.or(h.1))
+    }
+    /// The level itself where the gain has arrived.
+    fn in_db(&self, of: impl Fn(&Volume) -> Loudest) -> Loud {
+        let level_db = self.level.volume_db as f32;
+        let at_level = gain::from_db(self.level.volume_db);
+        let db = |gain: f64| if gain == at_level { level_db } else { (20.0 * gain.log10()) as f32 };
+        self.lanes.first().map_or(Loud::plain(level_db), |l| {
+            let x = of(&l.volume);
+            Loud { gain_db: db(x.gain), most_db: db(x.most) }
+        })
+    }
+    /// Frames of silence it takes until nothing is left of what the volume adds to the music. Cut off, that would click.
+    pub fn ringing_out(&self) -> usize {
+        self.lanes.first().map_or(0, |l| ((l.volume.tail_s() * self.rate_hz as f64) as usize).saturating_sub(self.silent))
     }
 
     /// At most `most` frames that are ready and alike: all of them the track's own samples, or none. So the dither does not reach into
@@ -891,7 +999,7 @@ impl Chain {
     pub fn rest(&mut self, out: &mut Made, helper: Option<&Helper>) -> Result<(), String> {
         self.make(0, Some(Part { kind: Kind::Paused, track: self.at.0, pos: self.at.1, frames: self.delay }), true, out, helper)?;
         for lane in &mut self.lanes {
-            lane.volume.jump(lane.volume.target());
+            lane.volume.rest();
             lane.processes.iter_mut().for_each(|p| p.reset());
             lane.lag = self.delay;
             if let Finish::Dsd { step, modulator, frame_bytes, late, .. } = &mut lane.finish {
@@ -918,7 +1026,7 @@ impl Chain {
         out.words.extend(words(&self.packed));
         out.parts.clear();
         out.parts.push(Part { kind: Kind::Paused, track: self.at.0, pos: frame_hz(self.at.1), frames });
-        out.applied_db = self.applied_db();
+        out.loud = self.now();
     }
     pub fn rested(&self) -> bool {
         self.rested
@@ -930,12 +1038,19 @@ impl Chain {
         self.make(0, Some(Part { kind: Kind::Idle, track: 0, pos: 0, frames }), true, out, helper)
     }
 
+    /// Frames of silence after which the words rest at zero. 0 unless a shaper adds a constant to the music, which it lets go of slowly. Never more
+    /// than a second, whatever the part says.
+    pub fn settle(&self) -> usize {
+        let of = |l: &Box<Lane>| if let Finish::Pcm { quantiser, leaving, .. } = &l.finish { leaving.iter().map(|l| l.left).fold(quantiser.settle(), usize::max) } else { 0 };
+        self.lanes.iter().map(of).max().unwrap_or(0).min(self.rate_hz as usize)
+    }
+
     fn make(&mut self, audio: usize, quiet: Option<Part>, last: bool, out: &mut Made, helper: Option<&Helper>) -> Result<(), String> {
         out.words.clear();
         out.parts.clear();
         let silence = quiet.map_or(0, |q| q.frames);
         self.rested &= audio + silence == 0;
-        let before = self.applied_db();
+        self.silent = if audio > 0 { silence } else { self.silent.saturating_add(silence) };
         let still = |l: &Box<Lane>| l.volume.is_unity() && (audio == 0 || l.fade.is_unity());
         let mut own = self.lanes.iter().all(still) && (audio > 0 || !self.filtered);
         let mut left = audio;
@@ -965,7 +1080,24 @@ impl Chain {
         }
         self.count_pending();
         self.collect(last, out);
-        out.applied_db = before.max(self.applied_db());
+        let made = self.in_db(|v| v.made());
+        let full = self.held.len() == HELD;
+        match self.held.back_mut() {
+            Some(h) if h.1 == made => h.0 += total,
+            // No room for another run, and no memory is asked for here: the last one grows, with the louder of both.
+            Some(h) if full => *h = (h.0 + total, h.1.or(made)),
+            _ => self.held.push_back((total, made)),
+        }
+        // Any of these can be in the block: a filter also gives something of a sample before its time.
+        out.loud = self.held();
+        if last {
+            self.held.clear();
+        }
+        let (inside, mut later) = (self.after + self.inside.iter().map(|p| p.frames).sum::<usize>(), self.held.iter().map(|h| h.0).sum::<usize>());
+        while let Some(h) = self.held.front().filter(|h| later - h.0 >= inside) {
+            later -= h.0;
+            self.held.pop_front();
+        }
         Ok(())
     }
 

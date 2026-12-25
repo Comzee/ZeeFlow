@@ -331,6 +331,38 @@ fn a_late_next_track_loses_no_sample() {
     assert!(got[x.len()..got.len() - y.len()].iter().all(|w| *w == 0));
 }
 
+/// All of the first track is read and the next one is not there yet: a seek still goes back in the first.
+#[test]
+fn a_seek_back_while_the_next_track_is_late() {
+    let mut b = Bench::on(PLAIN);
+    let mut want = on_the_wire(&b.track("a", 2.0, 44_100, 16, 2), 16, 2);
+    let f = b.make("b", 1.0, 44_100, 16, 2);
+    let gate = Gate::new();
+    b.server.route(&path("b"), Reply::After { body: arc(&f.bytes), gate: gate.clone() });
+    let items = b.items(&["a", "b"]);
+    b.engine.set_queue(&items, Some(start("a"))).unwrap();
+    // The next track is still loading, so the engine does not settle: the clock goes on by itself.
+    let until = |b: &Bench, what: &dyn Fn(f64) -> bool| {
+        for _ in 0..200 {
+            if what(b.status().position_s) {
+                return;
+            }
+            b.engine.sender().fake().advance(20_000_000).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(3));
+        }
+        panic!("it does not happen: {:?}", b.status());
+    };
+    until(&b, &|s| s >= 1.8);
+    b.engine.seek(id("a"), 0.5).unwrap();
+    until(&b, &|s| (0.5..1.5).contains(&s));
+    gate.open();
+    b.play_out();
+    assert_eq!(b.status().last_error, None);
+    want.extend(on_the_wire(&f.samples, 16, 2));
+    let (got, skipped) = (b.sent(1), 2 * 44_100 * 6 / 10);
+    assert_same(&got[got.len() - (want.len() - skipped)..], &want[skipped..]);
+}
+
 #[test]
 fn the_list_changes_around_the_music() {
     let mut b = Bench::on(PLAIN);

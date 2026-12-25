@@ -13,14 +13,19 @@
 //! * [`phase`]: turns sections into FIR filters of minimum or linear phase, with a limit on pre-ringing.
 //! * [`ir`], [`wav`]: impulse responses from files, moved to any rate, with or without extension above their own band.
 //! * [`setup`]: the text format; [`matrix`]: the engine it describes; [`output`]: what runs at the output rate.
+//! * [`ears`]: the way to a headphone, with [`stage`] (as if from loudspeakers), [`headphone`] (its correction) and [`alike`] (equal loudness).
+//! * [`timed`]: another stage, nearer in time and with more colour at the sides, and a correction that keeps the level.
 //! * [`crossfeed`], [`loudness`], [`correction`], [`delay`], [`eqfile`], [`testtone`]: one job each.
 
+pub mod alike;
 pub mod biquad;
 pub mod correction;
 pub mod crossfeed;
 pub mod delay;
+pub mod ears;
 pub mod eqfile;
 mod fft;
+pub mod headphone;
 mod host;
 pub mod ir;
 pub mod loudness;
@@ -29,10 +34,12 @@ pub mod output;
 pub mod phase;
 pub mod section;
 pub mod setup;
+pub mod stage;
 pub mod testtone;
+pub mod timed;
 pub mod wav;
 
-pub use host::{AllChannels, ChannelStage, all_channels, channels, register};
+pub use host::{AllChannels, ChannelStage, all_channels, channels, register, register_stages};
 
 /// What went wrong, in words meant for the user.
 #[derive(Clone, Debug, PartialEq)]
@@ -98,9 +105,12 @@ fn ease(t: f64) -> f64 {
 /// A FIR filter as a running process, by the engine's convolver. Its delay is the filter's own `lead` and the time a
 /// transform needs to collect its block.
 pub(crate) fn convolver(h: &ir::Ir) -> Result<Box<dyn dsp_api::Process>> {
-    let fir = dsp_api::Fir { name: "tone", up: 1, down: 1, centre: h.lead as f64, taps: h.taps.clone(), phase: dsp_api::Phase::Intermediate };
     // SOURCE: own | 0.2 s at most: what the user switches is heard that much later; docs/dsp/tone-notes.md "Speed"
-    let options = dsp_convolver::Options { max_block: Some((h.rate as usize / 5).max(64)), ..Default::default() };
+    convolver_in_blocks(h, h.rate as usize / 5)
+}
+pub(crate) fn convolver_in_blocks(h: &ir::Ir, most: usize) -> Result<Box<dyn dsp_api::Process>> {
+    let fir = dsp_api::Fir { name: "tone", up: 1, down: 1, centre: h.lead as f64, taps: h.taps.clone(), phase: dsp_api::Phase::Intermediate };
+    let options = dsp_convolver::Options { max_block: Some(most.max(64)), ..Default::default() };
     dsp_convolver::processes(&fir, 1, &options).and_then(|mut p| p.pop()).ok_or(Error("a filter came out with values that are not numbers".into()))
 }
 

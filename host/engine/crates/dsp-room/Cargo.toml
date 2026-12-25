@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-room"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Room correction from recorded sweeps or impulse responses of both loudspeakers at several places: a tone setup and a plain report"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-tone = { path = "../dsp-tone" }
+num-complex = "0.4"
+rustfft = "6"

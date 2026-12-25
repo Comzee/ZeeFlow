@@ -93,6 +93,14 @@ An example for the last row: AutoEq's list for the [Sennheiser HD 650](https://g
 
 To take a filter out, write `OFF` in place of `ON`. If the boosts changed, change `Preamp:` too, or delete that line: the host then finds the right amount. A change of the file counts from the next start of the host, which begins at its low start level.
 
+**Or let the host decide what to trust.** If you have the measurement itself, as text with Hz and dB in columns, and the target of the same measuring head, one line in place of the two pipes does what this section says by hand: it follows the measurement where it speaks of the headphone, and hardly where it speaks of the ear on the measuring head.
+
+```setup
+headphone out0 out1 "measurement.txt" target="target.txt"
+```
+
+On invented headphones it lands as near to the target at other ears as a good parametric file, and takes about 1 dB less level. It can use several measurements at once, which helps more than any method: [the figures](../dsp/stage.md#how-good-the-correction-is). [`headphone-level-kept`](../dsp/stage.md#the-correction-that-keeps-the-level) in its place takes no level off usual music and turns down the peaks of loud masters.
+
 **Taste, in two bands** behind the file, for each channel:
 
 ```setup
@@ -100,7 +108,11 @@ pipe in0 > eq "headphone.txt" > lshelf f=105 g=-2 > hshelf f=8000 g=-1 > out0
 pipe in1 > eq "headphone.txt" > lshelf f=105 g=-2 > hshelf f=8000 g=-1 > out1
 ```
 
-## 5. Check by ear
+## 5. Get the sound out of the middle of your head
+
+Music is mixed for loudspeakers. `speakers-30` in `processes` gives each ear what two loudspeakers would; `speakers-30-off` is the plain sound, about equally loud, to compare. `speakers-30-timed` is nearer to loudspeakers in time and colours instruments at the sides more; it wants `limiter-patient` behind it. Or write `stage out0 out1` into your own setup. What it changes and what it costs: [a stage for headphones](../dsp/stage.md).
+
+## 6. Check by ear
 
 **Equal loudness first**: a small difference in level is easily taken for a difference in sound. Make a second setup that only turns down, `level-only.tone`:
 

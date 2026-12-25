@@ -21,6 +21,7 @@ const HELP: &str = "source_care COMMAND RATE CHANNELS ...
   clean FILTER RATE CH IN OUT          run a clean-up filter (names: source_care filters RATE)
   repair RATE CH IN OUT [EDGE_HZ]      remove converter faults at the band edge, where they happen; copies the file
                                        if the scan finds no folding filter, unless an edge is given
+  declip-adaptive[-half] RATE CH IN OUT  adaptive recovery (optional fixed half gain)
   declip RATE CH IN OUT                rebuild cut-off peaks (output exceeds full scale)
   lift RATE CH IN OUT CEILING_DB DB    raise limited peaks by DB
   meter RATE CH FILE                   level meters, one line per second
@@ -135,6 +136,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Some(edge) => eprintln!("{:.3} s", run(&mut data, || Box::new(EdgeRepair::new(rate, edge).expect("an edge inside the file")))),
                 None => eprintln!("no sign of a filter that folds; copying"),
             }
+            write(output, &data)?;
+        }
+        [name @ ("declip-adaptive" | "declip-adaptive-half"), rate, ch, input, output] => {
+            use dsp_source_care::adaptive::AdaptiveDeclip;
+            let rate = rate.parse()?;
+            let mut data = read(input, ch.parse()?)?;
+            let s = run(&mut data, || Box::new(if name == "declip-adaptive-half" {
+                AdaptiveDeclip::with_headroom(rate)
+            } else {
+                AdaptiveDeclip::new(rate)
+            }));
+            eprintln!("{s:.3} s");
             write(output, &data)?;
         }
         ["declip", rate, ch, input, output] => {

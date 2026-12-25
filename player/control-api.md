@@ -162,9 +162,15 @@ A host with the feature `dsp` offers more than one way to compute the sound, and
 | `modulator` | what makes DSD |
 | `format` | rate and kind of what is sent, such as "PCM up to 768 kHz" |
 | `rate` | from which family the rate comes: the file's own (705.6 kHz for a CD), the highest of either, or one rate for all music |
+| `loudness` | whether [bass and treble follow the volume](../docs/dsp/loudness.md), and from which volume down |
 
 A `format` whose `id` begins with `dsd` always sends DSD, native or as DoP. Its `rates_hz` are then the DSD rates, 2822400 or more, and never empty unless the option is refused. With the `id` `follow` the music decides: PCM goes out as PCM, and DSD inside a FLAC file as DSD; `rates_hz` then has the PCM rates, and `output_rate_hz` in the status tells which it is at the moment.
-`shaper` has no effect with DSD, and `modulator` has none with PCM, so a player can grey it out; with `follow` both can count, and neither is. All other ids mean nothing to a client.
+`shaper` has no effect with DSD, and `modulator` has none with PCM, so a player can grey it out; with `follow` both can count, and neither is.
+
+`loudness` has the ids `none` and `here`: the volume set now is the one at which music sounds as loud as it should. It is refused for an output that is not in use. What `here` leaves as `chosen`, in the list and over a restart, is `from-` and that volume without its minus sign: `from-14.5` for −14.5 dB. A client may send any
+such id from `from-0` to `from-120` itself. Like the volume, this kind is heard at once, also with `next_track`, without a gap and without `pending`. The one exception is an output that plays from memory: while it is `loading`, `now` makes it load again, and `next_track` changes only what the target does not have yet. Peaks are then higher than the level says, but never above full scale at the output's ceiling, or at the guard's while there is one; a guard may be refused with `retryable: true` until they are under it. `max_level_db` in `expect` means the level alone.
+
+All other ids mean nothing to a client.
 
 A host leaves out a kind it has nothing for. Each option has a short `name`, a `summary` of what you gain and what you pay, a `cost` class, `recommended`, and:
 

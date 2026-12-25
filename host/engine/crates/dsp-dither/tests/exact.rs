@@ -215,3 +215,42 @@ fn clipping_cannot_spill_into_silence_or_change_with_blocks() {
         }
     }
 }
+
+#[test]
+fn mask_follow_never_allocates_even_on_first_analysis() {
+    let input = music(8192);
+    let mut words = vec![0; input.len()];
+    for rate in [44_100, 96_000, 192_000] {
+        let mut q = dsp_dither::mask_follow(rate, 16, 7, 1).unwrap();
+        let before = ALLOCATIONS.with(Cell::get);
+        q.process(&input, &mut words);
+        q.reset();
+        q.process(&input, &mut words);
+        assert_eq!(ALLOCATIONS.with(Cell::get), before);
+    }
+}
+
+/// The words of every mode, among them those that the 60-digit reference leaves out: music over full scale, noise, silence. A new mode or a change of
+/// the loop must not move them.
+#[test]
+fn the_words_are_pinned() {
+    let mut input: Vec<f64> = (0..20_000).map(|n| 1.01 * (n as f64 * 0.01).sin()).collect();
+    input.extend((0..20_000i64).map(|n| (n * 40503 % 65536 - 32768) as f64 / 1e5));
+    input.extend([0.0; 10_000]);
+    let sums: Vec<(&str, u64)> = Mode::ALL
+        .iter()
+        .map(|mode| {
+            let words = [44_100, 192_000, 705_600].into_iter().filter_map(|rate| quantiser(*mode, rate, 18, 1, 1)).flat_map(|mut q| run(q.as_mut(), &input));
+            (mode.name(), words.fold(0u64, |h, w| h.wrapping_mul(1_099_511_628_211).wrapping_add(w as u32 as u64)))
+        })
+        .collect();
+    assert_eq!(sums, PINNED);
+}
+const PINNED: &[(&str, u64)] = &[
+    ("rounding", 14576017727443222528), ("rectangular", 736432348341469184), ("triangular", 17091217116701523968),
+    ("triangular-high", 6651134175500484608), ("bell", 13890835287906287616), ("gaussian", 8517298581730312192), ("shelf-1", 5840136600508825600),
+    ("peak-1", 1762738609402150912), ("slope-4", 3025508010998071296), ("fir-4", 9357339194225000448), ("shelf-5", 1563031762631475200),
+    ("deep-5", 4543353870042873856), ("shelf-9", 12088859287597432832), ("deep-9", 13123382474291445760), ("slope-15", 6297446554428735488),
+    ("slope-5", 11747413385413001216), ("wide-rect", 7227603518997954560), ("treble", 18041712970844471296), ("rise-1", 12004086305263026176),
+    ("bell-narrow", 16878221803860164608), ("tilt-4", 2057209741815611392), ("step-5", 11350916890052231168), ("step-9", 16193362362031865856),
+];

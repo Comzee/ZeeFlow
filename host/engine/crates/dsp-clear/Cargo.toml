@@ -9,9 +9,9 @@ publish = false
 
 [dependencies]
 dsp-api = { path = "../dsp-api" }
+dsp-convolver = { path = "../dsp-convolver" }
 dsp-dither = { path = "../dsp-dither" }
 dsp-fir-tools = { path = "../dsp-fir-tools" }
 
 [dev-dependencies]
-dsp-convolver = { path = "../dsp-convolver" }
 rustfft = "6.4"

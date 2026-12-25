@@ -7,6 +7,8 @@ What we found out beyond [level.md](level.md). Scripts are in [`host/engine/crat
 [`limiter_study.py`](../../host/engine/crates/dsp-level/design/limiter_study.py), 352.8 kHz, 20 Hz to 20 kHz. Error = output minus gain times input. **err**: one gain for the whole track. **fast**: one gain per 46 ms, which leaves distortion and not mere level. **NMR**: the loudest `fast` error against the
 masking of the music in the same band, 99th percentile of the frames. **heard**: share of frames with NMR over 0 dB. **loss**, **ride**: mean and spread of the level. **image**: largest difference of the two channels' gains. Rows without "unlinked" have one gain for both channels, but for the last three, which are per channel.
 
+**Known fault:** NMR reads too high where the level of loud bass has just changed, because the wall at 20 Hz in this script rings. Without it `limiter-steady` on the dance track is at −21 dB and not −10, `limiter-patient` at −11 and not −9; on "hardly touched" they are at −117 and −31 and not −19. The order stays. [The repaired ruler](overs-notes.md#the-ruler).
+
 Dance, clipped by 3 dB, true peak +4.38 dBFS:
 
 | Form | err | fast | NMR | heard % | loss | ride | image |

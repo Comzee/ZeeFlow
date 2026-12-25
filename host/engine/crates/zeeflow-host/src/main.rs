@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! The host program: `zeeflow-host --config host.toml`. With `--bench` it prints what each DSP part costs on this computer.
+//! With `--room <folder>` it makes a room correction from measurements, with `--room-sweep <file>` the test file for them; then it
+//! ends (`docs/dsp/room.md`).
 //!
 //! One process: the control server (`player/control-api.md`), the player core behind it, and the sender's stream to the
 //! target. It writes two small files, the DSP choices made
@@ -7,7 +9,8 @@
 //! an ordinary user.
 //!
 //! It says on stderr that it runs, or why it ended. Exit codes: 2 the command line or the file, 3 the config, 4 the threads'
-//! processors or priority, 5 locking the memory, 6 the sender, 7 the engine, 8 the control server.
+//! processors or priority, 5 locking the memory, 6 the sender, 7 the engine, 8 the control server,
+//! 9 a room correction that could not be made.
 //!
 //! **To add a DSP part**, see `parts` in `lib.rs`.
 
@@ -17,7 +20,7 @@ use engine_core::{Config, CoreEngine};
 use engine_sender::{LINKED_FAKE, Sender};
 use std::sync::{Arc, Mutex};
 use zeeflow_host::config::Settings;
-use zeeflow_host::{add_tone, measure, parts, place, set_dsd_step};
+use zeeflow_host::{add_tone, make_room, measure, parts, place, set_dsd_step, write_sweep};
 
 fn die(code: i32, why: impl std::fmt::Display) -> ! {
     eprintln!("zeeflow-host: {why}");
@@ -45,7 +48,9 @@ fn main() {
     }
     let path = match &args[..] {
         [flag, path] if flag == "--config" => path,
-        _ => die(2, "usage: zeeflow-host --config <host.toml>, or zeeflow-host --bench"),
+        [flag, folder, settings @ ..] if flag == "--room" => return println!("{}", make_room(folder, settings).unwrap_or_else(|e| die(9, e))),
+        [flag, file, rate @ ..] if flag == "--room-sweep" && rate.len() < 2 => return println!("{}", write_sweep(file, rate.first()).unwrap_or_else(|e| die(9, e))),
+        _ => die(2, "usage: zeeflow-host --config <host.toml>, or zeeflow-host --bench, or zeeflow-host --room <folder> [low=45 ...], or zeeflow-host --room-sweep <file> [rate]"),
     };
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| die(2, format!("{path}: {e}")));
     let s = Settings::parse(&text).unwrap_or_else(|e| die(3, format!("{path}: {e}")));
@@ -75,6 +80,9 @@ fn main() {
         set_dsd_step(&mut registry, way);
     }
     let measured = registry.clone();
+    if let Some((bits, steps)) = s.ladder {
+        dsp_ladder_steady::register_measured(&mut registry, bits, steps).unwrap_or_else(|e| die(3, format!("{path}: ladder.measured: {e}")));
+    }
     let folder = std::path::Path::new(path).parent().unwrap_or(std::path::Path::new(""));
     for line in add_tone(&mut registry, &s.tone, folder).unwrap_or_else(|e| die(3, format!("{path}: {e}"))) {
         eprintln!("zeeflow-host: {line}");

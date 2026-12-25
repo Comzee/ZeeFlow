@@ -129,8 +129,11 @@ fn every_dither_works_where_it_says() {
 /// Processes that change quiet music on purpose, such as a gain or an equaliser: put the name of yours here. Every other one, a
 /// limiter for example, must leave quiet music alone.
 const CHANGES_QUIET_MUSIC: &[&str] = &[
+    "declip-adaptive-half", // makes room for the peaks: half the level, always
     // Low-passes: even a quiet tone that starts at once has something above their edge. dsp-source-care has their curves.
     "wall18-linear", "wall18-minimum", "edge20-linear", "edge20-minimum", "soft30", "soft40", "soft50", "slope30", "slope40", "slope50", "band2x", "band4x", "band8x",
+    // Ways to a headphone: reflections, the plain sound at the level of its partner, a voice in the middle 0.4 dB softer. `speakers-30` itself leaves it as it is.
+    "speakers-30-room", "speakers-30-off", "speakers-30-timed", "speakers-30-timed-room",
 ];
 
 #[test]
@@ -159,23 +162,52 @@ fn every_process_that_changes_music_works() {
     }
 }
 
+/// The volume that keeps bass and treble: at every rate the program can meet, more bass when it is soft, and no sample over the ceiling when it jumps up.
+#[test]
+fn the_volume_with_loudness_works_at_every_rate() {
+    let make = zeeflow_host::parts().volume_stage().expect("the program has one");
+    assert!(make(&Setup { rate_hz: 22_050, bits: 0, channels: 2 }).is_none());
+    for rate_hz in [32_000, 44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000, 705_600, 768_000, 11_289_600, 12_288_000] {
+        let mut channels = make(&Setup { rate_hz, bits: 0, channels: 2 }).unwrap_or_else(|| panic!("refused at {rate_hz} Hz"));
+        assert_eq!(channels.len(), 2);
+        for stage in &mut channels {
+            let level = |volume_db| dsp_api::Level { volume_db, reference_db: Some(-3.0), ceiling_db: 0.0 };
+            // A bass tone of 30 Hz at full scale, 30 dB under the right volume, then all of it at once.
+            let n = rate_hz as usize / 5;
+            let mut y: Vec<f64> = (0..2 * n).map(|i| (std::f64::consts::TAU * 30.0 * i as f64 / rate_hz as f64).sin()).collect();
+            stage.jump(level(-33.0));
+            stage.process(&mut y[..n]);
+            let soft = 20.0 * y[n / 2..n].iter().fold(0.0f64, |m, x| m.max(x.abs())).log10();
+            assert!((-33.0 + 14.0..-33.0 + 16.0).contains(&soft), "{rate_hz} Hz: {soft} dBFS");
+            stage.set(level(0.0));
+            stage.process(&mut y[n..]);
+            let loud = y.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+            assert!(loud <= 1.0 && stage.now().gain == 1.0, "{rate_hz} Hz: {loud}");
+        }
+    }
+}
+
 #[test]
 fn every_process_leaves_quiet_music_alone() {
     let r = zeeflow_host::parts();
     for name in r.names(Kind::Process).into_iter().filter(|n| !CHANGES_QUIET_MUSIC.contains(&n.as_str())) {
         for rate_hz in [44_100, 192_000, 768_000] {
             let setup = Setup { rate_hz, bits: 24, channels: 2 };
-            let input: Vec<f64> = (0..rate_hz as usize / 5).map(|n| tone(n, rate_hz)).collect();
-            let mut out = input.clone();
-            let delay = if let Some(make) = r.linked_process(&name) {
-                let (mut p, mut left) = (make(&setup).expect(&name), input.clone());
+            // A fifth of a second behind the delay, however long that is.
+            let music = |delay: usize| -> Vec<f64> { (0..rate_hz as usize / 5 + delay).map(|n| tone(n, rate_hz)).collect() };
+            let (input, out, delay) = if let Some(make) = r.linked_process(&name) {
+                let mut p = make(&setup).expect(&name);
+                let input = music(p.delay());
+                let (mut left, mut out) = (input.clone(), input.clone());
                 left.chunks_mut(1000).zip(out.chunks_mut(1000)).for_each(|(l, r)| p.process(&mut [l, r]));
                 assert_eq!(left, out, "{name}");
-                p.delay()
+                (input, out, p.delay())
             } else {
                 let mut p = r.process(&name).unwrap()(&setup).expect(&name).remove(1);
+                let input = music(p.delay());
+                let mut out = input.clone();
                 out.chunks_mut(1000).for_each(|b| p.process(b));
-                p.delay()
+                (input, out, p.delay())
             };
             let error = out[delay..].iter().zip(&input).map(|(y, x)| (y - x).abs()).fold(0.0, f64::max);
             assert!(error < 1e-9, "{name} at {rate_hz} Hz is off by {error}, or its delay is not {delay}. If it changes music on purpose, add it to CHANGES_QUIET_MUSIC");

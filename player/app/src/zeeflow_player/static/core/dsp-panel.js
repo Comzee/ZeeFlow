@@ -19,6 +19,7 @@ const KINDS = {
     modulator: ['Modulator', 'For DSD'],
     format: ['Output format', 'What is sent to the DAC'],
     rate: ['Which rate goes out', 'Family of the file, highest of either, or one for all music'],
+    loudness: ['Loudness', 'Bass and treble at low volume'],
 };
 
 const DSD_FROM_HZ = 2822400;
@@ -28,6 +29,20 @@ export function changes(kinds, picked) {
     return Object.fromEntries(kinds.filter((k) => picked[k.kind] !== undefined && picked[k.kind] !== k.chosen)
         .map((k) => [k.kind, picked[k.kind]]));
 }
+
+/** When these changes are heard if they are sent for the next track: 'now', 'next', or 'both', some now and some then.
+ *  Loudness is like the volume: at once, unless the target plays from its memory (`reaches` false). */
+export function heard(choose, playing, reaches) {
+    const kinds = Object.keys(choose), loudness = kinds.includes('loudness');
+    if (!playing || (reaches && loudness && kinds.length === 1)) return 'now';
+    return reaches && loudness ? 'both' : 'next';
+}
+
+const TOAST = {
+    now: 'New sound settings in use',
+    next: 'New sound settings from the next track on',
+    both: 'Loudness changed, the rest from the next track on',
+};
 
 const byAuthor = (o) => o.cpu_share != null && o.cpu_share_from !== 'host';
 
@@ -116,16 +131,18 @@ export function kindHtml(k, picked, open) {
 
 /** toast(text): the shell's toast. Returns { open(output), status(s) }. */
 export function initDspPanel({ toast }) {
-    let box = null, output = null, data = null, picked = {}, playing = false, nowReaches = false, seen = '', loadSeq = 0;
+    let box = null, output = null, data = null, picked = {}, playing = false, nowReaches = false, offered = false, seen = '', loadSeq = 0;
     const part = (name) => box.querySelector(`[data-part="${name}"]`);
 
     function say(text) { part('error').textContent = text; }
 
     function buttons(busy = false) {
-        const nothing = busy || !data || !Object.keys(changes(data.kinds, picked)).length;
-        part('next').disabled = part('now').disabled = nothing;
-        part('now').hidden = !(playing && nowReaches);
-        part('next').textContent = playing ? 'Use from the next track' : 'Use';
+        const choose = data ? changes(data.kinds, picked) : {};
+        const atOnce = heard(choose, playing, nowReaches) === 'now';
+        offered = playing && nowReaches;
+        part('next').disabled = part('now').disabled = busy || !Object.keys(choose).length;
+        part('now').hidden = !offered || atOnce;
+        part('next').textContent = atOnce ? 'Use' : 'Use from the next track';
     }
 
     /* Dimmed, not locked: it can be chosen now for the day the format changes. */
@@ -177,13 +194,15 @@ export function initDspPanel({ toast }) {
         }
     }
 
-    async function apply(when) {
+    async function apply(button) {
         const choose = changes(data.kinds, picked), forBox = box;
+        // What is heard at once is asked for at once: a target that loads the music has to load it again.
+        const when = button === 'now' || (playing && heard(choose, playing, nowReaches) === 'now') ? 'now' : 'next_track';
         say('');
         buttons(true);
         try {
-            await busyWhile([part(when === 'now' ? 'now' : 'next')], api.setDsp(output.name, choose, when, { silent: true }));
-            toast(when === 'now' || !playing ? 'New sound settings in use' : 'New sound settings from the next track on');
+            await busyWhile([part(button)], api.setDsp(output.name, choose, when, { silent: true }));
+            toast(TOAST[when === 'now' ? 'now' : heard(choose, playing, nowReaches)]);
             if (box !== forBox) return;
             picked = {};
             await load();
@@ -229,7 +248,7 @@ export function initDspPanel({ toast }) {
         }, true);
         part('close').addEventListener('click', () => box.close());
         part('now').addEventListener('click', () => apply('now'));
-        part('next').addEventListener('click', () => apply('next_track'));
+        part('next').addEventListener('click', () => apply('next'));
         box.addEventListener('click', (e) => { if (e.target === box) box.close(); });   // the backdrop
         box.addEventListener('close', () => { box.remove(); box = null; });
         document.body.append(box);
@@ -252,7 +271,7 @@ export function initDspPanel({ toast }) {
         part('pending').hidden = !(lastDsp && lastDsp.pending);
         const chosen = JSON.stringify(lastDsp?.chosen);
         if (chosen !== seen) { seen = chosen; load(); }   // changed elsewhere; the user's own picks stay
-        else if (part('now').hidden === (playing && nowReaches)) buttons();
+        else if (offered !== (playing && nowReaches)) buttons();
     }
 
     return { open, status };

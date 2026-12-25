@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-loudness"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A volume that keeps the balance of music when it is turned down, and never passes the highest volume allowed"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-level = { path = "../dsp-level" }

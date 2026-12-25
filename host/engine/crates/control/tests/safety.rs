@@ -120,6 +120,31 @@ fn a_guard_waits_for_the_ramp() {
     ok(rig.call("PUT", "/v1/outputs/speakers/guard", &body));
 }
 
+/// Bass and treble that follow the volume are louder than the level says: the engine hears of every ceiling, and a guard waits for them too.
+#[test]
+fn a_guard_waits_for_bass_and_treble() {
+    let rig = Rig::new();
+    let c = Client::new(rig.session("x"));
+    let told = || rig.engine().ceiling_db[0];
+    let most = told();
+    ok(volume(&rig, r#"{"level_db":-40}"#));
+    rig.engine().boosted = true;
+    let body = c.body(r#""ceiling_db":-30,"generation":1"#);
+    let p = refused(rig.call("PUT", "/v1/outputs/speakers/guard", &body), 409, "above_ceiling");
+    assert_eq!((get(&p, "retryable"), told()), (&Value::Bool(true), -30.0));
+    rig.engine().advance(0.1);
+    ok(rig.call("PUT", "/v1/outputs/speakers/guard", &body));
+    ok(volume(&rig, r#"{"level_db":-41}"#));
+    assert_eq!(told(), -30.0);
+    ok(rig.call("DELETE", "/v1/outputs/speakers/guard?generation=1", ""));
+    assert_eq!(told(), most);
+    // One that was refused and never asked for again holds nothing back for long.
+    rig.engine().boosted = true;
+    refused(rig.call("PUT", "/v1/outputs/speakers/guard", &c.body(r#""ceiling_db":-30,"generation":2"#)), 409, "above_ceiling");
+    ok(volume(&rig, r#"{"level_db":-42}"#));
+    assert_eq!(told(), most);
+}
+
 #[test]
 fn an_engine_that_does_not_take_a_level_is_noticed() {
     let rig = Rig::new();

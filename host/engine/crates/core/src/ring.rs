@@ -9,6 +9,7 @@
 //! The producer's writes and `reset` go through [`Ring::lock`], which the callback never takes. `reset` (drop every
 //! buffered block) is for the moments the consumer is not running: the output was stopped or closed first.
 
+use crate::level::Loud;
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, Ordering::*};
 use std::sync::{Mutex, MutexGuard};
 
@@ -50,8 +51,8 @@ impl Kind {
 pub struct BlockMeta {
     pub epoch: u64,
     pub kind: Kind,
-    /// The highest gain (dB) the volume applied to a sample of the block.
-    pub applied_db: f32,
+    /// Of the samples that can be in the block.
+    pub loud: Loud,
 }
 
 #[derive(Default)]
@@ -61,6 +62,13 @@ struct Slot {
     epoch: AtomicU64,
     kind: AtomicU32,
     gain: AtomicU32,
+    most: AtomicU32,
+}
+
+impl Slot {
+    fn loud(&self) -> Loud {
+        Loud { gain_db: f32::from_bits(self.gain.load(Relaxed)), most_db: f32::from_bits(self.most.load(Relaxed)) }
+    }
 }
 
 /// A block as the consumer sees it.
@@ -133,7 +141,8 @@ impl Ring {
         s.words.store(words.len() as u32, Relaxed);
         s.epoch.store(meta.epoch, Relaxed);
         s.kind.store(meta.kind as u32, Relaxed);
-        s.gain.store(meta.applied_db.to_bits(), Relaxed);
+        s.gain.store(meta.loud.gain_db.to_bits(), Relaxed);
+        s.most.store(meta.loud.most_db.to_bits(), Relaxed);
         // The record first, the words last: a consumer that sees the words sees the record.
         self.published.store(published + 1, Release);
         self.tail.store(tail + words.len() as u64, Release);
@@ -154,16 +163,16 @@ impl Ring {
             meta: BlockMeta {
                 epoch: s.epoch.load(Relaxed),
                 kind: Kind::from(s.kind.load(Relaxed)),
-                applied_db: f32::from_bits(s.gain.load(Relaxed)),
+                loud: s.loud(),
             },
         })
     }
 
-    /// The highest gain in the records of `epoch`, from the block the consumer entered last on. Call with the lock held: the slots stand still.
-    pub fn loudest_db(&self, epoch: u64) -> f32 {
+    /// The loudest in the records of `epoch`, from the block the consumer entered last on. Call with the lock held: the slots stand still.
+    pub fn loudest(&self, epoch: u64) -> Loud {
         let from = self.entered.load(Acquire).saturating_sub(1).max(self.dropped.load(Relaxed));
         let slots = (from..self.published.load(Acquire)).map(|seq| &self.slots[seq as usize & (SLOTS - 1)]);
-        slots.filter(|s| s.epoch.load(Relaxed) == epoch).map(|s| f32::from_bits(s.gain.load(Relaxed))).fold(f32::NEG_INFINITY, f32::max)
+        slots.filter(|s| s.epoch.load(Relaxed) == epoch).map(Slot::loud).fold(Loud::SILENT, Loud::or)
     }
 
     /// Consumer: the block returned by `next_block` is the one being read now.

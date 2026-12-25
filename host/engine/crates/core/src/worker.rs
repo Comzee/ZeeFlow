@@ -17,6 +17,7 @@ use crate::audio::{FRAME_WORDS, lost_text};
 use crate::chain::{Chain, FADE_S, Front, Helper, Made, Music, dop_marker};
 use crate::choice::DOP_RATES;
 use crate::design::Designer;
+use crate::level::Loud;
 use crate::ring::{BlockMeta, CAP_WORDS, Kind};
 use crate::OutputConfig;
 use crate::shared::*;
@@ -201,7 +202,15 @@ impl Worker {
                 if let Mode::Running(s) = &mut self.mode {
                     s.chain.set_volume(db);
                     let mut m = lock(&self.sh.model);
-                    m.coming_db = m.coming_db.map(|_| coming_db(&m, &s.chain));
+                    m.coming = m.coming.map(|_| coming(&m, &s.chain));
+                }
+            }
+            Cmd::Loudness => {
+                if let Mode::Running(s) = &mut self.mode {
+                    let mut m = lock(&self.sh.model);
+                    let level = m.level();
+                    s.chain.set_loudness(level.reference_db, level.ceiling_db);
+                    m.coming = m.coming.map(|_| coming(&m, &s.chain));
                 }
             }
             Cmd::Pause { on, epoch } => {
@@ -226,6 +235,15 @@ impl Worker {
 
     fn seek(&mut self, to: u64) -> Result<(), String> {
         let Mode::Running(s) = &mut self.mode else { return Ok(()) };
+        if s.reading.track.is_none() {
+            // Read to its end and let go of. The loader has it as the current one still: it goes on only when no command waits.
+            // After a stop or a start the loader is another play's, and this one is over anyway.
+            let _m = lock(&self.sh.model);
+            match self.sh.loader.current() {
+                SlotView::Ready(t) | SlotView::Streaming(t) if self.sh.epoch.load(Acquire) == s.epoch => s.reading.track = Some(t),
+                _ => return Ok(()),
+            }
+        }
         s.chain.play_out(&mut self.made, self.helper.as_ref())?;
         s.reading.pos = to;
         s.chain.restart(s.reading.meta.serial, to);
@@ -316,7 +334,7 @@ impl Worker {
         let (mut chain, reading, paused, preload) = loop {
             let (parts, level) = {
                 let m = lock(&self.sh.model);
-                (m.parts[m.profile].clone(), m.target_db)
+                (m.parts[m.profile].clone(), m.level())
             };
             let music = music_of(&track, &parts.output).unwrap_or(Music::pcm(f.rate));
             let front = self.designer.take(&parts, music).unwrap_or_else(|| Front::make(&parts, music));
@@ -337,14 +355,14 @@ impl Worker {
             m.begun_s = m.start_s.take().unwrap_or(0.0);
             let pos = frame_at(m.begun_s, f.rate, track.frames());
             // The level may have moved while the chain was made; its command, if it is still queued, changes nothing more.
-            if m.target_db != level {
-                chain.start_at(m.target_db);
+            if m.level() != level {
+                chain.start_at(m.level());
             }
-            m.coming_db = Some(coming_db(&m, &chain));
+            m.coming = Some(coming(&m, &chain));
             m.tracks = vec![meta.clone()];
             let preload = parts.output.preload;
             m.playing = Some(parts);
-            (m.first, m.loudest_db) = (self.sh.ring.written(), chain.applied_db());
+            (m.first, m.loudest) = (self.sh.ring.written(), chain.now());
             break (chain, Reading { meta, frames: track.frames(), track: Some(track), pos, trim_db }, m.start_paused, preload);
         };
         chain.restart(reading.meta.serial, reading.pos);
@@ -389,7 +407,7 @@ impl Worker {
         }
         let Some(e) = ep.as_mut() else { return Err((PlayErrorCode::OutputLost, "no output is open".into())) };
         s.stream = e.out.status().map_or(0, |s| s.disconnects) + 1;
-        self.sh.counters.sent_db.store(lock(&self.sh.model).made_db.unwrap_or(0.0).to_bits(), Relaxed);
+        self.sh.counters.set_sent(Loud::plain(lock(&self.sh.model).made_db.unwrap_or(0.0)));
         // The rate is asked for once, and a refusal fails the play: never another rate.
         self.sh.format.store(wire.format.code(), Relaxed);
         let fade_frames = if wire.format == engine_sender::Format::PcmS32 { (wire.frame_hz as f64 * FADE_S) as u32 } else { 0 };
@@ -598,7 +616,10 @@ impl Worker {
             // SOURCE: public | the two ways to pause, "Quick pause": Signalyst, HQPlayer Desktop User Manual 6.3.0 (2026), section 4.2, p. 15,
             // https://signalyst.com/hqplayer-desktop/
             if self.made.words.is_empty() && s.quick && !s.chain.rested() {
-                s.chain.rest(&mut self.made, helper)?;
+                match s.chain.ringing_out().max(s.chain.settle()) {
+                    0 => s.chain.rest(&mut self.made, helper)?,
+                    left => s.chain.silence(Kind::Paused, left.min(s.block), &mut self.made, helper)?,
+                }
             }
             if self.made.words.is_empty() {
                 if s.quick { s.chain.pattern(s.block, &mut self.made) } else { s.chain.silence(Kind::Paused, s.block, &mut self.made, helper)? }
@@ -628,9 +649,9 @@ impl Worker {
             }
         }
         let between = s.reading.pos >= s.reading.frames;
-        if !end && between && low && !s.starting && !s.chain.closed() {
+        while !end && between && low && !s.starting && !s.chain.closed() && s.chain.pending() < s.block {
             // The track is over and the next one is late: this one's last samples need not wait for it.
-            s.chain.end(helper)?;
+            s.chain.end(s.chain.source_frames(s.block), helper)?;
         }
         let pending = s.chain.pending();
         if pending >= s.block || pending > 0 && s.chain.closed() {
@@ -644,6 +665,12 @@ impl Worker {
         if !low && !(end && s.starting) {
             return Ok(false);
         }
+        let ringing = s.chain.ringing_out();
+        if end && ringing > 0 {
+            s.chain.silence(Kind::Idle, ringing.min(s.block), &mut self.made, helper)?;
+            self.push(Kind::Track)?;
+            return Ok(true);
+        }
         if end {
             {
                 // Not over the head of a seek or a pause that was accepted for this stream.
@@ -655,7 +682,15 @@ impl Worker {
             }
             s.chain.tail(&mut self.made, helper)?;
             s.marked = true;
+            let (mut left, block) = (s.chain.settle(), s.block);
             self.push(Kind::Track)?;
+            // The ring has room for it: a second at most, behind no more than its target of half a second.
+            while left > 0 {
+                let Mode::Running(s) = &mut self.mode else { break };
+                s.chain.silence(Kind::Idle, left.min(block), &mut self.made, self.helper.as_ref())?;
+                left = left.saturating_sub(block);
+                self.push(Kind::Track)?;
+            }
             self.made.words.clear();
             self.push(Kind::End)?;
             return Ok(true);
@@ -683,9 +718,9 @@ impl Worker {
     fn pump(sh: &Shared, s: &mut Sess, designer: &Designer, samples: &mut Vec<i32>, next_serial: &mut u32, helper: Option<&Helper>) -> Result<Pump, String> {
         let end = |s: &mut Sess| -> Result<Pump, String> {
             if !s.chain.closed() {
-                s.chain.end(helper)?;
+                s.chain.end(s.chain.source_frames(s.block), helper)?;
             }
-            Ok(Pump::End)
+            Ok(if s.chain.closed() { Pump::End } else { Pump::Fed })
         };
         if s.failed.is_some() {
             return end(s);
@@ -734,6 +769,13 @@ impl Worker {
                 let parts = m.parts[m.profile].clone();
                 let Some(music) = music_of(&t, &parts.output) else { return Ok(Pump::Short) };
                 let other = !s.chain.is_for(&parts, music);
+                let same_music = s.chain.music() == music;
+                if same_music && s.chain.ending() {
+                    // Its end began before this track was the next one, and cannot be taken back.
+                    drop(m);
+                    s.chain.end(s.chain.source_frames(s.block), helper)?;
+                    return Ok(Pump::Fed);
+                }
                 if other {
                     match if s.chain.can_become(&parts, music) { designer.look(&parts, music, |f| s.chain.fits(f)) } else { Some(false) } {
                         // Another stream: `over` starts it when this one has played out.
@@ -744,6 +786,13 @@ impl Worker {
                         None => {
                             designer.prepare(&parts, music);
                             return Ok(Pump::Short);
+                        }
+                        Some(true) if !same_music && !s.chain.pushed_out() => {
+                            // The processes ahead of the filter are made anew for other music. The last of this track first, a block at a
+                            // time: the ring is filled in between.
+                            drop(m);
+                            s.chain.push_out(s.chain.source_frames(s.block), helper)?;
+                            return Ok(Pump::Fed);
                         }
                         Some(true) => {}
                     }
@@ -800,7 +849,7 @@ impl Worker {
                         start += (part.frames * FRAME_WORDS) as u64;
                     }
                 }
-                if !self.sh.ring.push(&self.made.words, BlockMeta { epoch: s.epoch, kind, applied_db: self.made.applied_db }) {
+                if !self.sh.ring.push(&self.made.words, BlockMeta { epoch: s.epoch, kind, loud: self.made.loud }) {
                     return Err("the ring has no room for a block".into());
                 }
             }
@@ -808,9 +857,9 @@ impl Worker {
         let mut m = lock(&self.sh.model);
         // After a stop these are no longer this play's.
         if self.sh.epoch.load(Acquire) == s.epoch {
-            m.made_db = Some(s.chain.applied_db());
-            m.coming_db = Some(coming_db(&m, &s.chain));
-            m.loudest_db = m.loudest_db.max(self.made.applied_db);
+            m.made_db = Some(s.chain.now().gain_db);
+            m.coming = Some(coming(&m, &s.chain));
+            m.loudest = m.loudest.or(self.made.loud);
         }
         Ok(())
     }
@@ -883,16 +932,17 @@ fn frame_at(position_s: f64, rate_hz: u32, frames: u64) -> u64 {
     ((position_s * rate_hz as f64).round() as u64).min(frames)
 }
 
-/// The highest gain of the blocks to come: the chain's, or a level that waits among the commands.
-fn coming_db(m: &Model, chain: &Chain) -> f32 {
-    m.cmds.iter().fold(chain.loudest_db(), |db, c| if let Cmd::Volume(v) = c { db.max(*v) } else { db })
+/// The loudest of the blocks to come: the chain's, or a level that waits among the commands. What bass and treble add to that one is under the
+/// ceiling the chain knows.
+fn coming(m: &Model, chain: &Chain) -> Loud {
+    m.cmds.iter().fold(chain.coming(), |loud, c| if let Cmd::Volume(v) = c { loud.or(Loud::plain(*v)) } else { loud })
 }
 
 /// The model of a play that is over. The row stays.
 pub(crate) fn stopped(m: &mut Model) {
     m.state = Transport::Stopped;
     m.tracks.clear();
-    (m.made_db, m.coming_db) = (None, None);
+    (m.made_db, m.coming) = (None, None);
     m.output_rate_hz = None;
     (m.awaiting, m.marked) = (false, false);
     m.start_s = None;

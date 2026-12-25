@@ -35,16 +35,19 @@ unsafe impl GlobalAlloc for Counting {
 static GLOBAL: Counting = Counting;
 
 fn main() {
-    for (output, name, format) in [(PLAIN, "plain", None), (FULL, "full", None), (FULL, "linked", None), (FULL, "dsd", Some("dsd256"))] {
+    for (output, name, format) in [(PLAIN, "plain", None), (PLAIN, "look ahead", None), (FULL, "full", None), (FULL, "linked", None), (FULL, "dsd", Some("dsd256"))] {
         let mut list = outputs();
         list[1].dsd = Some(engine_core::DsdOutput { wire: engine_sender::Format::DsdU32, highest: 256, both_families: true, modulator: "simple-2".into(), direct: false });
+        if name == "look ahead" {
+            list[0].source_processes.push("rebuild-peaks".into());
+        }
         if name == "linked" {
             list[1].processes.push("swap".into());
         }
         list[1].format = format.map(Into::into);
         let mut b = Bench::new(list);
         b.activate(output);
-        b.track("a", 14.0, 44_100, 16, 2);
+        b.track("a", 16.0, 44_100, 16, 2);
         b.play(&["a"]);
         b.advance(2.0);
         let before = ALLOCATIONS.load(Ordering::SeqCst);

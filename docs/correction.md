@@ -8,7 +8,7 @@ real difference between the two cases:
 | | [Headphones](correction/headphones.md) | [Room](correction/room.md) |
 | --- | --- | --- |
 | Where the error is known from | somebody measured your model and published it | you measure it, with a microphone |
-| What you need | nothing | a measurement microphone with its calibration file, a stand, free software |
+| What you need | nothing | a measurement microphone with its calibration file, a stand, free software or [the player's own way](dsp/room.md) |
 | What to correct | the broad shape up to about 7 kHz | peaks in the bass, up to about 300 Hz |
 | What to leave alone | narrow features above about 8 kHz | dips, reflections, the lowest notes your speakers cannot play |
 | Filter | minimum phase, which is the default | the same |

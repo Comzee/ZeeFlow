@@ -18,13 +18,40 @@ A CD can hold samples that all fit and a waveform between them that does not. Up
 | --- | --- | --- | --- |
 | **`limiter-patient`** | one gain for left and right, so the image stands still; back 0.2 s after one stray peak; steady level when peaks keep coming | dense, clipped music plays 1 to 4 dB softer; a peak on one side turns both down | 1.5 idle, 1.7 busy |
 | `limiter-patient-separate` | the same, each channel by itself: 0.2 to 0.4 dB louder on dense music | the image leans by up to 2 to 3 dB while one side is turned down | 1.7 idle, 2.0 busy |
-| `limiter-quick` | keeps the most level | the level moves on every loud beat; in the densest track 2.7 % of moments are over the masking threshold | 1.1 idle, 1.8 busy |
-| `limiter-steady` | never moves with the beat, least distortion on dense music | one single peak turns its side down for 4 s | 1.1 idle, 1.8 busy |
-| `limiter-keep` | the steadiest: one reduction, set by the loudest peak so far | one single peak turns its side down until the stream ends, over all its tracks (with `quick_pause = true` also only until a pause) | as `limiter-steady` |
-| `limiter` ([basic parts](../../host/engine/crates/dsp-basic/src/limiter.rs)) | the simplest code, 1.5 ms delay instead of 5 | moves on every beat too | 3.9 idle, 5.0 busy |
+| `limiter-quick` | loses less level on loud music than the patient and the steady ones: 1.0 dB on average, not 1.6 | the level moves on every loud beat; 8 % of the moments are over the masking threshold, against 1.7 % with `limiter-patient` | 1.1 idle, 1.8 busy |
+| `limiter-steady` | does not move with the beat; with `limiter-keep` the least distortion on dense music of those that add no ultrasound | one single peak turns its side down for 4 s | 1.1 idle, 1.8 busy |
+| `limiter-keep` | goes down for the loudest peak so far and stays there: after that peak the level never moves again | one single peak turns its side down until the stream ends, over all its tracks (with `quick_pause = true` also only until a pause) | as `limiter-steady` |
+| `limiter` ([basic parts](../../host/engine/crates/dsp-basic/src/limiter.rs)) | the simplest code, 1.5 ms delay instead of 5; 0.6 dB lost on average, the least of those that add no ultrasound | moves on every beat too; 20 % of the moments are over the masking threshold | 3.9 idle, 5.0 busy |
 | none | no delay, no change of level | peaks are cut off, which is distortion | 0 |
+| `limiter-ultrasonic` ([its own page](overs.md)) | keeps the most level of loud music, 0.3 dB lost on average: peaks move above 20 kHz | adds ultrasound; 15 ms of delay; a hard bass hit can bring audible distortion for a moment; no use below 88.2 kHz | 1.8 idle, up to 10 busy |
+| `limiter-crest` ([how](#the-crest-limiter)) | the mildest worst moment in our comparison; 0.8 dB lost on average | adds ultrasound; volume and pause answer 0.16 s later; back up by only 0.7 dB a second; no use below 88.2 kHz | 3 idle, up to 12 busy |
 
-All six let nothing past full scale, change no bit while nothing goes over, and allocate nothing while they run. The first five delay by 5 ms, which the player takes off again.
+The averages in this table are over the eight loud tracks of the [next one](#loud-masters-who-picks-which), by the same model.
+
+Every limiter here lets nothing past full scale, changes no bit while nothing goes over, and allocates nothing while it runs. Those without a delay in the table have 5 ms. The player takes the delay off again, so the position it shows is right.
+
+#### Loud masters: who picks which
+
+Three of them for loud, clipped music at or near full volume. With the volume at −3 dB hardly any track goes over, and then all three do nothing.
+
+| | **`limiter-patient`** | `limiter-ultrasonic` | `limiter-crest` |
+| --- | --- | --- | --- |
+| **Take it if** | you want the safe start; **always** if the output is 44.1 or 48 kHz, or the DAC cuts at 24 kHz | the level matters most to you | you want the mildest worst moment, and 0.16 s until the volume answers is no bother |
+| Level lost, mean / worst track | 1.60 / 3.80 dB | **0.31 / 1.03** | 0.80 / 1.72 |
+| Level moves, mean / worst track | 0.46 / 1.26 dB | **0.12 / 0.49** | 0.26 / 0.76 |
+| Distortion against the masking threshold, 99 of 100 moments, mean / worst track | −6 / +15 dB | **−26** / −2 | −25 / **−6** |
+| The same in the worst moment of all | +17 dB | +8 | **−3** |
+| Ultrasound, worst 3.5 ms (cutting off: −20.8) | **−22.7 dBFS** | −19.2 | −22.1 |
+| Peaks that come back behind a DAC that cuts at 24 kHz | **0 dB** | up to 2.7 | up to 2.2 |
+| Delay | **5 ms** | 15 | 162 |
+| Most work at 705.6 kHz, both channels | **0.3 % of a core** | 1.4 | 1.7 |
+
+Eight synthetic tracks of 3 s at 352.8 kHz, other ones than below, and a model of masking: over 0 dB the model counts the error as audible. Nobody has listened yet.
+
+- **Behind a DAC that cuts at 24 kHz** the pulses are gone and the peaks are back, 2 to 3 dB over full scale with both new limiters. If it has no room for them it cuts them off. There, and wherever something behind the host brings the music down to 44.1 or 48 kHz, take `limiter-patient`.
+- **At 44.1 and 48 kHz output** there is no room above hearing: both new ones only turn down, like `limiter-patient`, but with more delay.
+- **The "worst moment" depends on the music.** At 88.2 kHz it is +0.6 dB for `limiter-crest`, +10 for `limiter-ultrasonic` and +19 for `limiter-patient`. On twelve other test signals, with the older model of [the notes](level-notes.md#the-limiter-study), `limiter-crest` reached +5 dB and `limiter-patient` +17.
+- **Between the samples** `limiter-crest` can be 0.7 dB over at 88.2 kHz and 0.07 at 352.8; `limiter-ultrasonic` 0.02 and 0.24; `limiter-patient` 0.33 and 0.04.
 
 **Measured on music-like signals.** Three synthetic masters at 352.8 kHz. "Distortion" is the error that masking by the music does not cover, 99th percentile over time; above 0 dB the model counts it as audible. "Level" is the mean loss, "Moves" how much the level goes up and down.
 
@@ -68,7 +95,7 @@ The separate one suits two independent channels, such as two mono recordings sid
 Full scale at 100 dB SPL, tones of 40 to 300 Hz, masking by the note itself not counted. Above 1 kHz the fader's tick shrinks to 15 dB over, at 4 kHz it is 8 dB under. Start: `Volume`, for those 19 dB. `Fader` answers ten times faster, for example for a jog wheel or an automatic fade that sends its own steps.
 
 Both follow any storm of commands without a click, never leave the range of what was asked for, and are one exact multiplication at rest. At 0 dB they change no bit. They are types for a programmer, not options in the player's list: the engine core has its own simple ramp of 20 ms
-(a straight line; one of 30 ms measured 25 to 33 dB over the threshold for tones up to 1 kHz).
+(a straight line; one of 30 ms measured 25 to 33 dB over the threshold for tones up to 1 kHz). With [loudness](loudness.md) on, the volume in the player is `Volume`, with bass and treble moving along.
 
 ### How much room to leave
 
@@ -92,9 +119,9 @@ The fixed settings give −3.0523 and −6.0626 dB. Two zero ends bypass the gai
 
 Each line is held by a test ([`tests/safety.rs`](../../host/engine/crates/dsp-level/tests/safety.rs)).
 
-- **At the start** a limiter gives 5 ms of silence, then music that is limited from its first sample. `fade_in` lets a volume come up from zero.
+- **At the start** a limiter gives silence for as long as its delay, then music that is limited from its first sample. `fade_in` lets a volume come up from zero.
 - **At a rate change** the program makes new parts for the new rate; they start empty. After a jump in the track, `reset` clears the old music to the last sample.
-- **Broken samples** (not a number, infinite) become silence. Absurdly large ones are limited like any other, so the limiters never pass full scale. A volume may, so put it before the limiter.
+- **Broken samples** (not a number, infinite) become silence. Absurdly large ones are limited like any other (`limiter-crest` and `limiter-ultrasonic` make silence of what is more than 36 dB over), so the limiters never pass full scale. A volume may, so put it before the limiter.
 - **Senseless settings** never make it louder. A ceiling that is no number lets nothing through; a volume ignores a command that is no number; a loudness figure or an end of the volume range that is no number mutes.
 - **A damaged tag** cannot blast: no track is turned up by more than 12 dB, whatever its loudness tag says.
 - **What it does not do:** full scale is still loud. If your amplifier has no volume of its own, set the upper end of the volume range so that full scale is bearable.
@@ -120,6 +147,16 @@ A tone at a quarter of the source rate with every sample at full scale is 3.01 d
 
 `KneeLimiter::meter` counts samples over full scale and runs of them. The patient limiter counts events that are its shortest hold apart, and reports the first over even if the block ends part way through a step. A channel that is left out of a call goes on in silence.
 
+### The crest limiter
+
+1. The music is cut into frames of about 10 ms, each cut up to 2 ms early if that spares a peak.
+2. **Tips off.** For each channel by itself, pulses with next to nothing below 20 kHz are subtracted at the highest peaks. In each frame a correction may have 0.42 of full scale at any sample and 0.022 as root mean square (−33 dB). It takes at most 12 rounds and a fixed amount of work. What is left is measured, not assumed.
+3. **One gain for all channels** does the rest: a cubic B-spline through one gain per frame. Each gain is low enough for its own frame and the three behind it. Peaks further ahead, up to 160 ms, count less the further away they are, so the way down is smooth.
+4. **Back up** by 0.7 dB a second, at once only in silence. So after a loud passage, or after the volume was turned down, the music stays softer for some seconds; never louder.
+5. If the gain is already low enough for a peak, only as much of the correction goes in as is still needed.
+
+A long tone or a boosted bass over full scale is not a tip: there the gain does it all.
+
 ### The volume
 
 `Volume`: gain = target minus what is still missing of each change under way. The way is a polynomial of degree 9 with four zero derivatives at both ends. Below 75 ms no shape helps with bass; a full mute of a 100 Hz tone in 100 ms measured, for a jump, a straight line and this curve: 76, 41 and 5 dB over the threshold
@@ -131,6 +168,7 @@ with full scale at 110 dB SPL. `Fader`: a B-spline through the averages of what 
 | --- | --- |
 | Highest peak in a window, then a smooth mean, then a matching delay | G. Luff, [*Designing a straightforward limiter*](https://signalsmith-audio.co.uk/writing/2022/limiter/), 2022; the article, not its code |
 | Gain once per step with a B-spline; the proof; hold that grows with the busy spell; all times | new here: [`limiter_study.py`](../../host/engine/crates/dsp-level/design/limiter_study.py) |
+| Pulses above 20 kHz with a limit for each frame, behind them one slow gain (`limiter-crest`) | new here; the pulse is a Kaiser-windowed sinc taken from a click, textbook. We know of no patent on it, but have not searched |
 | Knee that acts only before a real peak; limiter-quick and -steady | new here, see the [notes](level-notes.md) |
 | Shape and length of the volume ramp | smoothstep polynomials are textbook; the choice is new here: [`ramp_study.py`](../../host/engine/crates/dsp-level/design/ramp_study.py) |
 | Fixed volumes −3.05 and −6.06 dB: a tone at a quarter of the rate peaks √2 over its samples | S. H. Nielsen and T. Lund, "0 dBFS+ Levels in Digital Mastering", AES 109, 2000; [ITU-R BS.1770-5](https://www.itu.int/rec/R-REC-BS.1770), Annex 2, for the last 0.04 dB |
@@ -158,6 +196,7 @@ These parts do the same jobs as HQPlayer's publicly documented volume control, s
 
 - Recorded music: the figures come from six synthetic tracks and a simple masking model. `limiter_study.py` can be run on real masters.
 - Listening comparisons.
+- Real DACs, amplifiers and tweeters with the ultrasound of `limiter-ultrasonic` and `limiter-crest`.
 - Speed on ARM boards.
 - The share of tracks over full scale in **your** library.
 - Peaks between the samples inside the DAC. At 16 times the CD rate at most 0.04 dB is left to find; at lower rates more.

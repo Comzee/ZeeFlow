@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-rebuild-peaks"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Rebuilds what clipping took: the most plausible music under the samples that were kept, for hard, rounded and filtered tops, and nothing where nothing was wrong"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+num-complex = "0.4"
+realfft = "3"
+
+[dev-dependencies]
+dsp-source-care = { path = "../dsp-source-care" }

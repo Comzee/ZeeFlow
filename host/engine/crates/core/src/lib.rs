@@ -20,6 +20,7 @@ mod audio;
 mod chain;
 mod choice;
 mod design;
+mod level;
 mod line;
 mod ring;
 mod shared;
@@ -32,6 +33,7 @@ use dsp_api::Registry;
 use engine_control::engine::{Apply, Capabilities, Dsp, DspKind, DspOption, EndpointPermit, Engine, EngineError, Gain, Id, Item, ItemId, Level, Load, Output, OutputLimits, PlaysOn, Start, State, Status};
 use engine_loader::{ListError, Loader, SlotView};
 use engine_sender::{OutputOptions, Sender};
+use level::Loud;
 use ring::Kind;
 use shared::*;
 use std::collections::VecDeque;
@@ -150,6 +152,8 @@ pub struct CoreEngine {
     enabled: Option<Output>,
     capabilities: Capabilities,
     track_check: engine_loader::Config,
+    /// The command that told the worker of the last lower ceiling.
+    ceiling_told: u64,
 }
 
 /// Looks an output's parts up and tries them at every rate this output can have, so that a setup that cannot work stops the
@@ -182,12 +186,14 @@ impl CoreEngine {
         }
         let parts = config.outputs.iter().map(|o| parts_of(&config.registry, o)).collect::<Result<Vec<_>, _>>()?;
         let level = config.outputs[0].limits.start_db();
+        let counters = Counters::default();
+        counters.set_sent(Loud::plain(level));
         let sh = Arc::new(Shared {
             generation: AtomicU64::new(0),
             epoch: AtomicU64::new(1),
             ring: ring::Ring::new(),
             format: AtomicU32::new(engine_sender::Format::PcmS32.code()),
-            counters: Counters { sent_db: AtomicU32::new(level.to_bits()), ..Counters::default() },
+            counters,
             handed: AtomicU64::new(0),
             ahead: AtomicU64::new(0),
             heard: AtomicU64::new(0),
@@ -209,7 +215,8 @@ impl CoreEngine {
                 far: None,
                 memory: vec![None; parts.len()],
                 first: 0,
-                loudest_db: level,
+                loudest: Loud::plain(level),
+                ceiling_db: config.outputs.iter().map(|o| o.limits.max_db()).collect(),
                 shown: (0, 0.0),
                 begun_s: 0.0,
                 parts,
@@ -218,7 +225,7 @@ impl CoreEngine {
                 profile: 0,
                 target_db: level,
                 made_db: None,
-                coming_db: None,
+                coming: None,
                 tracks: Vec::new(),
                 awaiting: false,
                 marked: false,
@@ -259,6 +266,7 @@ impl CoreEngine {
                 features: vec!["trim".into(), "whole_track_in_ram".into()],
             },
             track_check: config.loader,
+            ceiling_told: 0,
         })
     }
 
@@ -473,6 +481,26 @@ impl CoreEngine {
             .collect()
     }
 
+    /// The loudest that can still leave, unless a higher level is asked for: of what is made, and of what is to be made.
+    fn loudest(&self) -> Loud {
+        // Held to the end: no stream begins between these looks.
+        let ep = lock(&self.sh.endpoint);
+        // The way of a block backwards, or one that moves on meanwhile could be missed. The ring's lock holds the worker off.
+        let _g = self.sh.ring.lock();
+        let m = lock(&self.sh.model);
+        let waiting = self.sh.ring.loudest(self.sh.epoch.load(Acquire));
+        let sent = if ep.as_ref().is_some_and(|e| e.streaming) { self.sh.counters.sent() } else { Loud::SILENT };
+        // A target that loads the stream will play all of it, what has long left the host too.
+        let loaded = if m.far == Some(Far::Loading) { m.loudest } else { Loud::SILENT };
+        m.coming.unwrap_or(Loud::plain(m.target_db)).or(waiting).or(sent).or(loaded)
+    }
+
+    /// The level of the output in use. No other has one here.
+    fn volume_of(&self, output: Output) -> Option<f32> {
+        let m = lock(&self.sh.model);
+        (m.profile == output.index()).then_some(m.target_db)
+    }
+
     fn pause_command(&self, m: MutexGuard<'_, Model>, on: bool) {
         let epoch = self.sh.epoch.load(Acquire);
         self.sh.command(m, Cmd::Pause { on, epoch });
@@ -647,7 +675,7 @@ impl Engine for CoreEngine {
         let m = lock(&self.sh.model);
         // While a stream runs, the gain of what is leaving: the ring holds some that were made at a newer one.
         let applied_db = match m.made_db {
-            Some(_) if streaming => f32::from_bits(self.sh.counters.sent_db.load(Relaxed)),
+            Some(_) if streaming => self.sh.counters.sent().gain_db,
             Some(made) => made,
             None => m.target_db,
         };
@@ -655,14 +683,7 @@ impl Engine for CoreEngine {
     }
 
     fn loudest_db(&self) -> f32 {
-        // Held to the end: no stream begins between these looks.
-        let ep = lock(&self.sh.endpoint);
-        // The way of a block backwards, or one that moves on meanwhile could be missed. The ring's lock holds the worker off.
-        let _g = self.sh.ring.lock();
-        let m = lock(&self.sh.model);
-        let waiting = self.sh.ring.loudest_db(self.sh.epoch.load(Acquire));
-        let sent = if ep.as_ref().is_some_and(|e| e.streaming) { f32::from_bits(self.sh.counters.sent_db.load(Relaxed)) } else { f32::NEG_INFINITY };
-        m.coming_db.unwrap_or(m.target_db).max(waiting).max(sent)
+        self.loudest().gain_db
     }
 
     fn set_volume(&mut self, level: Level) -> Result<(), EngineError> {
@@ -675,9 +696,30 @@ impl Engine for CoreEngine {
             return Err(EngineError::OutOfReach(NO_VOLUME));
         }
         m.target_db = level.db();
-        m.coming_db = m.coming_db.map(|db| db.max(level.db()));
+        m.coming = m.coming.map(|loud| loud.or(Loud::plain(level.db())));
         self.sh.command(m, Cmd::Volume(level.db()));
         Ok(())
+    }
+
+    fn set_ceiling(&mut self, output: Output, ceiling_db: f32) -> bool {
+        let mut m = lock(&self.sh.model);
+        let Some(now) = m.ceiling_db.get_mut(output.index()) else { return true };
+        let before = std::mem::replace(now, ceiling_db);
+        if m.profile != output.index() {
+            return true;
+        }
+        if ceiling_db != before {
+            let n = self.sh.command(m, Cmd::Loudness);
+            if ceiling_db < before {
+                self.ceiling_told = n;
+            }
+            m = lock(&self.sh.model);
+        }
+        // Until the worker has heard of it, bass and treble may still go up to the ceiling before. Without them there is nothing to hear.
+        let told = m.done >= self.ceiling_told || m.coming.is_none() || m.level().reference_db.is_none();
+        drop(m);
+        let loud = self.loudest();
+        told && loud.gain_db <= ceiling_db && loud.most_db <= ceiling_db + ROUNDING_DB
     }
 
     fn output(&self) -> Option<Output> {
@@ -691,33 +733,47 @@ impl Engine for CoreEngine {
     fn dsp_options(&self, output: Output) -> Vec<(DspKind, Vec<DspOption>)> {
         let Some(o) = self.outputs.get(output.index()) else { return Vec::new() };
         let now = lock(&self.sh.model).parts[output.index()].clone();
-        choice::options(&self.registry, &self.host(), o, &now.choice)
+        choice::options(&self.registry, &self.host(), o, &now.choice, self.volume_of(output))
     }
 
     fn dsp(&self, output: Output) -> Dsp {
-        let Some(o) = self.outputs.get(output.index()) else { return Dsp::default() };
+        if output.index() >= self.outputs.len() {
+            return Dsp::default();
+        }
         let mut m = lock(&self.sh.model);
         self.sh.follow(&mut m);
-        Dsp { chosen: m.parts[output.index()].choice.list(o), pending: m.profile == output.index() && m.outdated() }
+        Dsp { chosen: m.parts[output.index()].chosen(), pending: m.profile == output.index() && m.outdated() }
+    }
+
+    fn dsp_today(&self, kind: DspKind, id: Id) -> Id {
+        choice::today(&self.registry, kind, id)
     }
 
     fn set_dsp(&mut self, output: Output, choose: &[(DspKind, Id)], when: Apply) -> Result<(), EngineError> {
         let Some(o) = self.outputs.get(output.index()) else { return Err(EngineError::OutputUnavailable("there is no such output")) };
         // Only this call changes the choice, and calls never overlap.
         let now = lock(&self.sh.model).parts[output.index()].clone();
-        let new = choice::change(&self.registry, &self.host(), o, &now.choice, choose)?;
+        let new = choice::change(&self.registry, &self.host(), o, &now.choice, self.volume_of(output), choose)?;
+        let other_loudness = new.choice.loudness != now.choice.loudness;
         let mut m = lock(&self.sh.model);
         let differs = |m: &Model| m.tracks.first().is_some_and(|t| m.playing.as_ref().is_some_and(|p| !p.same_for(&new, t.music())));
-        if when == Apply::Now && m.profile == output.index() && matches!(m.far, Some(Far::PlaysUntil(_))) && differs(&m) {
+        if when == Apply::Now && m.profile == output.index() && matches!(m.far, Some(Far::PlaysUntil(_))) && (differs(&m) || other_loudness) {
             return Err(EngineError::OutOfReach(NO_SWITCH));
         }
         m.parts[output.index()] = Arc::new(new);
+        if other_loudness && m.profile == output.index() {
+            // Like the volume, whatever `when` says: nothing is designed for it and no stream ends.
+            self.sh.command(m, Cmd::Loudness);
+            m = lock(&self.sh.model);
+        }
         if when == Apply::NextTrack || m.profile != output.index() {
             return Ok(());
         }
         self.sh.follow(&mut m);
-        // A play whose chain is not made yet takes the new choice by itself.
-        if !m.outdated() {
+        // A play whose chain is not made yet takes the new choice by itself. One that a target loads was not heard yet: it loads again, so that
+        // the whole of it has the new loudness.
+        let load_again = other_loudness && o.preload && m.coming.is_some();
+        if !m.outdated() && !load_again {
             return Ok(());
         }
         // The stream can go on when nothing behind the filter and the dither changes. The worker reads the last of the tracks.
@@ -814,7 +870,7 @@ impl Engine for CoreEngine {
         // No play runs, so there is no chain: the next one is made for this output with its volume at this level.
         m.profile = output.index();
         m.target_db = level.db();
-        (m.made_db, m.coming_db) = (None, None);
+        (m.made_db, m.coming) = (None, None);
         Ok(())
     }
 

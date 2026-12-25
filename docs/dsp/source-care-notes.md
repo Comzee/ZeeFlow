@@ -122,6 +122,8 @@ Frequencies and levels used for the fits come from Sautium, [HQPlayer atlas v1](
 
 ## Declipping
 
+This is `declip`. The two others have [pages](adaptive-declip.md) of [their own](rebuild-peaks.md).
+
 **Finding.** Three or more samples equal within two steps of 16 bits, entered or left by a jump of 24 steps or more, at 0.7 of the loudest so far or higher. A smooth top cannot look so: when three samples of a parabola lie within a tolerance *s* of the first, the next is at most 6 *s* lower, with 16-bit dither on all of them 9 *s*; the rule asks for 12. After three such runs the level is believed to be a ceiling, and single samples on it count as well. The scan counts runs
 only at such levels: in noise three samples are equal by chance now and then, but not three times at one level. A stray run lower down does not end the belief; the first sample over the ceiling does, because nothing passes a ceiling. Else a quiet, cut beginning would leave a mark on the louder music after it. Flats over 2.9 ms and jumps from one extreme to the other are left alone: square waves.
 

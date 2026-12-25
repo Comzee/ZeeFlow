@@ -94,13 +94,13 @@ pub struct Clear;
 pub struct ClearHires;
 
 /// Not normalised. In 64 bits the rounding of the series alone would lift the stopband from -315 to -294 dB.
-fn window(u: f64) -> f64 {
+pub(crate) fn window(u: f64) -> f64 {
     let u = Double::from(u);
     bessel_i0_of_square((Double::from(1.0) - u * u) * (BETA * BETA).into()).value()
 }
 
 /// A single table longer than this (2 GB) is refused; `stages` needs far less.
-const MAX_TAPS: u64 = 1 << 28;
+pub(crate) const MAX_TAPS: u64 = 1 << 28;
 
 impl Edge {    /// The whole conversion in one table, for any two rates. Equal rates give a single tap: nothing to do.
     fn design(&self, source_hz: u32, output_hz: u32) -> Option<Fir> {

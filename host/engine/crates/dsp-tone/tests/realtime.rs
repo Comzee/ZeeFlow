@@ -2,6 +2,7 @@
 //! Nothing that streams may allocate. The allocator counts.
 mod common;
 use common::*;
+use dsp_api::LinkedProcess;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use dsp_tone::matrix::Matrix;
@@ -40,6 +41,10 @@ fn streaming_does_not_allocate() {
     let mut matrix = Matrix::new(&setup, 96_000, 2, 2, 0.0).unwrap();
     let mut stage = OutputStage::new(&setup, 96_000, 2).unwrap();
     let mut tone = OutputStage::new(&Setup::parse("testtone level=-30dB each=1s", &dir).unwrap(), 96_000, 2).unwrap();
+    let ears = Setup::parse("stage out0 out1 room=yes\nheadphone out0 out1 \"m.txt\"\ncrossfeed out0 out1", &dir).unwrap();
+    let mut ears = dsp_tone::all_channels(&ears, 96_000, 2).unwrap().0;
+    let measured = dsp_tone::correction::Measured::parse("20 -5\n400 2\n5000 -3\n10000 -6").unwrap();
+    let mut timed = dsp_tone::timed::Timed::new(96_000, dsp_tone::timed::Stage::TimedRoom, &[measured], None).unwrap();
     let mut bits = dsd_alignment(&setup, 2, 2_822_400);
     std::fs::remove_dir_all(&dir).unwrap();
     let (a, b) = (Noise(1).vec(4096), Noise(2).vec(4096));
@@ -52,13 +57,18 @@ fn streaming_does_not_allocate() {
             matrix.process(&[&a[..block], &b[..block]], &mut [&mut x[..block], &mut y[..block]]);
             stage.process(&mut [&mut x[..block], &mut y[..block]]);
             tone.process(&mut [&mut x[..block], &mut y[..block]]);
+            ears.process(&mut [&mut x[..block], &mut y[..block]]);
+            timed.process(&mut [&mut x[..block], &mut y[..block]]);
         }
         bits.iter_mut().for_each(|d| d.process(&mut dsd));
         matrix.set_volume(-round as f64);
         matrix.set_filters(round % 7 != 0);
+        ears.set_headphones(round % 5 != 0);
         if round == 40 {
             matrix.reset();
             stage.reset();
+            ears.reset();
+            timed.reset();
         }
     }
     let calls = CALLS.with(|c| c.get()) - before;

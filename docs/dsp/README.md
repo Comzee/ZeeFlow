@@ -6,7 +6,7 @@ The music passes the parts in this order:
 
 ```mermaid
 flowchart TB
-    F[file] --> C[correction at<br>the file's rate] --> U[filter<br>to a higher rate] --> V[volume] --> T[your correction] --> L[limiter] --> D{output}
+    F[file] --> C[correction at<br>the file's rate] --> U[filter<br>to a higher rate] --> V[volume,<br>loudness] --> T[your correction] --> L[limiter] --> D{output}
     D -->|PCM| S[dither or<br>noise shaper] --> Z[target]
     D -->|DSD| M[up to the DSD rate,<br>modulator] --> Z
 ```
@@ -61,6 +61,8 @@ A filter computes the points between the samples and removes the mirror images a
 | [Classic sinc](classic-sinc.md) | seven responses, 1 to 13 ms long, in linear and minimum phase |
 | [Plateau](plateau.md) | a straighter fall: within 0.1 dB to 20.6 kHz and at −295 dB by 22.05. Some follow the recording |
 | [Clear](clear.md) | flat to 21.1 kHz from a CD and closed at 22.05, with 3.4 ms of ringing. Comes with a noise shaper of its own |
+| [Clear, faintest ringing](clear-faint.md) | from a CD flat to 20 kHz and closed at 22.05, ringing 13 to 17 dB fainter than Clear; gentler edges for hi-res files. With a table of who picks which |
+| [Taper](taper.md) | less ringing before a click than after it; flat to 20 kHz from a CD, and one for hi-res files |
 | [Gaussian](gauss.md) | an edge in the shape of the bell curve, ringing of 0.5 to 3 ms, any rate to any other |
 | [Long sinc](long-sinc.md) | from −0.1 to −100 dB within 9 to 141 Hz |
 | [Sinc to the edge](edge-sinc.md) | everything the recording holds: within 0.1 dB to 21.98 kHz from a CD |
@@ -73,7 +75,11 @@ A filter computes the points between the samples and removes the mirror images a
 | Page | What it does |
 | --- | --- |
 | [Level](level.md) | volume without clicks, headroom, and a limiter for the peaks that upsampling makes real |
+| [Peaks moved above hearing](overs.md) | a limiter for loud masters that keeps most of their level: it adds pulses above 20 kHz and turns the music down only for the rest |
+| [Loudness](loudness.md) | keeps bass and treble in balance when the volume is turned down. The price: higher peaks than the volume suggests, never over the highest volume allowed. Off until you say which volume is right |
 | [Tone](tone.md) | equaliser, room and headphone correction, corrections per output rate, channel matrix and mixdown, cross-feed, a test tone. The [text format](tone-setups.md) of a setup; the way there step by step: [correct your headphones or your room](../correction.md) |
+| [Room](room.md) | makes a room correction from sweeps you recorded at 3 to 12 places: bass about as even as very good work by hand, with less of it taken away. Price: all music 1.3 dB quieter on average, and a limiter has to follow. Works while nothing plays |
+| [A stage for headphones](stage.md) | each ear hears both channels as from two loudspeakers, in two ways; a little room; a correction from other people's measurements; the plain sound equally loud beside it |
 
 ## The last step
 
@@ -81,6 +87,10 @@ A filter computes the points between the samples and removes the mirror images a
 | --- | --- |
 | [Dither and noise shaping](dither.md) | rounds to the DAC's 16 to 32 bits: distortion becomes a steady noise, and a shaper moves it above hearing |
 | [Clear, 24th order](clear.md#the-shaper) | a shaper for 705.6 and 768 kHz: −287 dBFS of noise to 20 kHz with 24-bit words, more of it above 150 kHz |
+| [For DACs with 16 to 20 good bits](ladder.md) | two shapers for every rate, with 1 to 9 dB less noise in all than the older ones with the least audible hiss, and less of that hiss at 44.1 and 88.2 kHz; one also keeps quiet music off an R2R ladder's worst step, for 0.13 % of direct current |
+| [... with a hiss that never stops, or a measured step](ladder-steady.md) | another balance of the same; and a correction for an R2R ladder's worst step, for those who can measure it |
+| [The hiss that is hardest to hear](dither-follow.md) | up to 192 kHz, for quiet music played loud: one fixed curve, and one that moves with held music |
+| [Dither that follows the masking](mask-follow.md) | up to 192 kHz: moves some of the hiss under the music that hides it, and stays hidden when a sound stops |
 | [DSD modulators](dsd-compensated.md) | turn music into single bits, and take back the part of the error that repeats |
 | [... that follow the loudness](dsd-follow.md) | a hard-working loop for quiet music, a calmer one for loud: peaks to +3 dBFS, 8 % of a core for stereo at DSD256 |
 | [... that write words](dsd-words.md) | control the number of bit edges, for a DAC that turns DSD straight into voltage |
@@ -91,6 +101,8 @@ A filter computes the points between the samples and removes the mirror images a
 | Page | What it does |
 | --- | --- |
 | [Source care](source-care.md) | looks for faults in a recording, such as folded treble or cut peaks, and repairs them if you ask. Clean-up filters go into `processes` or `source_processes`, `declip` and `edge-repair` into `source_processes`; the scan is not in the host yet |
+| [Rebuild peaks](rebuild-peaks.md) | gives back the peaks that mastering cut or rounded off, also behind an equaliser or MP3. The one we recommend for clipped masters, with the most work and a wait of 1.7 s; an instrument distorted on purpose and alone in the file may be "repaired" too. Stands in `source_processes` |
+| [Adaptive declipping](adaptive-declip.md) | a lighter repair of cut peaks, best at slight, clean cuts. `declip-adaptive-half` makes the music 6 dB quieter for the room it needs; `declip-adaptive` is only for files well under full scale and does nothing for a hard-clipped master at full scale. Stands first in `source_processes` |
 | [From DSD to PCM](from-dsd.md) | thins the bits of DSD out to normal samples, and decides how much of the DSD noise passes. The host does this for DSD inside FLAC, with `dsd-matched` or the filter you name in `dsd_to_pcm`. It does not play DSF and DSDIFF files yet: convert them first |
 | [From DSD to DSD](dsd-to-dsd.md) | volume and a new rate for DSD, or the original bits with quiet starts and stops. The host uses `dsd-dsd-matched` for DSD inside FLAC, or the filter you name in `dsd_to_dsd`; the quiet starts and stops are not in the host yet |
 

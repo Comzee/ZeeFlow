@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-ladder-steady"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Noise shapers for DACs with 16 to 20 good bits: one whose noise never stops, and one that corrects a measured step across zero"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-dither = { path = "../dsp-dither" }
+
+[dev-dependencies]
+rustfft = "6.4"

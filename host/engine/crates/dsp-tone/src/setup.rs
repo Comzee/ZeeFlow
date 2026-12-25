@@ -7,16 +7,21 @@
 //! pipe  0.5*in0 + 0.5*in1  >  lshelf f=80 q=0.7 g=3  >  out0 + out1      # mid
 //! pipe  0.5*in0 - 0.5*in1  >  wav "side.wav"  >  gain -2dB  >  out0 - out1  # side
 //! crossfeed out0 out1 preset=2
+//! stage out0 out1 room=yes
+//! headphone out0 out1 "measured.txt" target="target.txt"
 //! ```
 
 use crate::correction::{Correction, CorrectionPhase, CorrectionSpec, Measured};
 use crate::crossfeed::{self, CrossfeedSpec, PRESETS};
 use crate::delay::SPEED_OF_SOUND;
+use crate::headphone::{self, HeadphoneSpec};
 use crate::ir::Ir;
 use crate::loudness::LoudnessSpec;
 use crate::phase::FirPhase;
 use crate::section::{Curve, Kind, Section, Shape, Width, BUTTERWORTH_Q};
+use crate::stage::StageSpec;
 use crate::testtone::TestTone;
+use crate::timed::{LevelKept, Stage as TimedStage};
 use crate::{eqfile, err, from_db, read_text, unmarked, Error, Result};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -103,6 +108,30 @@ impl Correct {
     }
 }
 
+/// The correction of a headphone from one or more measurements of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Headphone {
+    pub outputs: Vec<usize>,
+    pub measured: Vec<PathBuf>,
+    pub target: Option<PathBuf>,
+    pub spec: HeadphoneSpec,
+    /// What the files held, once [`Setup::with_files`] has read them.
+    pub held: Option<(Vec<Measured>, Option<Measured>)>,
+}
+
+impl Headphone {
+    pub fn load(&self) -> Result<Correction> {
+        let (measured, target) = self.files()?;
+        headphone::estimate(&measured, target.as_ref(), &self.spec)
+    }
+    fn files(&self) -> Result<(Vec<Measured>, Option<Measured>)> {
+        match &self.held {
+            Some(held) => Ok(held.clone()),
+            None => Ok((self.measured.iter().map(|m| Measured::read(m)).collect::<Result<_>>()?, self.target.as_deref().map(Measured::read).transpose()?)),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Setup {
     /// Equalisers as FIR filters; `None` runs them as they are.
@@ -117,6 +146,11 @@ pub struct Setup {
     pub curve: Curve,
     pub pipes: Vec<Pipe>,
     pub crossfeed: Vec<(usize, usize, CrossfeedSpec)>,
+    /// Left and right output, and what each ear gets of them.
+    pub stage: Option<(usize, usize, StageSpec)>,
+    pub headphone: Vec<Headphone>,
+    /// Starts with stage and headphone correction off: the plain sound, equally loud.
+    pub headphones_off: bool,
     pub loudness: Vec<(Vec<usize>, LoudnessSpec)>,
     pub correct: Vec<Correct>,
     pub levels: Vec<(usize, Level)>,
@@ -139,6 +173,26 @@ impl Setup {
         }
     }
 
+    /// Left and right output of the headphone, if the setup has lines for one.
+    // SOURCE: own | one headphone and both its sides, because "on" and "off" are made equally loud for a pair of ears
+    pub fn ears(&self) -> Result<Option<[usize; 2]>> {
+        let mut named: Vec<usize> = self.stage.iter().flat_map(|(l, r, _)| [*l, *r]).collect();
+        let corrected: Vec<usize> = self.headphone.iter().flat_map(|h| h.outputs.iter().copied()).collect();
+        if let Some((_, ch)) = corrected.iter().enumerate().find(|(i, ch)| corrected[..*i].contains(ch)) {
+            return err(format!("out{ch} has two headphone corrections; files of the same headphone go into one line"));
+        }
+        for ch in corrected {
+            if !named.contains(&ch) {
+                named.push(ch);
+            }
+        }
+        match named[..] {
+            [] => Ok(None),
+            [l, r] if l != r => Ok(Some([l, r])),
+            _ => err("`stage` and `headphone` are for one headphone: they must name two outputs, left and right"),
+        }
+    }
+
     pub fn read(path: &Path) -> Result<Setup> {
         Setup::parse(&read_text(path)?, path.parent().unwrap_or(Path::new("."))).or_else(|e| err(format!("{}, {e}", path.display())))
     }
@@ -153,6 +207,9 @@ impl Setup {
         for c in &mut self.correct {
             c.held = Some(c.files()?);
         }
+        for h in &mut self.headphone {
+            h.held = Some(h.files()?);
+        }
         Ok(self)
     }
 
@@ -165,6 +222,7 @@ impl Setup {
         if setup.pipes.len() > MOST_CHANNELS {
             return err(format!("{} pipes; {MOST_CHANNELS} are possible", setup.pipes.len()));
         }
+        setup.ears()?;
         Ok(setup)
     }
 
@@ -233,6 +291,35 @@ impl Setup {
                 self.crossfeed.push((l, r, spec));
                 a.done()
             }
+            "stage" => {
+                let mut a = Args::new(rest);
+                let outs = a.outputs()?;
+                let [l, r] = outs[..] else { return err("a stage needs two outputs, left and right") };
+                let spec = StageSpec { strength: a.value("strength", NONE)?.unwrap_or(1.0), room: a.yes("room")? };
+                spec.check()?;
+                if self.stage.replace((l, r, spec)).is_some() {
+                    return err("there is a stage already");
+                }
+                a.done()
+            }
+            "headphone" => {
+                let mut a = Args::new(rest);
+                let (outputs, d) = (a.outputs()?, HeadphoneSpec::default());
+                let rigs = a.value("rigs", NONE)?.unwrap_or(d.rigs as f64);
+                if !(rigs.fract() == 0.0 && (1.0..=1000.0).contains(&rigs)) {
+                    return err("rigs= is a whole number: how many different measuring heads the files come from");
+                }
+                let spec = HeadphoneSpec { rigs: rigs as usize, most_boost: a.value("boost", DB)?.unwrap_or(d.most_boost) };
+                let target = a.text("target").map(|t| folder.join(t));
+                let mut measured = vec![a.file(folder)?];
+                while !a.plain.is_empty() {
+                    measured.push(a.file(folder)?);
+                }
+                spec.check(measured.len())?;
+                self.headphone.push(Headphone { outputs, measured, target, spec, held: None });
+                a.done()
+            }
+            "headphone-level-kept" => err("this line is a whole setup: no other line beside it, and only the host runs it"),
             "loudness" => {
                 let mut parts = rest.split(|t| t == ">");
                 let mut a = Args::new(parts.next().unwrap_or(&[]));
@@ -289,7 +376,7 @@ impl Setup {
                 self.testtone = Some(tone);
                 a.done()
             }
-            other => err(format!("\"{other}\" is unknown; a line starts with options, pipe, crossfeed, loudness, correct, level or testtone")),
+            other => err(format!("\"{other}\" is unknown; a line starts with options, pipe, crossfeed, stage, headphone, loudness, correct, level or testtone")),
         }
     }
 }
@@ -551,4 +638,28 @@ impl std::fmt::Display for Section {
         }
         if self.keep_phase { f.write_str(" phase=minimum") } else { Ok(()) }
     }
+}
+
+/// A setup that is one `headphone-level-kept` line; `None` for any other. It has its own gain and guard, so no `options` can take them away.
+pub(crate) fn level_kept(path: &Path) -> Result<Option<LevelKept>> {
+    let text = read_text(path)?;
+    let mut lines = unmarked(&text).lines().map(tokens).filter(|t| !matches!(t, Ok(t) if t.is_empty()));
+    let (Some(Ok(line)), None) = (lines.next(), lines.next()) else { return Ok(None) };
+    if line[0] != "headphone-level-kept" {
+        return Ok(None);
+    }
+    let (folder, mut a) = (path.parent().unwrap_or(Path::new(".")), Args::new(&line[1..]));
+    let stage = match a.text("stage").as_deref() {
+        None => TimedStage::Off,
+        Some("timed") => TimedStage::Timed,
+        Some("timed-room") => TimedStage::TimedRoom,
+        Some(other) => return err(format!("stage={other}: timed or timed-room")),
+    };
+    let target = a.text("target").map(|t| folder.join(t));
+    let mut measured = vec![a.file(folder)?];
+    while !a.plain.is_empty() {
+        measured.push(a.file(folder)?);
+    }
+    a.done()?;
+    Ok(Some(LevelKept { measured, target, stage }))
 }

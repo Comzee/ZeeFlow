@@ -44,7 +44,10 @@ impl Keep {
         let file = read.ok().and_then(|_| json::parse(&text).ok());
         for (i, (id, default)) in defaults.iter().enumerate() {
             let Some(entry) = file.clone().and_then(|f| field(f, id.as_str())) else { continue };
-            let part = |name| field(entry.clone(), name).and_then(|v| dsp_choice(v).ok()).unwrap_or_default();
+            let part = |name| -> Choice {
+                let kept = field(entry.clone(), name).and_then(|v| dsp_choice(v).ok()).unwrap_or_default();
+                kept.into_iter().map(|(k, id)| (k, engine.dsp_today(k, id))).collect()
+            };
             let (was, chosen) = (part("default"), part("chosen"));
             let holds = |k: DspKind| default.iter().find(|d| d.0 == k).is_some_and(|d| was.contains(d));
             let wanted: Choice = chosen.into_iter().filter(|c| holds(c.0) && !default.contains(c)).collect();

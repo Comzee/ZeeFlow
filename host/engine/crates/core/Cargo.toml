@@ -21,10 +21,16 @@ engine-loader = { path = "../loader" }
 engine-sender = { path = "../sender" }
 
 [dev-dependencies]
+# The shaper that adds a constant to the music, and must let it go before the words end.
+dsp-ladder = { path = "../dsp-ladder" }
 # The limiter that sees both channels, in its place before the quantiser and the modulator.
 dsp-level = { path = "../dsp-level" }
+# The volume that bass and treble follow.
+dsp-loudness = { path = "../dsp-loudness" }
 # The end of a DSD stream, with the modulator that is recommended.
 dsp-dsd-compensated = { path = "../dsp-dsd-compensated" }
+# The process with the longest look ahead.
+dsp-rebuild-peaks = { path = "../dsp-rebuild-peaks" }
 
 [features]
 # Development only: log what the worker does to stderr. Without it the crate writes nothing.

@@ -8,8 +8,8 @@
 use crate::chain::{CHANNELS, Music};
 use crate::{HIGHEST_RATE_HZ, NONE, OutputConfig};
 use crate::speed::{DSD_STEP, Speeds, Stage, multiple};
-use dsp_api::registry::{MakeDsdStep, MakeFilter, MakeModulator, MakeLinkedProcess, MakeProcess, MakeQuantiser, Offers, Setup};
-use dsp_api::{About, Group, Kind, Process, Registry, Resampler};
+use dsp_api::registry::{MakeDsdStep, MakeFilter, MakeModulator, MakeLinkedProcess, MakeProcess, MakeQuantiser, MakeVolumeStage, Offers, Setup};
+use dsp_api::{About, Group, Kind, Process, Registry, Resampler, VolumeStage};
 use dsp_dsd_to_dsd::{Width, convert, filters::NoiseFilter};
 use dsp_from_dsd::{DsdToPcm, PRESETS, Preset};
 use engine_control::engine::{Cost, DspKind, DspOption, EngineError, Id};
@@ -54,6 +54,34 @@ const RULES: [(&str, Rule, &str, &str); 4] = [
     ("all-48k", Rule::All(48_000), "Always 48 kHz times", "One rate for all music, such as 768 kHz: the DAC never switches between tracks. Needs a filter for any ratio; music it cannot bring to that rate is refused."),
 ];
 
+/// The volume at which the music sounds as it should, if the listener has said: from there down bass and treble follow the volume.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Loudness(Option<f32>);
+
+/// The volume set now, as an id to choose.
+const HERE: &str = "here";
+const FROM: &str = "from-";
+/// The lowest volume an output can have.
+const LOWEST_DB: f32 = -120.0;
+
+impl Loudness {
+    /// `here` needs the volume of the output, which only the one in use has.
+    fn of(id: Id, volume_db: Option<f32>) -> Option<Loudness> {
+        match id.as_str() {
+            NONE => Some(Loudness(None)),
+            HERE => volume_db.map(|v| Loudness(Some(v))),
+            other => other.strip_prefix(FROM)?.parse::<f32>().ok().map(|down| -down).filter(|v| (LOWEST_DB..=0.0).contains(v)).map(|v| Loudness(Some(v))),
+        }
+    }
+    fn id(self) -> Id {
+        let name = self.0.map_or(NONE.into(), |v| format!("{FROM}{}", v.abs()));
+        Id::new(&name).expect("letters, a number")
+    }
+    pub fn reference_db(self) -> Option<f64> {
+        self.0.map(f64::from)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Choice {
     pub filter_1x: Id,
@@ -63,6 +91,24 @@ pub(crate) struct Choice {
     pub modulator: Id,
     pub format: Id,
     pub rate: Id,
+    pub loudness: Loudness,
+}
+
+/// Dithers that a better part of another name has replaced. The old name goes on working in a config and in a saved choice: it means the new part,
+/// and stands in no list. Only where the program has the new part.
+const REPLACED: [(&str, &str); 2] = [("round", "rounding"), ("tpdf", "triangular")];
+
+/// Parts that the program has only with a setting of their own, and what to say without it.
+const NEEDS: [(&str, &str); 1] = [("ladder-measured", "\"ladder-measured\" needs the steps measured at this DAC, as [ladder] measured = [bits, left, right] in the host's settings: docs/dsp/ladder-steady.md")];
+
+/// The option that `id` stands for today.
+pub(crate) fn today(registry: &Registry, kind: DspKind, id: Id) -> Id {
+    if kind == DspKind::Shaper { Id::new(dither_today(registry, id.as_str())).unwrap_or(id) } else { id }
+}
+
+/// The dither that `name` stands for today.
+pub(crate) fn dither_today<'a>(registry: &Registry, name: &'a str) -> &'a str {
+    REPLACED.iter().find(|x| x.0 == name && registry.has(Kind::Quantiser, x.1)).map_or(name, |x| x.1)
 }
 
 impl Choice {
@@ -79,7 +125,7 @@ impl Choice {
         if !RULES.iter().any(|r| r.0 == rate) {
             return Err(format!("the rate \"{rate}\" is not one of {}", RULES.map(|r| r.0).join(", ")));
         }
-        Ok(Choice { filter_1x: id(&o.filter)?, filter_hires: id(&o.filter_hires)?, shaper: id(&o.dither)?, modulator: id(modulator)?, format: id(format)?, rate: id(rate)? })
+        Ok(Choice { filter_1x: id(&o.filter)?, filter_hires: id(&o.filter_hires)?, shaper: id(&o.dither)?, modulator: id(modulator)?, format: id(format)?, rate: id(rate)?, loudness: Loudness::default() })
     }
 
     fn filter(&self, source_hz: u32) -> Id {
@@ -159,7 +205,7 @@ impl Choice {
         families.iter().find(|base| **base == wish).or(families.first()).map(|base| n * base)
     }
 
-    pub fn list(&self, o: &OutputConfig) -> Vec<(DspKind, Id)> {
+    fn list(&self, o: &OutputConfig) -> Vec<(DspKind, Id)> {
         let mut all = vec![(DspKind::Filter1x, self.filter_1x), (DspKind::FilterHires, self.filter_hires), (DspKind::Shaper, self.shaper)];
         if o.dsd.is_some() {
             all.push((DspKind::Modulator, self.modulator));
@@ -170,7 +216,7 @@ impl Choice {
     }
 
     /// This choice with one kind changed. The id is looked up where it is used, by [`Parts::new`].
-    fn set(&mut self, kind: DspKind, id: Id) {
+    fn set(&mut self, kind: DspKind, id: Id, volume_db: Option<f32>) {
         match kind {
             DspKind::Filter1x => self.filter_1x = id,
             DspKind::FilterHires => self.filter_hires = id,
@@ -178,6 +224,7 @@ impl Choice {
             DspKind::Format => self.format = id,
             DspKind::Modulator => self.modulator = id,
             DspKind::Rate => self.rate = id,
+            DspKind::Loudness => self.loudness = Loudness::of(id, volume_db).unwrap_or(self.loudness),
         }
     }
 }
@@ -286,11 +333,27 @@ pub(crate) struct Parts {
     /// `None`: PCM goes out, whatever comes. Otherwise ask [`Parts::dsd_for`].
     dsd: Option<Dsd>,
     from_dsd: FromDsd,
+    /// What the volume is made of when bass and treble follow it.
+    volume_stage: Option<MakeVolumeStage>,
 }
 
 impl Parts {
+    /// What is chosen, by kind. Loudness is one only in a program that has it.
+    pub fn chosen(&self) -> Vec<(DspKind, Id)> {
+        let mut all = self.choice.list(&self.output);
+        all.extend(self.volume_stage.as_ref().map(|_| (DspKind::Loudness, self.choice.loudness.id())));
+        all
+    }
+
+    /// One for each lane, or none: then the volume is the plain gain. Music that passes untouched has no volume.
+    pub fn volume_stages(&self, rate_hz: u32, music: Music) -> Vec<Box<dyn VolumeStage>> {
+        let make = self.volume_stage.as_ref().filter(|_| !self.is_direct(music));
+        make.and_then(|m| m(&Setup { rate_hz, bits: self.output.bits, channels: CHANNELS })).filter(|s| s.len() == CHANNELS).unwrap_or_default()
+    }
+
     /// Looks the names up, and checks that every rate of music this output takes gets through. `Err` is for people.
-    pub fn new(registry: &Registry, o: &OutputConfig, choice: Choice) -> Result<Parts, String> {
+    pub fn new(registry: &Registry, o: &OutputConfig, mut choice: Choice) -> Result<Parts, String> {
+        choice.shaper = today(registry, DspKind::Shaper, choice.shaper);
         let filter = |name: Id, kind: DspKind| {
             if name.as_str() == NONE {
                 return Ok(None);
@@ -341,6 +404,7 @@ impl Parts {
                 None => None,
             },
             from_dsd: FromDsd::of(o)?,
+            volume_stage: registry.volume_stage(),
             choice,
         };
         let some = SUPPORTED_RATES.into_iter().any(|hz| parts.rate_for(Music::pcm(hz)).is_ok());
@@ -408,7 +472,7 @@ impl Parts {
         self.dsd_for(music).filter(|_| !self.is_direct(music)).map(|d| d.modulator.0)
     }
 
-    /// Whether this music sounds the same with both.
+    /// Whether this music sounds the same with both, but for the volume and what follows it: that needs no other chain.
     pub fn same_for(&self, other: &Parts, music: Music) -> bool {
         let filter = |p: &Parts| (!p.stays_dsd(music)).then(|| p.choice.filter(music.hz));
         let of = |p: &Parts| (filter(p), p.stream_for(music), if p.dsd_for(music).is_some() { None } else { Some(p.choice.shaper) });
@@ -556,16 +620,23 @@ fn filter_stage(source_hz: u32, rate_hz: u32) -> Stage {
     }
 }
 
-/// The parts for `now` with the changes `choose`, all of them or none.
-pub(crate) fn change(registry: &Registry, host: &Host, o: &OutputConfig, now: &Choice, choose: &[(DspKind, Id)]) -> Result<Parts, EngineError> {
+/// The parts for `now` with the changes `choose`, all of them or none. `volume_db`: of this output, if it is the one in use.
+pub(crate) fn change(registry: &Registry, host: &Host, o: &OutputConfig, now: &Choice, volume_db: Option<f32>, choose: &[(DspKind, Id)]) -> Result<Parts, EngineError> {
     let mut choice = now.clone();
-    let options = options(registry, host, o, now);
+    let options = options(registry, host, o, now, volume_db);
     for (kind, id) in choose {
+        // Any volume can be the one that is right, so not each has its line in the list.
+        if *kind == DspKind::Loudness && registry.volume_stage().is_some() && id.as_str() != HERE && Loudness::of(*id, volume_db).is_some() {
+            choice.set(*kind, *id, volume_db);
+            continue;
+        }
+        let id = &today(registry, *kind, *id);
         let known = options.iter().filter(|(k, _)| k == kind).flat_map(|(_, l)| l).find(|x| x.id == *id);
-        if let Some(why) = &known.ok_or(EngineError::NoSuchOption(*kind))?.refused {
+        let missing = || NEEDS.iter().find(|n| n.0 == id.as_str()).map_or(EngineError::NoSuchOption(*kind), |n| EngineError::OptionRefused(n.1.into()));
+        if let Some(why) = &known.ok_or_else(missing)?.refused {
             return Err(EngineError::OptionRefused(why.clone()));
         }
-        choice.set(*kind, *id);
+        choice.set(*kind, *id, volume_db);
     }
     let parts = Parts::new(registry, o, choice).map_err(EngineError::OptionRefused)?;
     match host.too_slow(host.load_of(&parts)) {
@@ -575,7 +646,7 @@ pub(crate) fn change(registry: &Registry, host: &Host, o: &OutputConfig, now: &C
 }
 
 /// Everything there is to choose for an output: by group, in each the recommended ones first.
-pub(crate) fn options(registry: &Registry, host: &Host, o: &OutputConfig, now: &Choice) -> Vec<(DspKind, Vec<DspOption>)> {
+pub(crate) fn options(registry: &Registry, host: &Host, o: &OutputConfig, now: &Choice, volume_db: Option<f32>) -> Vec<(DspKind, Vec<DspOption>)> {
     let max_hz = o.max_rate_hz;
     let sources = || SUPPORTED_RATES.into_iter();
 
@@ -645,7 +716,7 @@ pub(crate) fn options(registry: &Registry, host: &Host, o: &OutputConfig, now: &
     };
 
     let names = registry.names(Kind::Quantiser);
-    let shapers = names.iter().filter_map(|n| {
+    let shapers = names.iter().filter(|n| dither_today(registry, n) == *n).filter_map(|n| {
         let (about, make) = (registry.about(Kind::Quantiser, n), registry.quantiser(n).ok()?);
         let works = |hz: u32| match about.and_then(|a| a.offers.as_ref()) {
             Some(offers) => offers(hz, hz),
@@ -712,5 +783,19 @@ pub(crate) fn options(registry: &Registry, host: &Host, o: &OutputConfig, now: &
     });
     all.push((DspKind::Rate, rules.collect()));
     all.push((DspKind::Format, formats));
+    if registry.volume_stage().is_some() {
+        let mut list = Vec::from_iter(none("Off", "The volume changes the level and nothing else. Turned down far, music sounds thin."));
+        let right = About::new(
+            "This volume is right",
+            "Turn the music up until it sounds as loud as it should, then choose this. Turned down from there, it keeps its bass and treble. The price: peaks are higher than the volume suggests (turned down by 40 dB, a deep bass tone of 30 Hz by 17 dB), but never over the highest volume allowed.",
+            dsp_api::Cost::Low,
+        );
+        list.extend(entry(HERE, Some(&right), Vec::new(), volume_db.is_none().then(|| "only for the output in use: its volume is what counts".into())));
+        if let Some(v) = now.loudness.0 {
+            let since = About::new(&format!("Right at {v} dB"), "Below this volume, bass and treble are kept. Peaks are higher than the volume suggests, but never over the highest volume allowed.", dsp_api::Cost::Low);
+            list.extend(entry(now.loudness.id().as_str(), Some(&since), Vec::new(), None));
+        }
+        all.push((DspKind::Loudness, list));
+    }
     all
 }

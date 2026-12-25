@@ -15,6 +15,8 @@ these alone; better or stranger ones can stand beside them ([how](../dsp-api/REA
 | dither `shaped` | `tpdf` with most of the hiss moved above 20 kHz. From 176.4 kHz up | same |
 | modulator `simple-2` | makes DSD, second order. Quiet from DSD256 up | [`dsd.rs`](src/dsd.rs) |
 
+In the whole host `round` and `tpdf` are not in the player's list: [`rounding` and `triangular`](../../../../docs/dsp/dither.md) do the same in less time, and the old names in a config or a saved choice mean those.
+
 `gain.rs` is the volume with its ramp, `convolve.rs` the filter's engine by FFT, `fft.rs` the FFT.
 
 ## Which to take
