@@ -590,3 +590,114 @@ fn a_target_that_preloads_does_what_the_host_says() {
     let said = rig.target_said();
     assert_eq!(said.matches("played to the end").count(), 2, "{said}");
 }
+
+/// A blind test as a player runs it: both versions made beside the music, a check left out, rounds to the end. What reached the target in the last ten seconds
+/// is the one passage over and over, either as A or 0.5 dB softer as B, without a gap; the host's answers say which of them X was only when it is over.
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn a_blind_test_reaches_the_target_without_a_gap_and_opens_its_order_at_the_end() {
+    let output = "max_rate_hz = 96000\nbits = 24\nfilter = \"deep-linear\"\ndither = \"triangular\"\nprocesses = [\"limiter-patient\"]\nvolume_start_db = -20";
+    let mut rig = Rig::new("blind", output, &[]);
+    rig.start(&[&tones(44_100, 44_100 * 20).bytes]);
+    let session = rig.session.clone();
+    let mut count = 0;
+    let mut tell = |rig: &mut Rig, method: &str, body: &str| {
+        count += 1;
+        rig.ask(method, "/v1/listening-test", &format!("{{\"session_id\": \"{session}\", \"command_id\": \"c-blind-{count:04}\", {body}}}"))
+    };
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while field(&rig.ask("GET", "/v1/status", ""), "output_rate_hz") != "88200" {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    tell(&mut rig, "PUT", "\"b\": {\"volume_db\": -0.5}, \"passage\": {\"from_s\": 2, \"to_s\": 4}");
+    let ready = loop {
+        let s = rig.ask("GET", "/v1/listening-test", "");
+        assert!(field(&s, "stage") != "\"failed\"" && Instant::now() < deadline, "{s}");
+        if field(&s, "stage") == "\"ready\"" {
+            break s;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(field(&ready, "same"), "false");
+    let begun = tell(&mut rig, "POST", "\"do\": \"begin\", \"task\": \"abx\", \"rounds\": 16");
+    let seal = field(&begun, "seal");
+    tell(&mut rig, "POST", "\"do\": \"skip_check\"");
+    let over = loop {
+        assert!(Instant::now() < deadline);
+        for button in ["a", "b", "x"] {
+            let s = tell(&mut rig, "POST", &format!("\"do\": \"listen\", \"button\": \"{button}\""));
+            assert!(field(&s, "result") == "null" && field(&s, "playing") == "true", "{s}");
+            // Only what has been heard counts: until then what was made before it still goes out.
+            while field(&rig.ask("GET", "/v1/listening-test", ""), "heard") != "true" {
+                assert!(Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        let s = tell(&mut rig, "POST", "\"do\": \"answer\", \"button\": \"b\"");
+        if field(&s, "stage") == "\"over\"" {
+            break s;
+        }
+    };
+    // Whoever has the key can check the seal that was shown before the first round.
+    let key = over.split("\"key\":\"").nth(1).unwrap().split('"').next().unwrap();
+    assert_eq!(format!("\"{}\"", engine_blind::sha256_hex(key.as_bytes())), seal);
+    let status = rig.ask("GET", "/v1/status", "");
+    assert_eq!((field(&status, "underruns"), field(&status, "last_error")), ("0".into(), "null".into()), "{status}");
+    // The test was a stream of its own: the last one, if everything stops here. Closing it would begin another with the music in a pause.
+    rig.ask("POST", "/v1/stop", &format!("{{\"session_id\": \"{session}\", \"command_id\": \"c-blind-stop\"}}"));
+    let got = loop {
+        match rig.written() {
+            Some((88_200, got)) => break got,
+            other => assert!(Instant::now() < deadline, "the stream of the test did not end: {:?}", other.map(|o| o.0)),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    // Left is a tone of 1 kHz at -26 dBFS, in B 0.5 dB softer: in each window of 50 ms of the test, away from the silences, one of these two, or between them during a switch.
+    let window = 4410;
+    let size = |w: &[i32]| (w.iter().step_by(2).map(|x| (*x as f64 / 2f64.powi(31)).powi(2)).sum::<f64>() / (w.len() / 2) as f64 * 2.0).sqrt();
+    let levels: Vec<f64> = got.chunks_exact(2 * window).map(|w| 20.0 * size(w).max(1e-9).log10()).collect();
+    let near = |db: f64| levels.iter().filter(|l| (**l - db).abs() < 0.02).count();
+    println!("{} s; windows at A's level {}, at B's {}", got.len() / 2 / 88_200, near(-26.02), near(-26.52));
+    assert!(near(-26.02) > 20 && near(-26.52) > 20 && levels.iter().all(|l| *l < -26.0), "{levels:?}");
+    let said = rig.target_said();
+    assert!(!said.contains("underrun") || said.lines().filter(|l| l.contains("underruns=")).all(|l| l.contains("underruns=0")), "{said}");
+}
+
+/// The whole way with changes in what waits: level, mute, pause, resume, a seek and the next track over the control API. A constant shows every step there is.
+#[test]
+#[ignore = "needs the real sender: see the head of the file"]
+fn changes_in_what_waits_arrive_as_one_stream_without_a_step() {
+    let rate = 44_100;
+    let constant = |frames: usize, value: i32| encode_samples(&Spec::new(rate as u32, 24, 2, frames), vec![value; 2 * frames], Lies::default());
+    let (a, b) = (constant(20 * rate, 4_194_304), constant(2 * rate, 2_097_152));
+    let mut rig = Rig::new("in-buffer", &format!("{DSP_OFF}\nchanges = \"in-buffer\"\nsoft_edges = true"), &["--once"]);
+    rig.start(&[&a.bytes, &b.bytes]);
+    let wait = |ms: u64| std::thread::sleep(Duration::from_millis(ms));
+    wait(700);
+    let session = rig.session.clone();
+    let mut number = 1;
+    let mut ask = |rig: &mut Rig, method: &str, path: &str, more: &str| {
+        number += 1;
+        rig.ask(method, path, &format!("{{\"session_id\": \"{session}\", \"command_id\": \"c-{number:04}-test\"{more}}}"));
+    };
+    for (from, to) in [(0, -20), (-20, -60), (-60, -3), (-3, 0)] {
+        ask(&mut rig, "PUT", "/v1/outputs/dac/volume", &format!(", \"level_db\": {to}, \"from_db\": {from}, \"allow_large_step\": true"));
+        wait(300);
+    }
+    for what in ["\"pause\"", "\"play\", \"item_id\": \"e0\"", "\"seek\", \"item_id\": \"e0\", \"position_s\": 12.0", "\"play\", \"item_id\": \"e1\""] {
+        ask(&mut rig, "POST", "/v1/transport", &format!(", \"action\": {what}"));
+        wait(400);
+    }
+    let got: Vec<f64> = rig.finish().iter().step_by(2).map(|w| *w as f64 / 2f64.powi(31)).collect();
+    // Every way takes 60 ms or longer, also the first and the last: no two samples are further apart than its steepest place.
+    let steepest = [&[0.0], &got[..], &[0.0]].concat().windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f64::max);
+    println!("the steepest step: {steepest:e} of full scale");
+    assert!(steepest < 0.5 * 2.2 / (0.06 * rate as f64), "{steepest}");
+    assert!(got.iter().all(|x| (0.0..=0.5).contains(x)));
+    assert!(got.iter().filter(|x| **x == 0.0).count() > rate / 5, "the pause");
+    // The second track to its last sample, and the way out behind it.
+    let end = got.len() - 3528;
+    assert_eq!(got[end - rate..end], vec![0.25; rate]);
+    assert!(got[end] < 0.25);
+}

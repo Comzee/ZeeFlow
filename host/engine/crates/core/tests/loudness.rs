@@ -4,7 +4,7 @@
 mod support;
 
 use engine_control::engine::*;
-use engine_core::OutputConfig;
+use engine_core::{Changes, OutputConfig};
 use support::flac::{Lies, Spec, encode_samples};
 use support::*;
 
@@ -69,14 +69,16 @@ fn sine(hz: f64, rate: u32) -> impl Fn(usize) -> f64 {
     move |i| (std::f64::consts::TAU * hz * i as f64 / rate as f64).sin()
 }
 
-/// Volume, loudness, seek, pause, tracks and rates by chance, with music at full scale all the time: every word stays under the ceiling.
+/// Volume, loudness, seek, pause, tracks and rates by chance, with music at full scale all the time, and both ways to make a change: every word stays
+/// under the ceiling.
 #[test]
 fn nothing_asked_of_the_engine_makes_it_louder_than_the_ceiling() {
     let max = -12.0f32;
     std::thread::scope(|scope| {
-        for seed in 1..=4u64 {
+        for seed in 1..=8u64 {
             scope.spawn(move || {
                 let mut b = bench(true, limits(max, -30.0), |o| o.quick_pause = seed % 2 == 0);
+                b.engine.set_changes(PLAIN, if seed > 4 { Changes::InBuffer } else { Changes::BehindBuffer });
                 // A square wave in the bass, one with a treble sign that turns with it, and full-scale noise at another rate.
                 serve(&b, "a", 44_100, 5.0, |i| if i % 1470 < 735 { 1.0 } else { -1.0 });
                 serve(&b, "b", 44_100, 3.0, |i| if (i / 700 + i / 3) % 2 == 0 { 1.0 } else { -1.0 });
@@ -176,6 +178,45 @@ fn this_volume_is_right() {
     let off = listen(&b);
     assert!((off[0] + 30.5).abs() < 0.01 && (off[1] + 30.5).abs() < 0.01, "{off:?}");
     assert_eq!(streams_started(&b), 1);
+}
+
+/// With changes in the buffer bass and treble are at the new level when the change is over, as if the music had been played there all along; so also when
+/// the choice itself comes or goes. The way there has no corner.
+#[test]
+fn in_the_buffer_bass_and_treble_go_along() {
+    let run = |steps: &[(&str, f32)]| {
+        let mut b = bench(true, limits(0.0, -30.0), |_| {});
+        b.engine.set_changes(PLAIN, Changes::InBuffer);
+        serve(&b, "a", 48_000, 6.0, |i| 0.3 * sine(40.0, 48_000)(i) + 0.03 * sine(1000.0, 48_000)(i));
+        let mut at = Vec::new();
+        for (i, (choice, db)) in steps.iter().enumerate() {
+            at.push(if i == 0 { 0 } else { b.sent(1).len() });
+            choose(&mut b, choice).unwrap();
+            volume(&mut b, 0.0, *db);
+            if i == 0 {
+                b.play(&["a"]);
+            }
+            b.settle();
+            b.advance(1.0);
+        }
+        (b.sent(1), at)
+    };
+    let steps = [("from-0", -10.0), ("from-0", -30.0), ("none", -30.0), ("from-0", -30.0), ("from-0", -20.0)];
+    let (got, at) = run(&steps);
+    let corner = |x: &[i32]| x.chunks_exact(2).map(|f| f[0] as f64).collect::<Vec<_>>().windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).abs()).fold(0.0, f64::max);
+    let mut before = 0.0;
+    for (i, step) in steps.iter().enumerate() {
+        let (from, to) = (at[i], at.get(i + 1).copied().unwrap_or(got.len()));
+        let alone = &run(&[*step; 5]).0;
+        let near = 1e-5 * peak(&alone[from..to]) * 2f64.powi(31);
+        let off = (from..to).rev().find(|k| (got[*k] as f64 - alone[*k] as f64).abs() > near).map_or(0, |k| k + 1 - from);
+        // Until the target asks again, and 90 ms.
+        assert!(i == 0 || off > 0 && off < 2 * 48 * 200, "{step:?}: {} ms", off / 96);
+        let own = corner(&alone[from + 9600..to]);
+        assert!(i == 0 || corner(&got[from - 4..to]) < 1.1 * own.max(before), "{step:?}: a corner");
+        before = own;
+    }
+    assert_eq!(got.len(), at[4] + 2 * 48_000);
 }
 
 fn streams_started(b: &Bench) -> usize {

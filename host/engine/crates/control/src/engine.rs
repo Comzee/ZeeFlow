@@ -260,6 +260,86 @@ pub struct Status {
     pub last_error: Option<PlayError>,
 }
 
+/// Two versions to compare: A is what plays now, B the same with these changes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Compare {
+    pub choose: Vec<(DspKind, Id)>,
+    /// Processes B does without, by name. Never a limiter.
+    pub leave_out: Vec<String>,
+    /// B has this limiter in the place of its own.
+    pub limiter: Option<String>,
+    /// B is softer by this much, after both were made equally loud: 0 or below.
+    pub volume_db: f32,
+    /// Seconds in the track. `None`: the engine looks for the passage in which the two differ most.
+    pub passage: Option<(f64, f64)>,
+    /// How long the passage is to be that it looks for.
+    pub length_s: f64,
+    /// `level`, `low-pass` or `noise`. `None`: the kind that is most like the difference.
+    pub check: Option<String>,
+    /// How loud the loudest seconds of the track reach the ear, in dB SPL.
+    pub loud_spl: f64,
+}
+
+/// Processes of the active output: name, and what to call it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListeningParts {
+    pub leave_out: Vec<(String, String)>,
+    pub limiters: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum ListeningStage {
+    #[default]
+    None,
+    /// How far, 0 to 1, and with what.
+    Preparing(f64, &'static str),
+    Ready,
+    Playing,
+    /// Something else was played, and the versions were let go of. [`Engine::listening_play`] makes the same ones again.
+    LetGo,
+    /// Why there can be no test, for people.
+    Failed(String),
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Listening {
+    pub stage: ListeningStage,
+    pub report: Option<std::sync::Arc<ListeningReport>>,
+}
+
+/// What one view of the hearing model found: dB against the threshold, where in the spectrum, and where in the track. `None`: no difference at all.
+pub type ListeningSpot = Option<(f64, f64, f64)>;
+
+/// What was found out before the test. None of it depends on what is hidden.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ListeningReport {
+    /// What A was made with.
+    pub a: Vec<(DspKind, Id)>,
+    pub from_s: f64,
+    pub to_s: f64,
+    /// The share of the track that was looked at, and other places worth a try with their dB. `None`: the listener chose the passage.
+    pub looked_at: Option<f64>,
+    pub others: Vec<(f64, f64)>,
+    /// Both versions are the same, bit for bit.
+    pub same: bool,
+    pub noise: ListeningSpot,
+    pub burst: ListeningSpot,
+    pub level: ListeningSpot,
+    /// The worst of the three in the music alone, without the short silence before it begins again: there a noise floor is heard that music hides.
+    pub music_db: Option<f64>,
+    /// What A and B were turned down by to be equally loud, and what is left of the difference: by the hearing model, and by ITU-R BS.1770.
+    pub down_db: [f64; 2],
+    pub left_db: f64,
+    pub left_lu: Option<f64>,
+    /// How much later than A B came, and was brought forward.
+    pub late_us: f64,
+    /// Each switch goes through 40 ms of silence.
+    pub dips: bool,
+    /// The check: kind, size (dB, Hz or bits), and dB over the threshold by the model.
+    pub steps: Vec<(String, f64, f64)>,
+    pub loud_spl: f64,
+}
+
 /// What the engine can do, for `GET /v1/info`. Fixed for the life of the engine.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Capabilities {
@@ -479,6 +559,39 @@ pub trait Engine: Send {
         let _ = (output, when);
         Err(choose.first().map_or(EngineError::Busy("nothing to choose"), |(k, _)| EngineError::NoSuchOption(*k)))
     }
+
+    // The blind listening test (docs/dsp/listening-test.md). An engine without it keeps these as they are. The engine makes and plays the versions; who
+    // hears which of them, and when, is the business of [`crate::trial`], and the engine tells nobody.
+
+    /// What B may differ in beside the options.
+    fn listening_parts(&self) -> ListeningParts {
+        ListeningParts::default()
+    }
+    /// Begins to make both versions, in the background; the music goes on. What was prepared before is given up.
+    fn listening_prepare(&mut self, ask: Compare) -> Result<(), EngineError> {
+        let _ = ask;
+        Err(EngineError::OutOfReach("this host has no listening test"))
+    }
+    fn listening(&self) -> Listening {
+        Listening::default()
+    }
+    /// Plays the passage over and over, from the first sample in this version ([`listening_sound`](Engine::listening_sound)). Every other start, and a
+    /// stop, ends that. Versions that were let go of are made again first, to the same words: then this is refused, and works once they are `Ready`.
+    fn listening_play(&mut self, version: usize) -> Result<(), EngineError> {
+        let _ = version;
+        Err(EngineError::OutOfReach("no listening test is prepared"))
+    }
+    /// Which version is heard from now on, also while the play is still loading or is paused: 0 is A, 1 is B, 2 and up the steps of the check. It costs the same time for each, also for the one that plays.
+    fn listening_sound(&mut self, version: usize) -> Result<(), EngineError> {
+        let _ = version;
+        Err(EngineError::OutOfReach("no listening test runs"))
+    }
+    /// The version asked for last has played: a switch to it is over, and some of it has been heard. It takes the same time for each.
+    fn listening_heard(&self) -> bool {
+        false
+    }
+    /// Lets go of the versions. If they play, the music stands at the passage, paused.
+    fn listening_end(&mut self) {}
 
     // The three steps of `activate`, which is their only caller.
 

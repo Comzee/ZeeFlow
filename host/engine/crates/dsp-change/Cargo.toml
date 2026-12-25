@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-change"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Changes without a sound of their own: the curve, how long it must be for the music at hand, and the seam in a stream of bits"
+publish = false

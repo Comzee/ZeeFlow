@@ -70,7 +70,7 @@ effect at the DAC's output has been measured (above). For a separate small targe
 
 ## Testing it yourself
 
-A comparison in random order, with the levels matched:
+Two settings of our host you compare in the player, which does all of this by itself: [the blind listening test](../dsp/listening-test.md). For everything else, a comparison in random order, with the levels matched:
 
 1. Change one thing only.
 2. Match levels within 0.1 dB, with a tone and a meter, not by ear. If the bits are identical, the level already is.

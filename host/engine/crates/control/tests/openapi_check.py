@@ -137,6 +137,23 @@ def main(binary):
         call("PUT", "/outputs/speakers/dsp", cmd(s, choose={"shaper": "no-such"}), 404, "no_such_option")
         call("PUT", "/outputs/speakers/dsp", cmd(s, choose={"filter": "kaiser"}), 422, "unknown_field", valid=False)
         call("PUT", "/outputs/speakers/dsp", cmd(s, choose={}), 422, "invalid", valid=False)
+        call("PUT", "/listening-test", cmd(s, b={}), 409, "out_of_reach")
+        call("POST", "/transport", cmd(s, action="play", item_id="b"))
+        assert call("GET", "/listening-test")["stage"] == "none"
+        call("PUT", "/listening-test", cmd(s, b={"choose": {"shaper": "tpdf"}, "leave_out": ["room"], "limiter": "limiter-quick", "volume_db": -0.5}, length_s=5, check="noise", loud_db_spl=90))
+        call("PUT", "/listening-test", cmd(s, b={"volume_db": 3}), 422, "invalid", valid=False)
+        while call("GET", "/listening-test")["stage"] == "preparing":
+            time.sleep(0.1)
+        call("POST", "/listening-test", cmd(s, do="begin", task="abx"), 422, "invalid", valid=False)
+        call("POST", "/listening-test", cmd(s, do="listen", button="x"), 409, "no_test")
+        call("POST", "/listening-test", cmd(s, do="begin", task="abx", rounds=16))
+        call("POST", "/listening-test", cmd(s, do="skip_check"))
+        while call("GET", "/listening-test")["stage"] != "over":
+            assert call("POST", "/listening-test", cmd(s, do="listen", button="x"))["result"] is None
+            call("POST", "/listening-test", cmd(s, do="answer", button="a"))
+        call("POST", "/listening-test", cmd(s, do="begin", task="preference", rounds=25))
+        call("POST", "/listening-test", cmd(s, do="give_up"))
+        call("POST", "/listening-test", cmd(s, do="close"))
         call("PUT", "/active-output", cmd(s, output_id="headphones"))
         call("POST", "/stop")
         call("POST", "/transport", cmd("s-0123456789abcdef", action="play"), 409, "superseded")

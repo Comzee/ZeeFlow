@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "engine-blind"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A blind listening test for one person: the hidden order, the rounds, when it ends, and what the answers show"
+publish = false
+
+[dependencies]

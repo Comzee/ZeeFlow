@@ -37,6 +37,7 @@ from zeeflow_player import (
     routes_artist,
     routes_discover,
     routes_library,
+    routes_listening,
     routes_local,
     routes_player,
     routes_search,
@@ -274,6 +275,7 @@ def create_app() -> FastAPI:
     for module in (
         routes_search,
         routes_player,
+        routes_listening,
         routes_library,
         routes_discover,
         routes_artist,

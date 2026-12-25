@@ -98,7 +98,13 @@ fn main() {
         two_threads: place.dsp.len() != 1,
         buffer_ms: s.buffer_ms,
     };
-    let engine = CoreEngine::new(config, sender).unwrap_or_else(|e| die(7, e));
+    let mut engine = CoreEngine::new(config, sender).unwrap_or_else(|e| die(7, e));
+    engine.set_spare(place::be_nice);
+    for (i, o) in s.outputs.iter().enumerate() {
+        let output = engine_control::engine::Output(i as u8);
+        engine.set_changes(output, o.changes);
+        engine.set_soft_edges(output, o.soft_edges);
+    }
     place::place_dsp(&place.dsp).unwrap_or_else(|e| die(4, e));
 
     let outputs = s

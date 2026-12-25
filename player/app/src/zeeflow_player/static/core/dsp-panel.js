@@ -129,8 +129,10 @@ export function kindHtml(k, picked, open) {
     </details>`;
 }
 
-/** toast(text): the shell's toast. Returns { open(output), status(s) }. */
-export function initDspPanel({ toast }) {
+/** toast(text): the shell's toast. compare(output, choose, names): opens the blind test of the picks (core/listening-test.js).
+ *  Returns { open(output), status(s), canCompare(yes) }. */
+export function initDspPanel({ toast, compare }) {
+    let comparable = false;
     let box = null, output = null, data = null, picked = {}, playing = false, nowReaches = false, offered = false, seen = '', loadSeq = 0;
     const part = (name) => box.querySelector(`[data-part="${name}"]`);
 
@@ -230,7 +232,7 @@ export function initDspPanel({ toast }) {
                 <p class="dsp-sub" data-part="pending" hidden>Your choice is heard from the next track on.</p>
                 <p class="dsp-sub" data-part="kept" hidden>This host forgets the choice when it starts again.</p>
                 <p class="dsp-error" data-part="error" role="alert"></p>
-                <div class="ask-buttons"><button type="button" data-part="now">Use now</button>
+                <div class="ask-buttons"><button type="button" data-part="compare"${comparable && compare ? '' : ' hidden'}>Compare blind</button><button type="button" data-part="now">Use now</button>
                     <button type="button" class="ask-yes" data-part="next">Use</button></div>
             </footer>`;
         part('now').title = 'Heard at once. The track starts again at its place if the output rate or the modulator changes';
@@ -247,6 +249,13 @@ export function initDspPanel({ toast }) {
             if (e.target.open && e.target.dataset.kind) e.target.querySelector('input:checked')?.closest('label').scrollIntoView({ block: 'nearest' });
         }, true);
         part('close').addEventListener('click', () => box.close());
+        part('compare').title = 'Hear what is used now and your picks without knowing which one plays';
+        part('compare').addEventListener('click', () => {
+            const picks = data ? changes(data.kinds, picked) : {}, o = output;
+            const names = Object.fromEntries((data?.kinds || []).flatMap((k) => k.options.map((x) => [x.id, x.name])));
+            box.close();
+            compare(o, picks, names);
+        });
         part('now').addEventListener('click', () => apply('now'));
         part('next').addEventListener('click', () => apply('next'));
         box.addEventListener('click', (e) => { if (e.target === box) box.close(); });   // the backdrop
@@ -274,5 +283,5 @@ export function initDspPanel({ toast }) {
         else if (offered !== (playing && nowReaches)) buttons();
     }
 
-    return { open, status };
+    return { open, status, canCompare: (yes) => { comparable = yes; } };
 }

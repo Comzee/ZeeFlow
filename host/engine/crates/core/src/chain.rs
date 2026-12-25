@@ -21,6 +21,11 @@
 //! through one filter from bits to what the modulator takes. Then the processes ahead of the filter see bits, and those behind it the DSD
 //! rate. Untouched, its bits pass from the file to the wire: no volume, no fade, no process, and the pattern of silence where nothing plays.
 //!
+//! **What was made can be made anew** ([`Chain::keep`]). The chain keeps the last 0.7 s of what the filter gave and of what went into the last step. So a
+//! change goes back to a frame that still waits in the ring ([`Chain::leave`], [`Chain::wind`]), makes everything from there on as it is to be now, and
+//! crosses over from what lay there before ([`Chain::arrive`]). The crossing is the last thing before the rounding: of two signals that keep to full
+//! scale it makes a third that does.
+//!
 //! **Every frame knows what it is.** The chain keeps a list of what lies in `pending` and in the processes, and hands out
 //! each block with its [`Part`]s: this track from this position, or silence and why.
 //!
@@ -35,8 +40,9 @@ use crate::choice::{Dsd, Parts, Wire};
 use crate::level::{Loud, Volume};
 use crate::line::{Line, Ratio, step};
 use crate::ring::Kind;
+use dsp_change::{left_of, Ear, Lead};
 use dsp_api::registry::{MakeLinkedProcess, MakeProcess, Setup};
-use dsp_api::{Level, LinkedProcess, Loudest, Modulator, Process, Quantiser, Resampler};
+use dsp_api::{Kept as Held, Level, LinkedProcess, Loudest, Modulator, Process, Quantiser, Resampler};
 use dsp_basic::gain;
 use dsp_basic::quantise::{Dither, Reducer};
 use std::collections::VecDeque;
@@ -94,13 +100,25 @@ pub(crate) fn dop_marker(samples: &[i32], channels: usize, mut last: Option<u8>)
 
 /// So many runs of different loudness behind the volume are kept apart: 2.5 s of a volume that never rests.
 const HELD: usize = 64;
+/// How far back a change can go, and how much of the music ahead of it the processes get to find their state again.
+// SOURCE: own | the ring holds 0.5 s at most; 0.1 s are the settling of a limiter's gain and of an equaliser down to 20 Hz. What is still missing then
+// is hidden by the crossing
+const KEEP_S: f64 = 0.65;
+const WARM_S: f64 = 0.1;
+/// Music that a filter gets ahead of a place it begins at, so that it has rung in.
+pub(crate) const AHEAD_S: f64 = 0.1;
+/// Shortest crossing from one piece of music to another.
+// SOURCE: own | a matter of taste: under some 50 ms a change of music sounds like a cut, however clean it is
+const MEET_S: f64 = 0.06;
 
-/// A run of frames that are the same thing. `pos` is the place in the track in OUTPUT frames, held in silence.
+/// A run of frames that are the same thing. `pos` is the place in the track in OUTPUT frames, held in silence. `music` counts the frames of music ahead
+/// of it, over all tracks: held in silence too.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Part {
     pub kind: Kind,
     pub track: u32,
     pub pos: u64,
+    pub music: u64,
     pub frames: usize,
 }
 
@@ -111,6 +129,7 @@ impl Part {
         self.frames -= n;
         if self.kind == Kind::Track {
             self.pos += n as u64;
+            self.music += n as u64;
         }
         front
     }
@@ -126,6 +145,168 @@ fn move_parts(from: &mut VecDeque<Part>, mut n: usize, mut to: impl FnMut(Part))
         if p.frames == 0 {
             from.pop_front();
         }
+    }
+}
+
+/// The last samples that went by, by their number since the stream began.
+struct Kept {
+    buf: Box<[f64]>,
+    begin: u64,
+    end: u64,
+}
+
+impl Kept {
+    fn new(least: usize) -> Kept {
+        Kept { buf: vec![0.0; least.next_power_of_two()].into(), begin: 0, end: 0 }
+    }
+    fn push(&mut self, x: &[f64]) {
+        let mask = self.buf.len() - 1;
+        for x in x {
+            self.buf[self.end as usize & mask] = *x;
+            self.end += 1;
+        }
+        self.begin = self.begin.max(self.end.saturating_sub(self.buf.len() as u64));
+    }
+    /// Silence up to the sample `end`.
+    fn fill(&mut self, end: u64) {
+        while self.end < end {
+            self.push(&[0.0]);
+        }
+    }
+    fn get(&self, i: u64) -> f64 {
+        if (self.begin..self.end).contains(&i) { self.buf[i as usize & (self.buf.len() - 1)] } else { 0.0 }
+    }
+    /// Forgets all from the sample `end` on.
+    fn cut(&mut self, end: u64) {
+        self.end = end.clamp(self.begin, self.end);
+    }
+}
+
+/// A moment of a modulator: the number of the wire's next frame, and of the next sample that goes into the step to DSD.
+struct Moment {
+    wire: u64,
+    sample: u64,
+    bits: u64,
+    state: Held,
+}
+
+/// The moments a modulator can go back to. From there the bits go on as if they had never been other ones.
+struct Moments {
+    /// Oldest first; then those a change has left behind, should it come too late; then places to use again.
+    list: VecDeque<Moment>,
+    aside: Vec<Moment>,
+    free: Vec<Moment>,
+    /// Bits from one to the next: whole frames of the wire that are whole samples ahead of the step.
+    every: u64,
+    now: Origin,
+    /// As it was ahead of the last change.
+    before: Origin,
+    step: Ratio,
+    /// Bits that it gives ahead of the first one of the music and that are thrown away; in a frame of the wire.
+    late: u64,
+    frame: u64,
+}
+
+/// Where a modulator began.
+#[derive(Clone, Copy, Default)]
+struct Origin {
+    /// Bits made since then.
+    bits: u64,
+    /// The first frame of the wire, and the first sample ahead of the step.
+    wire: u64,
+    sample: u64,
+    /// The wire has carried a pattern from this frame up to there: a new beginning can be anywhere in it.
+    pattern: Option<u64>,
+}
+
+// SOURCE: own | a change waits for the next one: a tenth of what the ear takes for "at once". 9 kB each with the largest modulator here
+const MOMENTS_S: f64 = 0.004;
+/// No music, no filter and no level comes near this much over full scale (60 dB): a part that gives it is broken, and a curve over it would be full scale
+/// for a moment, however low the volume is.
+const ABSURD: f64 = 1000.0;
+/// Samples that the step to DSD gets anew when it goes back.
+// SOURCE: own | docs/dsp/dsd-oversampling.md: the longest step sees 48 frames at 768 kHz
+const STEP_AHEAD: u64 = 1024;
+
+impl Moments {
+    fn new(step: Ratio, wire: &Wire, late_bytes: usize) -> Moments {
+        let frame = wire.format.dsd_bytes() as u64 * 8;
+        let mut every = step.up().max(1);
+        while every % frame != 0 {
+            every += step.up().max(1);
+        }
+        every *= ((wire.rate_hz as f64 * MOMENTS_S) as u64 / every).max(1);
+        Moments { list: VecDeque::new(), aside: Vec::new(), free: Vec::new(), every, now: Origin::default(), before: Origin::default(), step, late: late_bytes as u64 * 8, frame }
+    }
+    /// The modulator begins afresh, behind a pattern: its first frame is `wire`, its first sample `sample`.
+    fn begin(&mut self, wire: u64, sample: u64) {
+        self.free.extend(self.list.drain(..).chain(self.aside.drain(..)));
+        self.now = Origin { bits: 0, wire, sample, pattern: Some(wire) };
+    }
+    fn wire_at(&self, bits: u64) -> u64 {
+        self.now.wire + bits.saturating_sub(self.late) / self.frame
+    }
+    /// The first frame from `at` on that it can go back to.
+    fn point(&self, at: u64) -> Option<u64> {
+        if self.now.pattern.is_some_and(|from| (from..self.now.wire).contains(&at)) {
+            return Some(at);
+        }
+        self.list.get(self.list.partition_point(|m| m.wire < at)).map(|m| m.wire)
+    }
+    /// Keeps the state if this is the moment for it. Those too old go.
+    fn look(&mut self, modulator: &dyn Modulator) {
+        let bits = self.now.bits;
+        if bits % self.every != 0 || bits < self.late || self.list.back().is_some_and(|m| m.bits >= bits) {
+            return;
+        }
+        let oldest = bits.saturating_sub((KEEP_S / MOMENTS_S) as u64 * self.every);
+        while self.list.front().is_some_and(|m| m.bits < oldest) {
+            self.free.extend(self.list.pop_front());
+        }
+        let mut m = self.free.pop().unwrap_or(Moment { wire: 0, sample: 0, bits: 0, state: Held::default() });
+        (m.wire, m.sample, m.bits) = (self.wire_at(bits), self.now.sample + bits / self.step.up() * self.step.down(), bits);
+        if modulator.save(&mut m.state) {
+            self.list.push_back(m);
+        }
+    }
+}
+
+/// What a lane needs to go back and make anew.
+struct Again {
+    kept: Kept,
+    /// What the change crosses over from, from the frame on at which it begins: what lay in the ring, or what lay there before another change that nobody
+    /// has heard yet.
+    old: Vec<f64>,
+    old_from: u64,
+    /// `old` is there in full.
+    whole: bool,
+    /// What lay in the ring, for a change that comes too late.
+    lay: Vec<f64>,
+    /// Frames for which the old stays as it is, then the way to the new: done, in all.
+    wait: usize,
+    done: usize,
+    len: usize,
+}
+
+impl Again {
+    /// Crosses from the old to what `ready` holds, as far as the way still goes; how many samples are not the new ones alone.
+    fn cross(&mut self, ready: &mut [f64]) -> usize {
+        let at = |i: usize| self.old.get(i).copied().unwrap_or(0.0);
+        let (mut n, total) = (0, self.wait + self.len);
+        while n < ready.len() && self.done < total {
+            // A piece at a time: the old may have ended, and is silence from there on.
+            let mut old = [0.0; 256];
+            let m = old.len().min(ready.len() - n).min(if self.done < self.wait { self.wait } else { total } - self.done);
+            old[..m].iter_mut().enumerate().for_each(|(i, x)| *x = at(self.done + i));
+            if self.done < self.wait {
+                ready[n..n + m].copy_from_slice(&old[..m]);
+            } else {
+                dsp_change::cross(&old[..m], &mut ready[n..n + m], self.done - self.wait, self.len);
+            }
+            self.done += m;
+            n += m;
+        }
+        n
     }
 }
 
@@ -203,7 +384,8 @@ enum Finish {
     Pcm { quantiser: Box<dyn Quantiser>, round: Reducer, made_new: bool, words: Vec<i32>, leaving: Vec<Leaving> },
     /// `late`: bytes still to drop at the start, which the modulator gives before the first of the music. `ending`: bytes behind the last of
     /// it, in which the noise is led to its balance, so that the stream ends without a click. No modulator: the samples are the music's own bits.
-    Dsd { step: Line, modulator: Option<Box<dyn Modulator>>, bytes: Vec<u8>, frame_bytes: usize, late: usize, dsd_hz: u32, ending: usize },
+    /// `skip`: samples of the step still to drop, made only so that it is where it was.
+    Dsd { step: Line, modulator: Option<Box<dyn Modulator>>, bytes: Vec<u8>, frame_bytes: usize, late: usize, dsd_hz: u32, ending: usize, moments: Option<Moments>, skip: usize },
 }
 
 struct Lane {
@@ -221,8 +403,11 @@ struct Lane {
     lag: usize,
     finish: Finish,
     block: Vec<f64>,
-    /// A part gave something that is no number.
+    /// A part gave something that is no number, or [`ABSURD`].
     broken: bool,
+    again: Option<Again>,
+    /// The last of the music that was fed, for a way out of it.
+    recent: Option<Kept>,
 }
 
 #[derive(Clone, Copy)]
@@ -288,13 +473,20 @@ impl Lane {
                 }
             }
             Job::Finish { exact, last } => {
-                self.broken |= !self.block.iter().fold(true, |ok, x| ok & x.is_finite());
+                // No number is not within it either.
+                self.broken |= !self.block.iter().fold(true, |ok, x| ok & (x.abs() <= ABSURD));
                 if self.broken {
                     return;
                 }
                 let late = self.lag.min(self.block.len());
                 self.lag -= late;
-                self.finish.run(&self.block[late..], exact, last);
+                let ready = &mut self.block[late..];
+                let mut mixed = 0;
+                if let Some(again) = &mut self.again {
+                    mixed = again.cross(ready);
+                    again.kept.push(ready);
+                }
+                self.finish.run(ready, mixed, exact, last);
             }
         }
     }
@@ -305,14 +497,17 @@ impl Finish {
         let frame_bytes = wire.format.dsd_bytes();
         let late = modulator.as_ref().map_or(0, |m| m.delay()) / 8 / frame_bytes * frame_bytes;
         let ending = if modulator.is_some() { dsp_seam::end_bytes(wire.rate_hz).next_multiple_of(4) } else { 0 }; // whole frames, native and DoP
-        Finish::Dsd { step, modulator, bytes: Vec::new(), frame_bytes, late, dsd_hz: wire.rate_hz, ending }
+        Finish::Dsd { step, modulator, bytes: Vec::new(), frame_bytes, late, dsd_hz: wire.rate_hz, ending, moments: None, skip: 0 }
     }
 
-    fn run(&mut self, ready: &[f64], exact: bool, last: bool) {
+    /// The first `mixed` samples are nobody's own.
+    fn run(&mut self, ready: &[f64], mixed: usize, exact: bool, last: bool) {
         match self {
             Finish::Pcm { quantiser, round, made_new, words, leaving } => {
                 words.resize(ready.len(), 0);
                 let steps = (1u64 << (round.bits() - 1)) as f64;
+                quantiser.process(&ready[..mixed], &mut words[..mixed]);
+                let (ready, words) = (&ready[mixed..], &mut words[mixed..]);
                 let plain = match exact {
                     true if !*made_new => ready.iter().position(|x| (x * steps).fract() != 0.0).unwrap_or(ready.len()),
                     _ => 0,
@@ -326,8 +521,11 @@ impl Finish {
                 leaving.iter_mut().for_each(|old| old.add_to(words));
                 leaving.retain(|old| old.left > 0);
             }
-            Finish::Dsd { step, modulator, bytes, frame_bytes, late, dsd_hz, ending } => {
+            Finish::Dsd { step, modulator, bytes, frame_bytes, late, dsd_hz, ending, moments, skip } => {
                 step.feed(ready);
+                let over = (*skip).min(step.ready());
+                step.take(over);
+                *skip -= over;
                 let frame = *frame_bytes * 8;
                 if last {
                     step.end();
@@ -338,7 +536,17 @@ impl Finish {
                 let whole = step.ready() / frame * frame;
                 bytes.resize(whole / 8, 0);
                 match modulator {
-                    Some(m) => m.process(step.take(whole), bytes),
+                    Some(m) => {
+                        let (samples, mut done) = (step.take(whole), 0);
+                        while let Some(moments) = moments.as_mut().filter(|_| done < whole) {
+                            moments.look(m.as_ref());
+                            let n = ((moments.every - moments.now.bits % moments.every) as usize).min(whole - done);
+                            m.process(&samples[done..done + n], &mut bytes[done / 8..(done + n) / 8]);
+                            moments.now.bits += n as u64;
+                            done += n;
+                        }
+                        m.process(&samples[done..], &mut bytes[done / 8..]);
+                    }
                     None => bytes.iter_mut().zip(step.take(whole).as_chunks::<8>().0).for_each(|(byte, bits)| *byte = pack(bits)),
                 }
                 let early = (*late).min(bytes.len());
@@ -350,6 +558,75 @@ impl Finish {
                     dsp_seam::end_dsd(modulator.as_mut(), *dsd_hz, &mut bytes[music..]);
                 }
             }
+        }
+    }
+}
+
+impl Finish {
+    fn lifts(&self) -> bool {
+        matches!(self, Finish::Pcm { quantiser, .. } if quantiser.lifts())
+    }
+
+    /// Whether what it made can be left, and prepares for it. It may be asked once, before the music.
+    fn keep(&mut self, wire: &Wire, rate_hz: u32) -> bool {
+        match self {
+            Finish::Pcm { .. } => true,
+            Finish::Dsd { modulator, late, moments, .. } => {
+                *moments = Some(Moments::new(Ratio::of(rate_hz, wire.rate_hz), wire, *late));
+                modulator.as_ref().is_some_and(|m| m.save(&mut Held::default()))
+            }
+        }
+    }
+
+    /// Back to the wire's frame `at`, where a moment was kept, or, if there is none, to a new beginning there. The sample ahead of the step that comes next, if
+    /// it is not simply the one of that frame, and whether the modulator goes on. `kept`: the samples that went into it.
+    fn go_back(&mut self, at: u64, kept: &Kept) -> Option<(u64, bool)> {
+        let Finish::Dsd { step, modulator, late, moments: Some(moments), skip, frame_bytes, .. } = self else { return None };
+        let modulator = modulator.as_mut()?;
+        step.restart();
+        moments.free.append(&mut moments.aside);
+        moments.before = moments.now;
+        while moments.list.back().is_some_and(|m| m.wire > at) {
+            moments.aside.extend(moments.list.pop_back());
+        }
+        match moments.list.back() {
+            Some(m) if m.wire == at && modulator.restore(&m.state) => {
+                (moments.now.bits, *late) = (m.bits, 0);
+                // It has rung in when it comes to where it stood.
+                let ahead = STEP_AHEAD.next_multiple_of(moments.step.down());
+                let from = m.sample.wrapping_sub(ahead);
+                let mut piece = [0.0; 256];
+                for i in (0..ahead).step_by(piece.len()) {
+                    let n = piece.len().min((ahead - i) as usize);
+                    piece[..n].iter_mut().enumerate().for_each(|(k, x)| *x = kept.get(from.wrapping_add(i + k as u64)));
+                    step.feed(&piece[..n]);
+                }
+                *skip = (ahead / moments.step.down() * moments.step.up()) as usize;
+                Some((m.sample, true))
+            }
+            _ => {
+                modulator.reset();
+                (*late, *skip) = (modulator.delay() / 8 / *frame_bytes * *frame_bytes, 0);
+                while let Some(m) = moments.list.pop_back() {
+                    moments.aside.push(m);
+                }
+                let pattern = moments.now.pattern.filter(|from| (*from..=moments.now.wire).contains(&at));
+                moments.now = Origin { bits: 0, wire: at, sample: kept.end, pattern };
+                Some((kept.end, false))
+            }
+        }
+    }
+
+    /// The change was too late: the moments it had left are good again.
+    fn come_back(&mut self, at: u64) {
+        if let Finish::Dsd { moments: Some(m), .. } = self {
+            while m.list.back().is_some_and(|k| k.wire > at) {
+                m.free.extend(m.list.pop_back());
+            }
+            while let Some(k) = m.aside.pop() {
+                m.list.push_back(k);
+            }
+            m.now = m.before;
         }
     }
 }
@@ -416,6 +693,16 @@ pub(crate) struct Made {
     pub words: Vec<i32>,
     pub parts: Vec<Part>,
     pub loud: Loud,
+    /// The number of its first frame, in frames of the wire since the stream began.
+    pub first: u64,
+}
+
+/// One change: the frame of the wire at which it began, the first one behind it, and its share of what goes unheard ([`Ear::length`]).
+#[derive(Clone, Copy, Default)]
+struct Change {
+    from: u64,
+    until: u64,
+    share: f64,
 }
 
 pub(crate) struct Chain {
@@ -474,6 +761,27 @@ pub(crate) struct Chain {
     untouched: usize,
     /// [`Chain::rest`] was the last thing that happened.
     rested: bool,
+    /// Frames of the wire handed out since the stream began.
+    out: u64,
+    /// The number of the next frame of music, and of the first one since the last [`Chain::restart`]: before that there is nothing to go back to.
+    music_at: u64,
+    music_from: u64,
+    /// What the music was that can still be had again, newest last. Only with [`Chain::keep`].
+    past: VecDeque<(Part, bool)>,
+    ear: Option<Ear>,
+    /// The last changes, the newest behind.
+    recent: [Change; 8],
+    was_recent: [Change; 8],
+    /// Frames of the filter's still to be thrown away: it was given music ahead of the place it begins at.
+    pub ahead: usize,
+    /// How loud the old of a crossing can be. And the level, this, and what the processes held before [`Chain::leave`].
+    old_loud: Loud,
+    was: (Level, Loud),
+    was_held: Vec<(usize, Loud)>,
+    /// Makes a way through the silence beside music that begins or ends in the middle of a sound. Only with [`Chain::soften`].
+    edges: Option<Lead>,
+    /// A track is to begin out of silence, and it has not been looked at yet.
+    enters: bool,
 }
 
 /// What a chain needs for one choice and one kind of music. Making it designs the filters, which may take seconds.
@@ -498,6 +806,10 @@ struct Processes {
 }
 
 impl Front {
+    pub fn lifts(&self) -> bool {
+        self.finishes.iter().any(|f| f.lifts())
+    }
+
     pub fn make(parts: &Arc<Parts>, music: Music) -> Result<Front, String> {
         let (rate_hz, filters) = parts.plan(music)?;
         let wire = parts.wire(music, rate_hz)?;
@@ -613,6 +925,8 @@ impl Chain {
                 finish,
                 block: Vec::new(),
                 broken: false,
+                again: None,
+                recent: None,
             })
         });
         Ok(Chain {
@@ -648,6 +962,19 @@ impl Chain {
             at: (0, 0),
             untouched: 0,
             rested: false,
+            out: 0,
+            music_at: 0,
+            music_from: 0,
+            past: VecDeque::new(),
+            ear: None,
+            recent: [Change::default(); 8],
+            was_recent: [Change::default(); 8],
+            ahead: 0,
+            old_loud: Loud::SILENT,
+            was: (level, Loud::SILENT),
+            was_held: Vec::with_capacity(HELD),
+            edges: None,
+            enters: false,
         })
     }
 
@@ -659,9 +986,9 @@ impl Chain {
     pub fn can_become(&self, parts: &Parts, music: Music) -> bool {
         parts.stream_for(music) == Some((self.rate_hz, self.wire, self.parts.modulator(self.music)))
     }
-    /// The same, for certain.
+    /// The same, for certain. While what was made is kept, a shaper that adds a constant does not fit: [`Chain::keep_no_more`].
     pub fn fits(&self, front: &Front) -> bool {
-        (front.rate_hz, front.wire, front.parts.modulator(front.music)) == (self.rate_hz, self.wire, self.parts.modulator(self.music))
+        (self.ear.is_none() || !front.lifts()) && (front.rate_hz, front.wire, front.parts.modulator(front.music)) == (self.rate_hz, self.wire, self.parts.modulator(self.music))
     }
 
     /// Goes on with what `front` holds from the next sample fed: another filter takes over in 20 ms, or at once where music of another
@@ -716,6 +1043,9 @@ impl Chain {
         }
         self.step_for_hz = self.step_for_hz.max(front.music.hz);
         (self.parts, self.music) = (front.parts, front.music);
+        if other_music && self.edges.is_some() {
+            self.soften();
+        }
         self.count_pending();
         Ok(())
     }
@@ -786,6 +1116,16 @@ impl Chain {
         &self.parts
     }
 
+    /// The place in the output of a frame of the source.
+    pub fn place(&self, source: u64) -> u64 {
+        self.ratio.out(source)
+    }
+    /// What is played next comes in out of silence, as behind a pause.
+    pub fn begin_here(&mut self) {
+        self.faded = true;
+        self.lanes.iter_mut().for_each(|l| l.fade = Fade::stay(0.0));
+    }
+
     /// The source frames that make about `frames` of the chain's.
     pub fn source_frames(&self, frames: usize) -> usize {
         self.ratio.back(frames as u64) as usize
@@ -809,7 +1149,7 @@ impl Chain {
         } else {
             catch_unwind(AssertUnwindSafe(|| self.lanes.iter_mut().for_each(|l| l.run(job)))).map_err(|_| failed())?;
         }
-        if self.lanes.iter().any(|l| l.broken) { Err(failed() + ": it gave a value that is no number") } else { Ok(()) }
+        if self.lanes.iter().any(|l| l.broken) { Err(failed() + ": it gave a value that is no number, or far beyond full scale") } else { Ok(()) }
     }
 
     /// Output frames that can be made at once.
@@ -834,17 +1174,21 @@ impl Chain {
                 return Err("the DSD in this track is damaged: a frame without its marker".into());
             }
         }
-        let trim_db = trim_db + if self.wire.format == engine_sender::Format::PcmS32 { self.parts.output.pcm_trim_db } else { 0.0 };
+        let trim_db = trim_db + self.format_trim_db();
         let gain = gain::from_db(trim_db as f64);
-        let scale = gain / (1u64 << (source_bits - 1)) as f64;
-        for (c, lane) in self.lanes.iter_mut().enumerate() {
-            lane.input.clear();
-            let own = samples.iter().skip(c % channels).step_by(channels);
-            if self.music.dop {
+        if self.music.dop {
+            for (c, lane) in self.lanes.iter_mut().enumerate() {
+                lane.input.clear();
                 // The first bit is the highest of the lower 16.
-                own.for_each(|s| lane.input.extend((0..DOP_BITS).rev().map(|bit| if s >> bit & 1 == 1 { gain } else { -gain })));
-            } else {
-                lane.input.extend(own.map(|s| *s as f64 * scale));
+                samples.iter().skip(c % channels).step_by(channels).for_each(|s| lane.input.extend((0..DOP_BITS).rev().map(|bit| if s >> bit & 1 == 1 { gain } else { -gain })));
+            }
+        } else {
+            self.load(samples, channels, source_bits, gain);
+        }
+        self.enters = false;
+        for lane in &mut self.lanes {
+            if let Some(recent) = &mut lane.recent {
+                recent.push(&lane.input);
             }
         }
         if self.lanes.iter().any(|l| l.decoder.is_some()) {
@@ -854,17 +1198,98 @@ impl Chain {
         self.taken += (samples.len() / channels) as u64;
         let frames = (self.ratio.out(self.taken) - before) as usize;
         self.take_in(helper)?;
-        let part = Part { kind: Kind::Track, track, pos: self.ratio.out(at), frames };
+        let part = Part { kind: Kind::Track, track, pos: self.ratio.out(at), music: 0, frames };
         let own = trim_db == 0.0 && source_bits <= self.parts.output.bits && !self.filtered && self.ringing == 0 && self.parts.output.source_processes.is_empty() && !self.music.dop;
         self.ringing = self.ringing.saturating_sub(frames);
         match self.spans.back_mut() {
             // A sample more or less where the ratio is no whole number.
-            Some((p, o)) if p.track == track && *o == own && (p.pos + p.frames as u64).abs_diff(part.pos) <= 1 => p.frames += part.frames,
+            Some((p, o)) if p.kind == Kind::Track && p.track == track && *o == own && (p.pos + p.frames as u64).abs_diff(part.pos) <= 1 => p.frames += part.frames,
             _ => self.spans.push_back((part, own)),
         }
         self.closed = false;
         self.count_pending();
         Ok(())
+    }
+
+    fn format_trim_db(&self) -> f32 {
+        if self.wire.format == engine_sender::Format::PcmS32 { self.parts.output.pcm_trim_db } else { 0.0 }
+    }
+
+    /// PCM into the lanes' input.
+    fn load(&mut self, samples: &[i32], channels: usize, source_bits: u32, gain: f64) {
+        let scale = gain / (1u64 << (source_bits - 1)) as f64;
+        for (c, lane) in self.lanes.iter_mut().enumerate() {
+            lane.input.clear();
+            lane.input.extend(samples.iter().skip(c % channels).step_by(channels).map(|s| *s as f64 * scale));
+        }
+    }
+
+    // ---- hard edges ----
+
+    /// From now on music that begins or ends a play in the middle of a sound gets a way through the silence beside it. The music stays as it is.
+    pub fn soften(&mut self) {
+        let edges = Lead::new(self.music.hz, self.ratio.down() as usize);
+        for lane in &mut self.lanes {
+            // Bits have no way between them and silence but through a modulator, and those of the music pass without one.
+            lane.recent = (!self.music.dop).then(|| Kept::new(edges.look()));
+        }
+        self.edges = Some(edges);
+        self.enters &= !self.music.dop;
+    }
+
+    /// How many frames of a track that is about to begin are to be looked at first: [`Chain::enter`].
+    pub fn enters(&self) -> Option<usize> {
+        self.edges.as_ref().filter(|_| self.enters).map(|e| e.look())
+    }
+
+    /// Makes the way into the track that begins with these samples, if it needs one. They themselves are fed as ever.
+    pub fn enter(&mut self, samples: &[i32], channels: usize, source_bits: u32, trim_db: f32, track: u32, helper: Option<&Helper>) -> Result<(), String> {
+        self.enters = false;
+        self.load(samples, channels, source_bits, gain::from_db((trim_db + self.format_trim_db()) as f64));
+        self.beside(Part { kind: Kind::Idle, track, pos: 0, music: 0, frames: 0 }, true, helper)
+    }
+
+    /// The way out of the music fed last, if it needs one, before [`Chain::end`].
+    pub fn go_out(&mut self, helper: Option<&Helper>) -> Result<(), String> {
+        let (track, pos) = self.spans.back().map_or(self.at, |(p, _)| (p.track, p.pos + if p.kind == Kind::Track { p.frames as u64 } else { 0 }));
+        for lane in &mut self.lanes {
+            let Some(recent) = &lane.recent else { return Ok(()) };
+            lane.input.clear();
+            lane.input.extend((recent.begin..recent.end).map(|i| recent.get(i)));
+        }
+        self.beside(Part { kind: Kind::Idle, track, pos, music: 0, frames: 0 }, false, helper)
+    }
+
+    /// Puts leads in place of the music in the lanes' input, and sends them on. The place in the track holds meanwhile.
+    fn beside(&mut self, part: Part, before: bool, helper: Option<&Helper>) -> Result<(), String> {
+        let Some(edges) = &mut self.edges else { return Ok(()) };
+        let mut any = false;
+        for lane in &mut self.lanes {
+            let lead = if before { edges.ahead_of(lane.input.iter().copied()) } else { edges.behind(lane.input.iter().copied()) };
+            any |= lead.is_some();
+            lane.input.clear();
+            match lead {
+                Some(lead) => lane.input.extend_from_slice(lead),
+                None => lane.input.resize(edges.len(), 0.0),
+            }
+        }
+        if !any {
+            return Ok(());
+        }
+        let from = self.ratio.out(self.taken);
+        self.taken += edges.len() as u64;
+        let frames = (self.ratio.out(self.taken) - from) as usize;
+        self.take_in(helper)?;
+        self.ringing = self.ringing.saturating_sub(frames);
+        self.spans.push_back((Part { frames, ..part }, false));
+        self.closed = false;
+        self.count_pending();
+        Ok(())
+    }
+
+    /// Frames of a way into the next music that come first.
+    pub fn leads(&self) -> usize {
+        self.spans.front().filter(|(p, _)| p.kind == Kind::Idle && p.pos == 0).map_or(0, |(p, _)| p.frames)
     }
 
     /// The music fed so far has ended here: its last samples come out of the filter, and what is fed next begins afresh. To be called until
@@ -876,6 +1301,7 @@ impl Chain {
         }
         self.run(Job::End, helper)?;
         self.reset_source();
+        self.lanes.iter_mut().filter_map(|l| l.recent.as_mut()).for_each(|r| r.begin = r.end);
         self.closed = true;
         self.count_pending();
         self.sounding &= self.pending > 0;
@@ -891,16 +1317,25 @@ impl Chain {
             l.fade = Fade::stay(if from > 0 { 0.0 } else { 1.0 });
         }
         self.reset_source();
+        self.lanes.iter_mut().filter_map(|l| l.recent.as_mut()).for_each(|r| r.begin = r.end);
+        self.enters = from == 0 && self.edges.is_some() && !self.music.dop;
         self.spans.clear();
         self.ringing = 0;
         self.at = (track, self.ratio.out(from));
         (self.pending, self.sounding, self.closed) = (0, false, true);
+        self.past.clear();
+        // Numbers of its own: none of them is one that was given out before.
+        self.music_at = self.music_at.max(self.music_from) + (self.rate_hz as u64);
+        (self.music_from, self.ahead) = (self.music_at, 0);
     }
 
     fn count_pending(&mut self) {
         self.pending = self.lanes.first().map_or(0, |l| l.filter.ready());
     }
 
+    pub fn level(&self) -> Level {
+        self.level
+    }
     pub fn set_volume(&mut self, level_db: f32) {
         self.level.volume_db = level_db as f64;
         // In a pattern no block moves it.
@@ -926,7 +1361,7 @@ impl Chain {
     /// At least the loudest of the samples to come, unless another level is set. What stands behind the volume still has some that were made
     /// before.
     pub fn coming(&self) -> Loud {
-        self.in_db(|v| v.coming()).or(self.held())
+        self.in_db(|v| v.coming()).or(self.held()).or(if self.crossing() { self.old_loud } else { Loud::SILENT })
     }
     fn held(&self) -> Loud {
         self.held.iter().fold(Loud::SILENT, |loud, h| loud.or(h.1))
@@ -989,24 +1424,32 @@ impl Chain {
         self.make(frames, None, false, out, helper)
     }
 
+    fn quiet(&self, kind: Kind, frames: usize) -> Part {
+        Part { kind, track: self.at.0, pos: self.at.1, music: self.music_at + self.ahead as u64, frames }
+    }
+
     /// Silence of a kind, in which the position holds.
     pub fn silence(&mut self, kind: Kind, frames: usize, out: &mut Made, helper: Option<&Helper>) -> Result<(), String> {
-        self.make(0, Some(Part { kind, track: self.at.0, pos: self.at.1, frames }), false, out, helper)
+        self.make(0, Some(self.quiet(kind, frames)), false, out, helper)
     }
 
     /// Before a pattern that no part of the chain makes: what the processes and the step to DSD hold, and the quiet end of the bits. What comes
     /// behind the pattern begins like a stream.
     pub fn rest(&mut self, out: &mut Made, helper: Option<&Helper>) -> Result<(), String> {
-        self.make(0, Some(Part { kind: Kind::Paused, track: self.at.0, pos: self.at.1, frames: self.delay }), true, out, helper)?;
+        self.make(0, Some(self.quiet(Kind::Paused, self.delay)), true, out, helper)?;
         for lane in &mut self.lanes {
             lane.volume.rest();
             lane.processes.iter_mut().for_each(|p| p.reset());
             lane.lag = self.delay;
-            if let Finish::Dsd { step, modulator, frame_bytes, late, .. } = &mut lane.finish {
+            if let Finish::Dsd { step, modulator, frame_bytes, late, moments, skip, .. } = &mut lane.finish {
                 step.restart();
+                *skip = 0;
                 if let Some(m) = modulator {
                     m.reset();
                     *late = m.delay() / 8 / *frame_bytes * *frame_bytes;
+                }
+                if let Some((moments, again)) = moments.as_mut().zip(lane.again.as_ref()) {
+                    moments.begin(self.out, again.kept.end);
                 }
             }
         }
@@ -1025,7 +1468,16 @@ impl Chain {
         out.words.clear();
         out.words.extend(words(&self.packed));
         out.parts.clear();
-        out.parts.push(Part { kind: Kind::Paused, track: self.at.0, pos: frame_hz(self.at.1), frames });
+        out.parts.push(Part { pos: frame_hz(self.at.1), ..self.quiet(Kind::Paused, frames) });
+        self.count_out(out);
+        let end = self.frame_of(self.out);
+        for lane in &mut self.lanes {
+            match (&mut lane.finish, &mut lane.again) {
+                (Finish::Pcm { .. }, Some(a)) => a.kept.fill(end),
+                (Finish::Dsd { moments: Some(m), .. }, Some(_)) => m.now.wire = self.out,
+                _ => {}
+            }
+        }
         out.loud = self.now();
     }
     pub fn rested(&self) -> bool {
@@ -1035,7 +1487,7 @@ impl Chain {
     /// What the processes and the step to DSD still hold of the music: the last block of a stream. Empty when they hold nothing.
     pub fn tail(&mut self, out: &mut Made, helper: Option<&Helper>) -> Result<(), String> {
         let frames = self.delay;
-        self.make(0, Some(Part { kind: Kind::Idle, track: 0, pos: 0, frames }), true, out, helper)
+        self.make(0, Some(Part { track: 0, pos: 0, ..self.quiet(Kind::Idle, frames) }), true, out, helper)
     }
 
     /// Frames of silence after which the words rest at zero. 0 unless a shaper adds a constant to the music, which it lets go of slowly. Never more
@@ -1058,8 +1510,12 @@ impl Chain {
             let Some((p, o)) = self.spans.front_mut() else { return Err("the chain lost count".into()) };
             let n = left.min(p.frames);
             own &= *o;
-            let taken = p.split(n);
-            self.at = (taken.track, taken.pos + n as u64);
+            let taken = Part { music: self.music_at, ..p.split(n) };
+            if self.ear.is_some() {
+                self.past.push_back((taken, *o));
+            }
+            self.music_at += n as u64;
+            self.at = (taken.track, taken.pos + if taken.kind == Kind::Track { n as u64 } else { 0 });
             self.inside.push_back(taken);
             left -= n;
             if p.frames == 0 {
@@ -1067,7 +1523,7 @@ impl Chain {
             }
         }
         self.inside.extend(quiet.filter(|q| q.frames > 0));
-        let total = audio + silence;
+        let (total, crossed) = (audio + silence, self.crossing());
         self.untouched = if own { self.untouched.saturating_add(total) } else { 0 };
         // Untouched as far back as the oldest frame that leaves now.
         let exact = self.untouched >= self.inside.iter().map(|p| p.frames).sum();
@@ -1080,25 +1536,400 @@ impl Chain {
         }
         self.count_pending();
         self.collect(last, out);
+        self.count_out(out);
+        // While a change crosses over, both of its sides are in the block.
         let made = self.in_db(|v| v.made());
-        let full = self.held.len() == HELD;
-        match self.held.back_mut() {
-            Some(h) if h.1 == made => h.0 += total,
-            // No room for another run, and no memory is asked for here: the last one grows, with the louder of both.
-            Some(h) if full => *h = (h.0 + total, h.1.or(made)),
-            _ => self.held.push_back((total, made)),
-        }
+        self.hold(total, if crossed { made.or(self.old_loud) } else { made });
         // Any of these can be in the block: a filter also gives something of a sample before its time.
         out.loud = self.held();
         if last {
             self.held.clear();
         }
+        self.let_go_of_held();
+        self.forget_past();
+        Ok(())
+    }
+
+    /// So many frames more stand behind the volume, that loud.
+    fn hold(&mut self, frames: usize, loud: Loud) {
+        let full = self.held.len() == HELD;
+        match self.held.back_mut() {
+            Some(h) if h.1 == loud => h.0 += frames,
+            // No room for another run, and no memory is asked for here: the last one grows, with the louder of both.
+            Some(h) if full => *h = (h.0 + frames, h.1.or(loud)),
+            _ => self.held.push_back((frames, loud)),
+        }
+    }
+    /// Runs of which nothing stands behind the volume any more are forgotten.
+    fn let_go_of_held(&mut self) {
         let (inside, mut later) = (self.after + self.inside.iter().map(|p| p.frames).sum::<usize>(), self.held.iter().map(|h| h.0).sum::<usize>());
         while let Some(h) = self.held.front().filter(|h| later - h.0 >= inside) {
             later -= h.0;
             self.held.pop_front();
         }
-        Ok(())
+    }
+
+    fn count_out(&mut self, out: &mut Made) {
+        out.first = self.out;
+        self.out += (out.words.len() / CHANNELS) as u64;
+    }
+
+    // ---- making anew what was made ----
+
+    /// From now on what waits can be changed. `false`: with this chain it cannot, and nothing is kept.
+    pub fn keep(&mut self) -> bool {
+        // Bits of the music's own cannot be crossed over, and a signal that is at the rate of the bits all along takes too much room.
+        // SOURCE: own | up to DSD64 as it comes: 2 x 32 MB
+        if self.is_direct() || self.lifts() || self.rate_hz > 3_100_000 || !self.lanes.iter_mut().all(|l| l.finish.keep(&self.wire, self.rate_hz)) {
+            return false;
+        }
+        let frames = |s: f64| (self.rate_hz as f64 * s) as usize;
+        let ear = Ear::new(self.rate_hz);
+        for lane in &mut self.lanes {
+            lane.filter.keep(frames(KEEP_S + WARM_S));
+            let (mut old, mut lay) = (Vec::new(), Vec::new());
+            old.reserve_exact(frames(KEEP_S));
+            lay.reserve_exact(frames(KEEP_S));
+            lane.again = Some(Again { kept: Kept::new(frames(KEEP_S)), old, old_from: 0, whole: false, lay, wait: 0, done: 0, len: 0 });
+        }
+        self.past.reserve(1024);
+        self.ear = Some(ear);
+        true
+    }
+
+    /// The shaper adds a constant to the music, which comes and goes slowly. It cannot be taken back to where it was, and the constant would make a step.
+    fn lifts(&self) -> bool {
+        self.lanes.iter().any(|l| l.finish.lifts())
+    }
+    /// From here on nothing is kept any more, and changes are made behind the buffer. Not while one is under way.
+    pub fn keep_no_more(&mut self) {
+        (self.ear, self.old_loud) = (None, Loud::SILENT);
+        self.past.clear();
+        for lane in &mut self.lanes {
+            lane.again = None;
+            if let Finish::Dsd { moments, .. } = &mut lane.finish {
+                *moments = None;
+            }
+        }
+    }
+
+    /// A change is under way.
+    pub fn crossing(&self) -> bool {
+        self.lanes.first().and_then(|l| l.again.as_ref()).is_some_and(|a| a.done < a.wait + a.len)
+    }
+
+    fn forget_past(&mut self) {
+        let most = (self.rate_hz as f64 * (KEEP_S + WARM_S)) as u64;
+        while self.past.front().is_some_and(|(p, _)| p.music + p.frames as u64 + most < self.music_at) {
+            self.past.pop_front();
+        }
+    }
+
+    /// The chain's frame that belongs to a frame of the wire. Only those the wire's frame begins with count: see [`Chain::unit`].
+    fn frame_of(&self, wire: u64) -> u64 {
+        wire * self.rate_hz as u64 / self.wire.frame_hz as u64
+    }
+    /// The first frame of the wire from `at` on at which a change can begin: any in PCM, in DSD one with a moment of the modulator. `None`: none so far.
+    pub fn point(&self, at: u64) -> Option<u64> {
+        match &self.lanes.first()?.finish {
+            Finish::Dsd { moments, .. } => moments.as_ref()?.point(at),
+            _ => Some(at),
+        }
+    }
+    /// How many frames of the wire are settled already when a change begins: the modulator has their music and still decides on the bits.
+    pub fn settled(&self) -> u64 {
+        match self.lanes.first().map(|l| &l.finish) {
+            Some(Finish::Dsd { moments: Some(m), .. }) => m.late / m.frame,
+            _ => 0,
+        }
+    }
+    /// The first frame of the wire behind the last change. Two at once would multiply their curves: that is a sharper one, and it could be heard.
+    pub fn changed_until(&self) -> u64 {
+        self.recent[7].until
+    }
+    /// The number of the music frame that is `frames` of the wire into a part.
+    pub fn music_in(&self, part: &Part, frames: u64) -> u64 {
+        if part.kind == Kind::Track { part.music + self.frame_of(frames) } else { part.music }
+    }
+
+    /// Goes back to the wire's frame `at`, a [`Chain::point`]: what was made from there on is what the change crosses over from. `there`: what the frame is part of,
+    /// from it on. Without a point the chain begins anew there. `lay`: how loud that is, up to [`Chain::replaces`].
+    pub fn leave(&mut self, at: u64, there: Part, lay: Loud) {
+        let from = self.frame_of(at);
+        let mut goes_on = true;
+        // Nothing of the last change has gone out yet: this one takes its place, over from what was there before both. One behind the other they would
+        // multiply their curves to a sharper one.
+        let instead = self.replaces(at).is_some();
+        self.was = (self.level, self.old_loud);
+        self.was_held.clear();
+        self.was_held.extend(self.held.drain(..));
+        self.old_loud = if instead { self.old_loud.or(lay) } else { lay };
+        for lane in &mut self.lanes {
+            let Some(a) = &mut lane.again else { continue };
+            let (from, same) = lane.finish.go_back(at, &a.kept).unwrap_or((from, true));
+            goes_on &= same;
+            a.lay.clear();
+            a.lay.extend((from..a.kept.end).map(|i| a.kept.get(i)));
+            if instead {
+                let ahead = a.old_from.saturating_sub(from) as usize;
+                a.old.splice(..0, a.lay[..ahead.min(a.lay.len())].iter().copied());
+            } else {
+                a.old.clear();
+                a.old.extend_from_slice(&a.lay);
+            }
+            (a.old_from, a.whole) = (from, true);
+            (a.wait, a.done, a.len) = (0, 0, 0);
+            a.kept.cut(from);
+            lane.processes.iter_mut().for_each(|p| p.reset());
+            lane.lag = self.delay;
+            // A filter's own samples pass as they are again, if nothing has touched them since. Bass and treble forget the music they had.
+            lane.volume.rest();
+            lane.volume.set(self.level, true);
+        }
+        self.linked.iter_mut().for_each(|p| p.reset());
+        self.inside.clear();
+        (self.left, self.made) = (0, 0);
+        let settled = self.frame_of(self.settled()) as usize;
+        if settled > 0 && goes_on {
+            self.inside.push_back(Part { pos: self.frame_of(there.pos), frames: settled, ..there });
+            self.hold(settled, self.old_loud);
+        }
+        self.silent = 0;
+        self.was_recent = self.recent;
+        if !instead {
+            self.recent.rotate_left(1);
+        }
+        self.recent[7] = Change { from: at, until: at, share: 0.0 };
+        // In the middle of a pattern it is as at rest: nothing needs to be brought to its end first.
+        self.rested = matches!(self.lanes.first().map(|l| &l.finish), Some(Finish::Dsd { moments: Some(m), .. }) if !goes_on && m.now.pattern.is_some());
+        (self.out, self.untouched, self.sounding, self.faded) = (at, 0, false, false);
+    }
+
+    /// The frame at which the last change began, if one that begins at `at` takes its place: from there on nothing of what lies in the ring is heard.
+    pub fn replaces(&self, at: u64) -> Option<u64> {
+        let from = self.recent[7].from;
+        (at <= from && self.lanes.iter().all(|l| l.again.as_ref().is_some_and(|a| a.whole))).then_some(from)
+    }
+
+    /// The change at the frame `at` came too late: everything waits as it did before [`Chain::leave`]. The next one begins anew.
+    pub fn undo(&mut self, at: u64) {
+        for lane in &mut self.lanes {
+            let Some(a) = &mut lane.again else { continue };
+            a.kept.cut(a.old_from);
+            a.kept.push(&a.lay);
+            std::mem::swap(&mut a.old, &mut a.lay);
+            a.whole = true;
+            (a.wait, a.done, a.len) = (0, 0, 0);
+            lane.finish.come_back(at);
+        }
+        (self.level, self.old_loud) = self.was;
+        self.held.clear();
+        self.held.extend(self.was_held.drain(..));
+        self.recent = self.was_recent;
+    }
+    /// What follows begins behind silence: there is nothing to cross over from.
+    pub fn from_silence(&mut self) {
+        for a in self.lanes.iter_mut().filter_map(|l| l.again.as_mut()) {
+            a.old.clear();
+            a.whole = false;
+        }
+        self.old_loud = Loud::SILENT;
+    }
+
+    /// The music goes on with its frame `to`, as numbered in the parts: back, or ahead again, for which there may be too little of it yet: then
+    /// [`Chain::skip_ahead`] does the rest. No further back than to the last restart.
+    pub fn wind(&mut self, to: u64) {
+        let to = to.max(self.music_from);
+        self.ahead = 0;
+        if to < self.music_at {
+            let least = self.lanes.iter().map(|l| l.filter.used()).min().unwrap_or(0);
+            let mut n = ((self.music_at - to) as usize).min(least);
+            for lane in &mut self.lanes {
+                lane.filter.back(n);
+            }
+            self.music_at -= n as u64;
+            while n > 0 {
+                let Some((mut p, own)) = self.past.pop_back() else { break };
+                let k = n.min(p.frames);
+                let front = p.split(p.frames - k);
+                if front.frames > 0 {
+                    self.past.push_back((front, own));
+                }
+                n -= k;
+                match self.spans.front_mut() {
+                    Some((next, o)) if next.track == p.track && *o == own && p.pos + k as u64 == next.pos => (next.pos, next.music, next.frames) = (p.pos, p.music, next.frames + k),
+                    _ => self.spans.push_front((p, own)),
+                }
+                self.at = (p.track, p.pos);
+            }
+        } else {
+            self.ahead = (to - self.music_at) as usize;
+            self.skip_ahead();
+        }
+        self.count_pending();
+    }
+
+    /// The same, back only; how many frames that was.
+    pub fn wind_to(&mut self, to: u64) -> usize {
+        let before = self.music_at;
+        self.wind(to);
+        (before - self.music_at) as usize
+    }
+    /// What comes next is the beginning of a track.
+    pub fn begins(&self) -> bool {
+        self.spans.front().is_some_and(|(p, _)| p.pos == 0)
+    }
+    /// The last frame made was music, and it goes on.
+    pub fn sounds_on(&self) -> bool {
+        self.sounding
+    }
+    pub fn hush(&mut self) {
+        self.sounding = false;
+    }
+
+    /// Leaves out the next `n` frames of music, or as many as are ready; how many.
+    fn pass_over(&mut self, n: usize) -> usize {
+        self.count_pending();
+        let n = n.min(self.pending);
+        for lane in &mut self.lanes {
+            lane.filter.take(n);
+        }
+        let mut left = n;
+        while left > 0 {
+            let Some((p, own)) = self.spans.front_mut() else { break };
+            let k = left.min(p.frames);
+            let taken = Part { music: self.music_at, ..p.split(k) };
+            self.past.push_back((taken, *own));
+            self.music_at += k as u64;
+            self.at = (taken.track, taken.pos + if taken.kind == Kind::Track { k as u64 } else { 0 });
+            left -= k;
+            if p.frames == 0 {
+                self.spans.pop_front();
+            }
+        }
+        self.count_pending();
+        n
+    }
+
+    /// Begins anew at the frame `to` of a track, in the chain's frames. The filter gets some music ahead of it, so that it has rung in, and everything lies
+    /// where it would lie had the track run through. Returns the source frame to feed from; [`Chain::skip_ahead`] when that is done.
+    pub fn restart_at(&mut self, track: u32, to: u64) -> u64 {
+        let ahead = (self.music.hz as f64 * AHEAD_S) as u64;
+        // A source frame that lies on an output frame.
+        let from = self.ratio.back(to).saturating_sub(ahead) / self.ratio.down() * self.ratio.down();
+        self.restart(track, from);
+        self.enters &= to == 0;
+        (self.faded, self.ahead) = (false, (to - self.ratio.out(from)) as usize);
+        self.at = (track, to);
+        self.music_from += self.ahead as u64;
+        from
+    }
+    /// Leaves out what [`Chain::restart_at`] wanted ahead, or [`Chain::wind`], as far as it is there. `true`: the next frame is the one asked for.
+    pub fn skip_ahead(&mut self) -> bool {
+        if self.ahead > 0 {
+            self.ahead -= self.pass_over(self.ahead);
+        }
+        self.ahead == 0
+    }
+    /// The frame of the chain that a source frame makes.
+    pub fn frame_from(&self, source: u64) -> u64 {
+        self.ratio.out(source)
+    }
+    /// A place in the wire's frames as one in the chain's.
+    pub fn place_of(&self, wire: u64) -> u64 {
+        self.frame_of(wire)
+    }
+
+    /// The old stays for as long as the change can wait for it: the way begins so late that it ends `frames` from here.
+    pub fn end_the_way(&mut self, frames: usize) {
+        self.lanes.iter_mut().filter_map(|l| l.again.as_mut()).for_each(|a| a.wait = frames.saturating_sub(a.len));
+    }
+    /// From here on the music is heard.
+    pub fn let_through(&mut self) {
+        self.lanes.iter_mut().for_each(|l| l.fade = Fade::stay(1.0));
+    }
+
+    /// The level from the next frame on, bass and treble with it. What it was before is in the old, and the crossing goes over.
+    pub fn level_from_here(&mut self, level: Level) {
+        self.start_at(level);
+    }
+    /// For music that nobody hears: no crossing is needed.
+    pub fn set_level(&mut self, level: Level) {
+        self.level = level;
+        self.lanes.iter_mut().for_each(|l| l.volume.set(level, self.rested));
+    }
+
+    /// Everything is in place behind [`Chain::leave`]: the processes find their state in the music just ahead, and the crossing is set. `to_silence`: the music
+    /// goes on by its count, but is not heard. `meets`: it is other music than before. Returns how many frames the change takes.
+    pub fn arrive(&mut self, to_silence: bool, meets: bool, helper: Option<&Helper>) -> Result<usize, String> {
+        let frames = |s: f64| (self.rate_hz as f64 * s) as usize;
+        let (span, most, meet) = (frames(dsp_change::LONGEST_S), frames(WARM_S), frames(MEET_S));
+        let warm = if self.delay == 0 && self.linked.is_empty() && self.lanes.iter().all(|l| l.processes.is_empty() && !l.volume.is_staged()) { 0 } else { most.min(self.lanes.iter().map(|l| l.filter.used()).min().unwrap_or(0)) };
+        if warm > 0 {
+            for lane in &mut self.lanes {
+                lane.filter.back(warm);
+                lane.fade = Fade::stay(1.0);
+            }
+            self.run(Job::Level { audio: warm, silence: 0 }, helper)?;
+            if !self.linked.is_empty() {
+                Self::link(&mut self.linked, &mut self.lanes, |l| &mut l.block)?;
+            }
+            self.hold(warm, self.in_db(|v| v.made()));
+            self.let_go_of_held();
+        }
+        let fade = if to_silence { 0.0 } else { 1.0 };
+        // A track that begins after silence begins as it is.
+        let (begins, leads) = (self.begins(), self.leads());
+        let Some(ear) = &mut self.ear else { return Ok(0) };
+        ear.clear();
+        let mut silent = true;
+        for lane in &mut self.lanes {
+            lane.fade = Fade::stay(fade);
+            let Some(a) = &lane.again else { continue };
+            let staged = lane.volume.is_staged();
+            let gain = if staged { fade } else { lane.volume.now().gain * fade };
+            if staged {
+                // What bass and treble make of the music is a part of the difference. They hear it ahead of time, and then find their state once more.
+                if !to_silence {
+                    lane.block.clear();
+                    lane.block.extend_from_slice(lane.filter.peek(span));
+                    lane.volume.process(&mut lane.block);
+                }
+                lane.volume.rest();
+                lane.volume.set(self.level, true);
+            }
+            let new = if staged && !to_silence { &lane.block[..] } else { lane.filter.peek(span) };
+            silent &= a.old.iter().take(span).all(|x| x.abs() < 1e-9);
+            ear.hear(span, |i| a.old.get(i).copied().unwrap_or(0.0) - new.get(i).copied().unwrap_or(0.0) * gain);
+            if staged && !to_silence {
+                lane.filter.back(warm);
+                lane.block.clear();
+                lane.block.extend_from_slice(lane.filter.take(warm));
+                lane.volume.process(&mut lane.block);
+            }
+        }
+        let waiting = self.lanes.first().and_then(|l| l.again.as_ref()).map_or(0, |a| a.old.len());
+        // The beginning itself is heard whole.
+        let waiting = if leads > 0 { waiting.min(leads) } else { waiting };
+        let at = self.recent[7].from;
+        let spent = self.recent[..7].iter().map(|c| c.share * left_of(at.saturating_sub(c.from) as f64 / self.wire.frame_hz as f64)).sum();
+        let (length, share) = ear.length(spent);
+        let len = match () {
+            _ if silent && (begins || to_silence) => 0,
+            _ if silent => length,
+            _ if meets => length.max(meet).min(waiting),
+            _ => length.min(waiting),
+        };
+        let until = at + self.settled() + (len as u64 * self.wire.frame_hz as u64).div_ceil(self.rate_hz as u64);
+        let c = &mut self.recent[7];
+        (c.share, c.until) = (c.share.max(share), c.until.max(until));
+        self.lanes.iter_mut().for_each(|l| l.again.iter_mut().for_each(|a| (a.wait, a.done, a.len) = (0, 0, len)));
+        Ok(len)
+    }
+
+    /// Music that is counted and not heard, while the old is turned down over it.
+    pub fn play_unheard(&mut self, frames: usize, out: &mut Made, helper: Option<&Helper>) -> Result<(), String> {
+        self.make(frames, None, false, out, helper)
     }
 
     /// The processes that see both lanes' blocks, the ones that `of` names.

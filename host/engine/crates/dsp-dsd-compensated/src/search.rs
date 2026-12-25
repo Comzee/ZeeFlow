@@ -8,7 +8,7 @@
 
 use crate::design::Loop;
 use crate::lanes::{Job, Lanes, unpack};
-use dsp_api::Modulator;
+use dsp_api::{Kept, Modulator};
 
 /// Output bit `k` belongs to input sample `k - delay(paths)`; the first bits are a silent pattern. To get the end of the music, feed that much silence after it.
 pub const fn delay(paths: usize) -> usize {
@@ -120,6 +120,7 @@ impl<L: Lanes, const N: usize> Paths<L, N> {
     }
 }
 
+#[derive(Clone)]
 pub struct Search<L: Lanes, const N: usize> {
     t: Tuning,
     seed: u64,
@@ -142,6 +143,13 @@ impl<L: Lanes, const N: usize> Search<L, N> {
             history: Box::new([[0; BLOCK]; 2]), ready: Box::new([0; BLOCK / 8]), filled: 0 };
         s.reset();
         s
+    }
+
+    /// Everything that moves while it runs, taken over from another one of the same tuning.
+    fn go_to(&mut self, o: &Self) {
+        (self.paths, self.rng, self.clipped, self.overloads, self.filled) = (o.paths, o.rng, o.clipped, o.overloads, o.filled);
+        *self.history = *o.history;
+        *self.ready = *o.ready;
     }
 
     /// Input made safe, in bits of +-1: NaN becomes silence, everything beyond the range is clipped.
@@ -255,6 +263,8 @@ impl<L: Lanes, const N: usize> Modulator for Search<L, N> {
         for (i, b) in self.ready.iter_mut().enumerate() { *b = SILENCE[i % 2]; }
     }
     fn overloads(&self) -> u64 { self.overloads }
+    fn save(&self, place: &mut Kept) -> bool { place.put(self, |kept, now| kept.go_to(now)) }
+    fn restore(&mut self, kept: &Kept) -> bool { kept.get::<Self>().map(|kept| self.go_to(kept)).is_some() }
 }
 
 /// One channel. `seed` starts the dither: give every channel another one, and the same one to get the same bits again.

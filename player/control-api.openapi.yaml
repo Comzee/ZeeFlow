@@ -103,6 +103,24 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Status'}
         default: {$ref: '#/components/responses/Problem'}
+  /listening-test:
+    get:
+      summary: The blind listening test as it stands. What is hidden is not in it before the test is over
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ListeningTest'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      summary: Make both versions of a passage of the current track, in the background. A is what plays now, B the same with changes
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListeningRequest'}}}}
+      responses:
+        '200': {description: Begun, content: {application/json: {schema: {$ref: '#/components/schemas/ListeningTest'}}}}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      summary: Begin the test, listen, answer, end it
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListeningAct'}}}}
+      responses:
+        '200': {description: Carried out; the test after it, content: {application/json: {schema: {$ref: '#/components/schemas/ListeningTest'}}}}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     token: {type: http, scheme: bearer}
@@ -124,7 +142,7 @@ components:
         name: {type: string}
         api_version: {type: string, examples: ['1.0']}
         boot_id: {type: string, description: 'New at every start of the host.'}
-        features: {type: array, items: {type: string}, examples: [[guard, trim, whole_track_in_ram, dsp]]}
+        features: {type: array, items: {type: string}, examples: [[guard, trim, whole_track_in_ram, dsp, listening_test]]}
         max_queue_items: {type: integer, minimum: 2}
         max_track_bytes: {type: integer, description: 'Largest file this host accepts.'}
         formats: {type: array, items: {type: string}, examples: [[audio/flac, audio/wav]]}
@@ -283,6 +301,147 @@ components:
         command_id: {$ref: '#/components/schemas/CommandId'}
         choose: {$ref: '#/components/schemas/DspChoice', minProperties: 1}
         when: {enum: [next_track, now], default: next_track, description: 'now: the music goes on with it; if the output rate or the modulator changes, the current track starts again at the place it had reached.'}
+    ListeningRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, b]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        b: {$ref: '#/components/schemas/ListeningChange'}
+        passage:
+          type: object
+          description: 'Left out: the host looks for the passage in which the two differ most.'
+          additionalProperties: false
+          required: [from_s, to_s]
+          properties:
+            from_s: {type: number, minimum: 0, maximum: 604800}
+            to_s: {type: number, minimum: 0, maximum: 604800}
+        length_s: {type: number, minimum: 2, maximum: 30, default: 6, description: 'Of the passage the host looks for.'}
+        check: {enum: [level, low-pass, noise], description: 'The known difference the listener is checked with. Left out: the kind most like the difference.'}
+        loud_db_spl: {type: number, minimum: 60, maximum: 120, default: 95, description: 'How loud the loudest seconds of the track reach the ear.'}
+    ListeningChange:
+      type: object
+      description: 'What B differs in from A. Nothing at all is allowed: a test of the test.'
+      additionalProperties: false
+      properties:
+        choose: {$ref: '#/components/schemas/DspChoice'}
+        leave_out: {type: array, maxItems: 32, items: {type: string, minLength: 1, maxLength: 64}, description: 'Processes, from `leave_out` of the test. Never a limiter.'}
+        limiter: {type: string, minLength: 1, maxLength: 64, description: 'Another limiter in the place of the present one, from `limiters`.'}
+        volume_db: {type: number, minimum: -20, maximum: 0, default: 0, description: 'B softer than A by this much, after both were made equally loud.'}
+    ListeningAct:
+      type: object
+      additionalProperties: false
+      required: [session_id, command_id, do]
+      properties:
+        session_id: {$ref: '#/components/schemas/SessionId'}
+        command_id: {$ref: '#/components/schemas/CommandId'}
+        do: {enum: [begin, listen, answer, skip_check, give_up, close]}
+        task: {enum: [abx, preference]}
+        rounds: {type: integer, minimum: 1, description: 'At most so many: one of `lengths`.'}
+        button: {enum: [a, b, x, y, one, two]}
+      oneOf:
+        - {properties: {do: {const: begin}, button: false}, required: [task, rounds]}
+        - {properties: {do: {enum: [listen, answer]}, task: false, rounds: false}, required: [button]}
+        - {properties: {do: {enum: [skip_check, give_up, close]}, task: false, rounds: false, button: false}}
+    ListeningName:
+      type: object
+      required: [id, name]
+      properties: {id: {type: string}, name: {type: string}}
+    ListeningOdds:
+      type: object
+      required: [guesser, finds, mean_rounds]
+      properties:
+        guesser: {type: number, description: 'How often somebody who hears nothing is told that there is a difference.'}
+        finds: {type: array, minItems: 4, maxItems: 4, items: {type: number}, description: 'How often somebody is who is right (or votes the same way) in 60, 70, 80 or 90 % of rounds.'}
+        mean_rounds: {type: number, description: 'Rounds a guesser needs on average.'}
+    ListeningSpot:
+      type: [object, 'null']
+      required: [db, hz, at_s]
+      description: 'The largest value of one view of the hearing model. null: no difference.'
+      properties:
+        db: {type: number, description: 'Against the threshold; below 0 it is not heard.'}
+        hz: {type: number}
+        at_s: {type: number, description: 'In the track.'}
+    ListeningReport:
+      type: [object, 'null']
+      required: [a, from_s, to_s, looked_at, others, same, worst_db, music_db, best_share, noise, burst, level, down_db, left_db, left_lu, late_us, dips, loud_db_spl, steps]
+      properties:
+        a: {type: object, additionalProperties: {type: string}, description: 'What A was made with: kind of DSP to id.'}
+        from_s: {type: number}
+        to_s: {type: number}
+        looked_at: {type: [number, 'null'], description: 'Share of the track that was searched; null when the passage was given.'}
+        others: {type: array, items: {type: object, required: [from_s, db], properties: {from_s: {type: number}, db: {type: number}}}}
+        same: {type: boolean, description: 'Bit for bit.'}
+        worst_db: {type: [number, 'null'], description: 'The largest of the three views.'}
+        music_db: {type: [number, 'null'], description: 'The same without the short silence before the passage begins again: a noise floor is heard there that music hides.'}
+        best_share: {type: number, description: 'The share of right answers of a listener as good as the model''s.'}
+        noise: {$ref: '#/components/schemas/ListeningSpot', description: 'The difference as a sound beside the music.'}
+        burst: {$ref: '#/components/schemas/ListeningSpot', description: 'The same within 6 ms.'}
+        level: {$ref: '#/components/schemas/ListeningSpot', description: 'Bands that get louder or softer.'}
+        down_db: {type: array, minItems: 2, maxItems: 2, items: {type: number, maximum: 0}, description: 'What A and B were turned down by.'}
+        left_db: {type: number, description: 'Difference in loudness left, by the hearing model.'}
+        left_lu: {type: [number, 'null'], description: 'The same by ITU-R BS.1770.'}
+        late_us: {type: number, description: 'How much later B came; it was taken off.'}
+        dips: {type: boolean, description: 'Every switch goes through 40 ms of silence, because a cross-fade would tell.'}
+        loud_db_spl: {type: number}
+        steps: {type: array, items: {type: object, required: [kind, size, over_db], properties: {kind: {enum: [level, low-pass, noise]}, size: {type: number, description: 'dB softer, Hz, or bits.'}, over_db: {type: number}}}}
+    ListeningTest:
+      type: object
+      required: [stage, playing, left_alone, progress, why, leave_out, limiters, lengths, b, report, session, result]
+      properties:
+        stage: {enum: [none, preparing, failed, ready, check, rounds, over]}
+        playing: {type: boolean, description: 'The passage plays (or is paused). false in a running test: something else was played; the next `listen` goes on, or makes the versions again first.'}
+        left_alone: {type: boolean, description: 'Nothing was pressed for 10 minutes: the versions were let go of, and a test under way was given up. Prepare again.'}
+        progress: {type: [object, 'null'], required: [share, doing], properties: {share: {type: number}, doing: {type: string}}}
+        why: {type: [string, 'null'], description: 'Why there can be no test, for people.'}
+        leave_out: {type: array, items: {$ref: '#/components/schemas/ListeningName'}}
+        limiters: {type: array, items: {$ref: '#/components/schemas/ListeningName'}}
+        lengths:
+          type: array
+          items:
+            type: object
+            required: [rounds, abx, preference]
+            properties:
+              rounds: {type: integer}
+              abx: {$ref: '#/components/schemas/ListeningOdds'}
+              preference: {$ref: '#/components/schemas/ListeningOdds'}
+        b: {type: [object, 'null'], required: [choose, leave_out, limiter, volume_db], properties: {choose: {type: object}, leave_out: {type: array, items: {type: string}}, limiter: {type: [string, 'null']}, volume_db: {type: number}}}
+        report: {$ref: '#/components/schemas/ListeningReport'}
+        session:
+          type: [object, 'null']
+          required: [task, rounds, seal, step, round, button, heard, may_answer, last_right, checks]
+          properties:
+            task: {enum: [abx, preference]}
+            rounds: {type: integer}
+            seal: {type: string, pattern: '^[0-9a-f]{64}$', description: 'SHA-256 of `key`, shown before the first round.'}
+            step: {type: [integer, 'null'], description: 'The step of the check that is on, from 0; null in the rounds.'}
+            round: {type: integer, minimum: 0}
+            button: {enum: [a, b, x, y, one, two]}
+            heard: {type: boolean, description: 'What `button` stands for has been heard, not only asked for.'}
+            may_answer: {type: boolean, description: 'What is hidden in this round has been heard.'}
+            last_right: {type: [boolean, 'null'], description: 'Only in the check.'}
+            checks: {type: array, items: {type: object, required: [right, rounds, passed], properties: {right: {type: integer}, rounds: {type: integer}, passed: {type: boolean}}}}
+        result:
+          type: [object, 'null']
+          description: 'null until the test is over.'
+          required: [verdict, right, rounds, luck, share, heard_share, check_step, says_nothing, swapped, key, opened]
+          properties:
+            verdict: {enum: [heard, not_heard, prefers_a, prefers_b, no_preference, unfinished]}
+            right: {type: integer, description: 'Right answers; votes for A in a preference test.'}
+            rounds: {type: integer}
+            luck: {type: [number, 'null'], description: 'How often a guesser does at least as well.'}
+            share: {$ref: '#/components/schemas/ListeningRange', description: 'Shares of right answers, or votes for A, that fit the result: 95 %, one-sided each way.'}
+            heard_share: {$ref: '#/components/schemas/ListeningRange', description: 'The same as rounds in which the difference was heard, when all others are guesses.'}
+            check_step: {type: [integer, 'null'], description: 'The hardest step of the check that was passed.'}
+            says_nothing: {type: boolean, description: 'Not heard, by somebody who did not hear the plain difference either; or not finished.'}
+            swapped: {type: boolean, description: 'Wrong more often than chance: heard, perhaps, with the names mixed up.'}
+            key: {type: string}
+            opened: {type: array, items: {type: object, required: [hidden, said, at_s], properties: {hidden: {enum: [a, b]}, said: {enum: [a, b]}, at_s: {type: number}}}}
+    ListeningRange:
+      type: [object, 'null']
+      required: [low, high]
+      properties: {low: {type: number}, high: {type: number}}
     Status:
       type: object
       required: [boot_id, seq, session, state, active_output_id, play_serial, current_item_id, position_s, queue, outputs, last_error]

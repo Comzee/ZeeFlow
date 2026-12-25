@@ -22,6 +22,7 @@ reading the rest.
 | [`loader`](crates/loader/README.md) | a whole track into RAM, FLAC decoding, the list, the preload of the next track |
 | [`dsp-api`](crates/dsp-api) | the small types every filter, shaper and modulator is written against |
 | [`dsp-basic`](crates/dsp-basic) | a plain set of DSP parts to start with |
+| [`blind`](crates/blind), [`dsp-hearing`](crates/dsp-hearing) | the order, the limits and the figures of the [blind listening test](../../docs/dsp/listening-test.md); the hearing model behind it |
 | other `dsp-*` | more filters, shapers and modulators: [the sound parts](../../docs/dsp/README.md), a page for each |
 | [`sender`](crates/sender/README.md) | the Rust side of the [ZeeFlow sender](../sender/README.md), a C library |
 

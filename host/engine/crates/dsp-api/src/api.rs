@@ -87,8 +87,37 @@ pub trait Quantiser: Send {
     /// Samples of digital silence after which its words rest at zero, counted from now. A stream that ends sooner would end with a small step. 0 for
     /// all that add nothing to the music but noise.
     fn settle(&self) -> usize { 0 }
+    /// It adds a constant to the music, which comes and goes slowly.
+    fn lifts(&self) -> bool { false }
 }
 
 /// One channel of a DSD modulator. `input` is at the DSD rate; its length is a multiple of 8. `delay`: so many bits come out before
 /// the one that belongs to the first sample, a multiple of 32. One that tries several streams of bits needs that to decide.
-pub trait Modulator: Send { fn process(&mut self, input: &[f64], output: &mut [u8]); fn reset(&mut self); fn overloads(&self) -> u64; fn delay(&self) -> usize { 0 } }
+pub trait Modulator: Send {
+    fn process(&mut self, input: &[f64], output: &mut [u8]);
+    fn reset(&mut self);
+    fn overloads(&self) -> u64;
+    fn delay(&self) -> usize { 0 }
+    /// Puts a copy of its whole state into `place`, to go back there with [`Modulator::restore`]: from then on the same input gives the same bits again. The
+    /// first copy in a place may allocate, later ones must not. `false`: it cannot do that, and a host goes without.
+    fn save(&self, _place: &mut Kept) -> bool { false }
+    /// `false`, and nothing has changed: this is no state of its kind.
+    fn restore(&mut self, _kept: &Kept) -> bool { false }
+}
+
+/// A place for one state of a [`Modulator`], empty at first.
+#[derive(Default)]
+pub struct Kept(Option<Box<dyn std::any::Any + Send>>);
+
+impl Kept {
+    /// The state in it, if it is one of this type.
+    pub fn get<T: 'static>(&self) -> Option<&T> { self.0.as_ref()?.downcast_ref() }
+    /// Puts `state` in: with `copy` over the one that is there, or as a new one.
+    pub fn put<T: Clone + Send + 'static>(&mut self, state: &T, copy: impl FnOnce(&mut T, &T)) -> bool {
+        match self.0.as_mut().and_then(|k| k.downcast_mut::<T>()) {
+            Some(kept) => copy(kept, state),
+            None => self.0 = Some(Box::new(state.clone())),
+        }
+        true
+    }
+}

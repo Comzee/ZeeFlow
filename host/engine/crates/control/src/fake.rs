@@ -72,6 +72,12 @@ pub struct FakeEngine {
     left: Vec<Option<PlaysOn>>,
     /// Per output.
     dsp: Vec<Dsp>,
+    /// The listening test: seconds since it was asked for, of which the preparation takes one, and the version heard.
+    listening: Option<(f64, Compare)>,
+    pub sound: Option<usize>,
+    /// What is asked for in a listening test does not come out yet.
+    pub sound_waits: bool,
+    versions_gone: bool,
 }
 
 const FAR: &str = "this output's target plays from its memory: stop first";
@@ -122,6 +128,10 @@ impl FakeEngine {
             ceiling_db: limits.iter().map(|l| l.max_db()).collect(),
             left: vec![None; limits.len()],
             dsp: limits.iter().map(|_| Dsp { chosen: DspKind::ALL.into_iter().filter_map(|k| OPTIONS.iter().find(|x| x.0 == k)).map(|x| (x.0, Id::new(x.1).unwrap())).collect(), pending: false }).collect(),
+            listening: None,
+            sound: None,
+            sound_waits: false,
+            versions_gone: false,
             limits,
             output: None,
             profile: Output(0),
@@ -184,6 +194,8 @@ impl FakeEngine {
     }
 
     fn begin(&mut self, s: Start) {
+        self.sound = None;
+        self.versions_gone |= self.listening().stage == ListeningStage::Ready;
         self.let_go();
         self.current = Some(s.item_id);
         self.position_s = s.position_s;
@@ -249,6 +261,12 @@ impl FakeEngine {
         self.coming_db = f32::NEG_INFINITY;
         self.boosted = false;
         self.observe();
+        if let Some((since, _)) = &mut self.listening {
+            *since += seconds;
+        }
+        if self.sound.is_some() {
+            return; // Round and round.
+        }
         for left in &mut self.left {
             *left = left.map(|p| PlaysOn { left_s: p.left_s - seconds, ..p }).filter(|p| p.left_s > 0.0);
         }
@@ -286,7 +304,7 @@ impl FakeEngine {
 
 impl Engine for FakeEngine {
     fn capabilities(&self) -> Capabilities {
-        Capabilities { formats: vec!["audio/flac".into()], max_queue_items: 256, max_track_bytes: Some(768 << 20), features: vec!["trim".into(), "whole_track_in_ram".into()] }
+        Capabilities { formats: vec!["audio/flac".into()], max_queue_items: 256, max_track_bytes: Some(768 << 20), features: vec!["trim".into(), "whole_track_in_ram".into(), "listening_test".into()] }
     }
 
     fn status(&self) -> Status {
@@ -443,7 +461,80 @@ impl Engine for FakeEngine {
         Ok(())
     }
 
+    fn listening_parts(&self) -> ListeningParts {
+        ListeningParts { leave_out: vec![("room".into(), "Room correction".into())], limiters: vec![("limiter-quick".into(), "Quick limiter".into())] }
+    }
+    fn listening_prepare(&mut self, ask: Compare) -> Result<(), EngineError> {
+        if self.state == State::Stopped {
+            return Err(EngineError::OutOfReach("play the track that the test is to be made with first"));
+        }
+        if ask.leave_out.iter().any(|n| n != "room") {
+            return Err(EngineError::OptionRefused("there is no such process to leave out".into()));
+        }
+        (self.listening, self.sound, self.versions_gone) = (Some((0.0, ask)), None, false);
+        Ok(())
+    }
+    fn listening(&self) -> Listening {
+        let Some((since, ask)) = &self.listening else { return Listening::default() };
+        if *since < 1.0 {
+            return Listening { stage: ListeningStage::Preparing(*since, "making version A"), report: None };
+        }
+        let (from_s, to_s) = ask.passage.unwrap_or((30.0, 30.0 + ask.length_s));
+        let same = ask.choose.is_empty() && ask.leave_out.is_empty() && ask.limiter.is_none() && ask.volume_db == 0.0;
+        let spot = |db| (!same).then_some((db, 3000.0, from_s + 1.0));
+        let report = ListeningReport {
+            a: self.dsp[self.profile.index()].chosen.clone(),
+            from_s,
+            to_s,
+            looked_at: ask.passage.is_none().then_some(1.0),
+            others: if ask.passage.is_none() { vec![(60.0, -3.5)] } else { Vec::new() },
+            same,
+            noise: spot(-4.0),
+            burst: spot(-9.0),
+            level: spot(-1.5),
+            music_db: spot(-1.5).map(|s| s.0),
+            down_db: [0.0, -0.1],
+            left_db: 0.004,
+            left_lu: Some(-0.03),
+            late_us: 0.0,
+            dips: false,
+            steps: vec![("level".into(), 2.0, 20.0), ("level".into(), 0.7, 11.0), ("level".into(), 0.3, 3.6)],
+            loud_spl: ask.loud_spl,
+        };
+        let stage = if self.sound.is_some() { ListeningStage::Playing } else if self.versions_gone { ListeningStage::LetGo } else { ListeningStage::Ready };
+        Listening { stage, report: Some(std::sync::Arc::new(report)) }
+    }
+    fn listening_play(&mut self, version: usize) -> Result<(), EngineError> {
+        if std::mem::take(&mut self.versions_gone) {
+            self.listening.as_mut().expect("versions").0 = 0.0;
+            self.state = State::Paused;
+            return Err(EngineError::OutOfReach("the two versions are being made again"));
+        }
+        if self.listening().stage != ListeningStage::Ready && self.sound.is_none() {
+            return Err(EngineError::OutOfReach("no listening test is prepared"));
+        }
+        (self.sound, self.state) = (Some(version), State::Playing);
+        Ok(())
+    }
+    fn listening_sound(&mut self, version: usize) -> Result<(), EngineError> {
+        if self.sound.is_none() || version > 4 {
+            return Err(EngineError::OutOfReach("no listening test runs"));
+        }
+        self.sound = Some(version);
+        Ok(())
+    }
+    fn listening_heard(&self) -> bool {
+        self.sound.is_some() && self.state == State::Playing && !self.sound_waits
+    }
+    fn listening_end(&mut self) {
+        if self.sound.is_some() {
+            self.state = State::Paused;
+        }
+        (self.listening, self.sound) = (None, None);
+    }
+
     fn stop(&mut self) {
+        self.sound = None;
         self.let_go();
         self.choice_heard();
         self.state = State::Stopped;

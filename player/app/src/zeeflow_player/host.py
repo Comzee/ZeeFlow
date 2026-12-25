@@ -324,6 +324,16 @@ class HostClient:
         path = f"/outputs/{quote(output, safe='')}/dsp"
         return self._command("PUT", path, lambda: {"choose": choose, "when": when})
 
+    def listening(self) -> dict:
+        """The blind listening test as it stands."""
+        return self._send("GET", "/listening-test")
+
+    def listening_prepare(self, body: dict) -> dict:
+        return self._command("PUT", "/listening-test", lambda: body)
+
+    def listening_act(self, body: dict) -> dict:
+        return self._command("POST", "/listening-test", lambda: body)
+
     # -- the event stream (the watcher thread) --
 
     def events(self) -> Iterator[dict]:

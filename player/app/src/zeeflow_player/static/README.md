@@ -20,13 +20,15 @@ How they work:
 - When another player controls the host, a command asks the user before it takes over.
 - The sound panel (`core/dsp-panel.js`: filter, dither, modulator, format) shows what the host lists and nothing else. It is there only when the host
   has the feature `dsp` ([control API](../../../../control-api.md#choosing-the-dsp)).
+- The blind test (`core/listening-test.js`, [what it is](../../../../../docs/dsp/listening-test.md)) opens from the sound panel when the host has the feature `listening_test`. The host
+  keeps the hidden order; the page never learns it before the end, and every press locks the buttons for the same time. Its sentences are pure functions with tests of their own.
 - An output whose target plays from its memory ([control API](../../../../control-api.md#an-output-that-plays-from-memory)) cannot be paused, and
   its level and place are locked while it plays (`core/preload.js`). A banner says how long it plays on after a stop.
 - With a password set, an answer "log in first" leads to `/login`, a page the server makes itself.
 - A large cover is shown once it has loaded; until then the small one of the same album, or nothing (`core/large-art.js`).
 - The pages call only the player's server. Cover pictures come from the addresses it gives.
 
-Tests: `tests/test_palette.py`, `tests/test_volume_memory.py`, `tests/test_dsp_panel.py`, `tests/test_progress.py`, `tests/test_preload.py`, `tests/test_quality.py`, `tests/test_large_art.py` and `tests/test_bulk_batches.py` in `player/app` (all but the first need `node`).
+Tests: `tests/test_palette.py`, `tests/test_volume_memory.py`, `tests/test_dsp_panel.py`, `tests/test_listening_page.py`, `tests/test_progress.py`, `tests/test_preload.py`, `tests/test_quality.py`, `tests/test_large_art.py` and `tests/test_bulk_batches.py` in `player/app` (all but the first need `node`).
 
 ## Taken from others
 

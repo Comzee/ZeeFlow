@@ -137,6 +137,10 @@ export const getHost = (o) => apiFetch('/api/host', o);
 export const getDsp = (output, o) => apiFetch('/api/host/dsp?output=' + encodeURIComponent(output), o);
 export const setDsp = (output, choose, when, o) =>
     apiFetch('/api/host/dsp', { method: 'POST', body: { output, choose, when }, ...o });
+/* The host's blind listening test: see it, make the two versions, take it (core/listening-test.js). */
+export const getTest = (o) => apiFetch('/api/host/listening-test', { silent: true, ...o });
+export const prepareTest = (body) => apiFetch('/api/host/listening-test', { method: 'PUT', silent: true, body });
+export const actInTest = (body) => apiFetch('/api/host/listening-test', { method: 'POST', silent: true, body });
 export const getOutputs = (o) => apiFetch('/api/output', o);
 export const setOutput = (output) => apiFetch('/api/output', { method: 'POST', body: { output } });
 

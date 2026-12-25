@@ -11,7 +11,7 @@ use crate::dither::Dither;
 use crate::Spec;
 use crate::shape::{Bank, Loop, Shape, MODES};
 use crate::words::Words;
-use dsp_api::Modulator;
+use dsp_api::{Kept, Modulator};
 
 /// Highest input level that is passed on. Louder input is clipped here and counted.
 // SOURCE: public | Scarlet Book part 2, annex D.3.1, via docs/research/dsp/07-delta-sigma-dsd/dsd-format-and-processing.md: any 28 bits may hold 4 to 24 ones, thus 20/28 of full scale, +3.1 dBFS
@@ -259,7 +259,20 @@ fn level(reader: &Reader, sums: &(Bank, Bank), mean: f64) -> f64 {
     mean * reader.direct + ((parts[0] + parts[1]) + (parts[2] + parts[3]))
 }
 
-impl<W: Words> Modulator for WordLoop<W> {
+/// All that changes in a [`WordLoop`] while it runs.
+#[derive(Clone)]
+struct Moment<W> {
+    sums: (Bank, Bank),
+    words: W,
+    dither: Dither,
+    rung: usize,
+    staying: u32,
+    clipping: bool,
+    levels: (f64, f64),
+    counts: (u64, u64),
+}
+
+impl<W: Words + 'static> Modulator for WordLoop<W> {
     fn process(&mut self, input: &[f64], output: &mut [u8]) {
         #[cfg(target_arch = "x86_64")]
         if std::is_x86_feature_detected!("avx2") {
@@ -285,6 +298,28 @@ impl<W: Words> Modulator for WordLoop<W> {
     /// Stretches of input that had to be clipped or were not numbers, plus drops of the sums.
     fn overloads(&self) -> u64 {
         self.overloads
+    }
+
+    fn save(&self, place: &mut Kept) -> bool {
+        let now = Moment {
+            sums: self.sums,
+            words: self.words.clone(),
+            dither: self.dither.clone(),
+            rung: self.rung,
+            staying: self.staying,
+            clipping: self.clipping,
+            levels: (self.quiet, self.previous),
+            counts: (self.overloads, self.calmed),
+        };
+        place.put(&now, |kept, now| *kept = now.clone())
+    }
+
+    fn restore(&mut self, kept: &Kept) -> bool {
+        let Some(kept) = kept.get::<Moment<W>>() else { return false };
+        (self.sums, self.words, self.dither) = (kept.sums, kept.words.clone(), kept.dither.clone());
+        (self.rung, self.staying, self.clipping) = (kept.rung, kept.staying, kept.clipping);
+        ((self.quiet, self.previous), (self.overloads, self.calmed)) = (kept.levels, kept.counts);
+        true
     }
 }
 

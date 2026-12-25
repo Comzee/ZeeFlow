@@ -77,3 +77,32 @@
 .dsp-error { color: var(--danger); font-size: 0.8125rem; }
 .dsp .ask-buttons { margin-top: 10px; }
 .dsp .ask-buttons button { padding: 10px 16px; font-size: 0.875rem; white-space: nowrap; }
+
+/* The blind listening test (core/listening-test.js) */
+.dsp .ask-buttons { flex-wrap: wrap; }
+.lt .dsp-list > * + * { margin-top: 10px; }
+.lt .dsp-list > p { padding: 0; }
+.lt .dsp-list { padding: 14px 20px; }
+.lt .dsp-list > details + details, .lt details { border-top: none; }
+.lt summary { gap: 8px; padding: 6px 0; color: var(--text2); font-size: 0.8125rem; }
+.lt summary::before { content: '\203A'; font-size: 1.125rem; line-height: 1; transition: transform 0.15s var(--ease-out-quart); }
+.lt details[open] > summary::before { transform: rotate(90deg); }
+.lt-head { font-size: 1.0625rem; font-weight: var(--fw-semibold); }
+.lt .dsp-list > .lt-warn { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--accent-subtle); }
+.lt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+.lt-pick { flex-wrap: nowrap; }
+.lt-set { min-width: 0; padding: 6px 12px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.lt-set legend { padding: 0 6px; color: var(--text2); font-size: 0.8125rem; }
+.lt select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 0.875rem; }
+.lt-line button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.lt progress { width: 100%; accent-color: var(--accent); }
+.lt-pads { display: flex; gap: 10px; }
+.lt-pads button { flex: 1; min-height: 64px; border: 1px solid var(--border); border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 1.25rem; font-weight: var(--fw-semibold); cursor: pointer; }
+.lt-pads button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-subtle); }
+.lt-pads button[aria-busy="true"] { border-style: dashed; }
+.lt-answers button { min-height: 48px; font-size: 1rem; }
+/* The same look while a press is on its way, whatever was pressed */
+.lt-pads button:disabled { opacity: 0.6; cursor: default; }
+.lt-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.lt-table th, .lt-table td { padding: 3px 8px 3px 0; text-align: left; }
+.lt-seal p, .lt-key { overflow-wrap: anywhere; }

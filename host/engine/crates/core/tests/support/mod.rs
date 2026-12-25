@@ -9,10 +9,11 @@ pub mod flac;
 pub mod server;
 
 use dsp_api::{About, Cost, Kind, LinkedProcess, Modulator, Process, Registry, Resampler};
+use dsp_level::limiter::{LimiterSettings, LinkedLimiter};
 use engine_control::engine::*;
 use engine_core::{Config, CoreEngine, OutputConfig};
 use engine_sender::Sender;
-use engine_sender::fake::FakeOptions;
+pub use engine_sender::fake::FakeOptions;
 use flac::{Spec, encode};
 pub use server::*;
 use std::sync::Arc;
@@ -75,6 +76,11 @@ pub fn outputs() -> Vec<OutputConfig> {
     vec![plain, full]
 }
 
+/// The run is one with changes in what waits (`ZF_CHANGES=in-buffer`): what is said of the fades behind the buffer does not hold there; `tests/quiet.rs` has it.
+pub fn in_buffer() -> bool {
+    std::env::var("ZF_CHANGES").is_ok_and(|n| n == engine_core::Changes::InBuffer.name())
+}
+
 pub fn id(s: &str) -> ItemId {
     Id::new(s).unwrap()
 }
@@ -124,6 +130,15 @@ impl Resampler for Between {
     }
 }
 
+/// Far too loud.
+struct FourTimes;
+impl Process for FourTimes {
+    fn process(&mut self, block: &mut [f64]) {
+        block.iter_mut().for_each(|x| *x *= 4.0);
+    }
+    fn reset(&mut self) {}
+}
+
 /// Takes half of it away, or spoils a sample now and then.
 struct Half;
 
@@ -155,6 +170,16 @@ impl Process for Half {
     fn reset(&mut self) {}
 }
 
+/// Cuts off what is louder than 0.3.
+struct Rough;
+
+impl Process for Rough {
+    fn process(&mut self, block: &mut [f64]) {
+        block.iter_mut().for_each(|x| *x = x.clamp(-0.3, 0.3));
+    }
+    fn reset(&mut self) {}
+}
+
 /// Holds back 1.7 s, and breaks if it gets more than 50 ms at once: a part that much of whose work is due when the music ends.
 struct Patient(std::collections::VecDeque<f64>, usize);
 
@@ -172,6 +197,53 @@ impl Process for Patient {
     fn delay(&self) -> usize {
         self.0.len()
     }
+}
+
+/// Lets nothing through while it is shut: the worker stands in the middle of a block. And it can break, once.
+#[derive(Clone, Default)]
+pub struct Door(Arc<std::sync::atomic::AtomicU32>);
+
+impl Door {
+    pub fn shut(&self) {
+        self.0.store(1, std::sync::atomic::Ordering::SeqCst);
+    }
+    pub fn open(&self) {
+        self.0.store(0, std::sync::atomic::Ordering::SeqCst);
+    }
+    /// Lets `blocks` more through, and breaks.
+    pub fn break_after(&self, blocks: u32) {
+        self.0.store(3 + blocks, std::sync::atomic::Ordering::SeqCst);
+    }
+    /// Lets `blocks` more through, and is shut.
+    pub fn shut_after(&self, blocks: u32) {
+        self.0.store(1000 + blocks, std::sync::atomic::Ordering::SeqCst);
+    }
+    pub fn has_somebody(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == 2
+    }
+    pub fn wait_for_somebody(&self) {
+        while !self.has_somebody() {
+            std::thread::sleep(Duration::from_micros(50));
+        }
+    }
+    /// As the process "door".
+    pub fn add_to(&self, registry: &mut Registry) {
+        let door = self.clone();
+        registry.add_process("door", Arc::new(move |s| Some((0..s.channels).map(|_| Box::new(door.clone()) as Box<dyn Process>).collect())));
+    }
+}
+
+impl Process for Door {
+    fn process(&mut self, _: &mut [f64]) {
+        use std::sync::atomic::Ordering::SeqCst;
+        assert!(self.0.compare_exchange(3, 0, SeqCst, SeqCst).is_err(), "this part is broken, as the test wants");
+        let _ = self.0.fetch_update(SeqCst, SeqCst, |n| if n == 1000 { Some(1) } else { (n > 3).then(|| n - 1) });
+        while matches!(self.0.load(SeqCst), 1 | 2) {
+            let _ = self.0.compare_exchange(1, 2, SeqCst, SeqCst);
+            std::thread::sleep(Duration::from_micros(50));
+        }
+    }
+    fn reset(&mut self) {}
 }
 
 struct Spoiler(f64, usize);
@@ -253,6 +325,15 @@ impl Bench {
 
     /// `more`: parts beside the usual ones.
     pub fn with_parts(outputs: Vec<OutputConfig>, buffer_ms: u32, more: impl FnOnce(&mut Registry)) -> Bench {
+        Self::with_target(outputs, buffer_ms, FakeOptions::manual(), more)
+    }
+
+    /// The same with a target that asks for more or less at a time.
+    pub fn with_target(outputs: Vec<OutputConfig>, buffer_ms: u32, target: FakeOptions, more: impl FnOnce(&mut Registry)) -> Bench {
+        Self::with_config(outputs, buffer_ms, target, |c| more(&mut c.registry))
+    }
+
+    pub fn with_config(outputs: Vec<OutputConfig>, buffer_ms: u32, target: FakeOptions, change: impl FnOnce(&mut Config)) -> Bench {
         let server = Server::start();
         let mut registry = Registry::new();
         dsp_basic::register(&mut registry);
@@ -279,20 +360,26 @@ impl Bench {
         registry.describe(Kind::Process, "half-96k", About::new("", "", Cost::Low).offers(|_, hz| hz == 96_000).idle_elsewhere());
         registry.add_process("half-source", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
         registry.describe(Kind::Process, "half-source", About::new("", "", Cost::Low).source_only());
+        registry.add_process("rough", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Rough) as Box<dyn Process>).collect())));
         for (name, told) in [("holds-200ms", true), ("late-200ms", false)] {
             registry.add_process(name, Arc::new(move |s| Some((0..s.channels).map(|_| Box::new(Holds(vec![0.0; s.rate_hz as usize / 5].into(), told)) as Box<dyn Process>).collect())));
         }
         registry.add_process("patient", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Patient(vec![0.0; s.rate_hz as usize * 17 / 10].into(), s.rate_hz as usize)) as Box<dyn Process>).collect())));
+        registry.add_process("four-times", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(FourTimes) as Box<dyn Process>).collect())));
         registry.add_process("half", Arc::new(|s| Some((0..s.channels).map(|_| Box::new(Half) as Box<dyn Process>).collect())));
-        for (name, bad) in [("spoils-nan", f64::NAN), ("spoils-infinite", f64::INFINITY)] {
+        for (name, bad) in [("spoils-nan", f64::NAN), ("spoils-infinite", f64::INFINITY), ("spoils-huge", 1e300)] {
             registry.add_process(name, Arc::new(move |s| Some((0..s.channels).map(|_| Box::new(Spoiler(bad, 0)) as Box<dyn Process>).collect())));
         }
         let simple = registry.modulator("simple-2").unwrap();
         registry.add_modulator("late", Arc::new(move |s| Some(simple(s)?.into_iter().map(|m| Box::new(Late(m, vec![0x69; 256].into())) as Box<dyn Modulator>).collect())));
         registry.add_linked_process("swap", Arc::new(|_| Some(Box::new(Swap([vec![0.0; 300], vec![0.0; 300]])) as Box<dyn LinkedProcess>)));
+        // Its ceiling lies at half of full scale: a sample over it is seen, and not only cut off.
+        registry.add_linked_process("limiter-at-half", Arc::new(|s| {
+            let half = LimiterSettings { ceiling: 0.5, threshold: 0.5, ..LimiterSettings::PCM };
+            Some(Box::new(LinkedLimiter::new(s.rate_hz, s.channels, half)) as Box<dyn LinkedProcess>)
+        }));
         registry.add_linked_process("bad-both", Arc::new(|_| Some(Box::new(Faulty(50_000)) as Box<dyn LinkedProcess>)));
-        more(&mut registry);
-        let config = Config {
+        let mut config = Config {
             outputs,
             registry,
             loader: engine_loader::Config::new(&[&server.origin()]).unwrap(),
@@ -302,8 +389,14 @@ impl Bench {
             two_threads: true,
             buffer_ms,
         };
-        let sender = Sender::new_fake(&FakeOptions { capture_bytes: 256 << 20, ..FakeOptions::manual() }).unwrap();
-        Bench { engine: CoreEngine::new(config, sender).unwrap(), server }
+        change(&mut config);
+        let sender = Sender::new_fake(&FakeOptions { capture_bytes: 256 << 20, ..target }).unwrap();
+        let mut engine = CoreEngine::new(config, sender).unwrap();
+        // Any test can be run with the other way to make changes: `ZF_CHANGES=in-buffer`.
+        if let Some(changes) = std::env::var("ZF_CHANGES").ok().map(|n| engine_core::Changes::of(&n).expect("no such way")) {
+            [PLAIN, FULL].into_iter().for_each(|o| engine.set_changes(o, changes));
+        }
+        Bench { engine, server }
     }
 
     /// The usual outputs, with `output` active at its start level.

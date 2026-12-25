@@ -22,6 +22,7 @@ mod choice;
 mod design;
 mod level;
 mod line;
+mod listening;
 mod ring;
 mod shared;
 pub mod speed;
@@ -30,7 +31,7 @@ mod worker;
 use audio::{Events, PullSource};
 use choice::{Choice, Parts};
 use dsp_api::Registry;
-use engine_control::engine::{Apply, Capabilities, Dsp, DspKind, DspOption, EndpointPermit, Engine, EngineError, Gain, Id, Item, ItemId, Level, Load, Output, OutputLimits, PlaysOn, Start, State, Status};
+use engine_control::engine::{Apply, Capabilities, Compare, Dsp, DspKind, DspOption, EndpointPermit, Engine, EngineError, Gain, Id, Item, ItemId, Level, Listening, ListeningParts, ListeningStage, Load, Output, OutputLimits, PlaysOn, Start, State, Status};
 use engine_loader::{ListError, Loader, SlotView};
 use engine_sender::{OutputOptions, Sender};
 use level::Loud;
@@ -103,6 +104,31 @@ pub struct OutputConfig {
     pub quick_pause: bool,
 }
 
+/// Where a change is made that the listener asks for while music runs: level, pause, place, filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Changes {
+    /// In the finished audio that waits in the ring: what the target has not asked for yet is made anew, and the old goes over into the new along
+    /// a curve that lasts 6 to 90 ms, as the music needs it to stay unheard.
+    InBuffer,
+    /// Behind it, `buffer_ms` later: the level in a straight line of 20 ms, everything else through 10 ms of silence.
+    #[default]
+    BehindBuffer,
+}
+
+impl Changes {
+    pub const ALL: [Changes; 2] = [Changes::InBuffer, Changes::BehindBuffer];
+    /// The name in the config.
+    pub fn name(self) -> &'static str {
+        match self {
+            Changes::InBuffer => "in-buffer",
+            Changes::BehindBuffer => "behind-buffer",
+        }
+    }
+    pub fn of(name: &str) -> Option<Changes> {
+        Changes::ALL.into_iter().find(|c| c.name() == name)
+    }
+}
+
 /// What a DAC takes of DSD.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DsdOutput {
@@ -154,6 +180,9 @@ pub struct CoreEngine {
     track_check: engine_loader::Config,
     /// The command that told the worker of the last lower ceiling.
     ceiling_told: u64,
+    /// What a listening test is made of, from the first wish for one to its end, and what makes its thread give way to the music.
+    prep: Option<Arc<listening::Prep>>,
+    spare: Option<fn()>,
 }
 
 /// Looks an output's parts up and tries them at every rate this output can have, so that a setup that cannot work stops the
@@ -195,7 +224,7 @@ impl CoreEngine {
             format: AtomicU32::new(engine_sender::Format::PcmS32.code()),
             counters,
             handed: AtomicU64::new(0),
-            ahead: AtomicU64::new(0),
+            runs: shared::Runs::default(),
             heard: AtomicU64::new(0),
             cut: AtomicBool::new(false),
             leaving: AtomicU32::new(shared::leaving::NO),
@@ -219,9 +248,17 @@ impl CoreEngine {
                 ceiling_db: config.outputs.iter().map(|o| o.limits.max_db()).collect(),
                 shown: (0, 0.0),
                 begun_s: 0.0,
+                changes: vec![Changes::default(); parts.len()],
+                soft_edges: vec![false; parts.len()],
+                in_buffer: false,
+                jump: false,
                 parts,
                 playing: None,
                 apply_now: false,
+                show: None,
+                version: 0,
+                press: 0,
+                sounds: None,
                 profile: 0,
                 target_db: level,
                 made_db: None,
@@ -263,10 +300,12 @@ impl CoreEngine {
                 formats: vec!["audio/flac".into()],
                 max_queue_items: config.loader.max_entries,
                 max_track_bytes: Some(config.loader.max_body_bytes),
-                features: vec!["trim".into(), "whole_track_in_ram".into()],
+                features: vec!["trim".into(), "whole_track_in_ram".into(), "listening_test".into()],
             },
             track_check: config.loader,
             ceiling_told: 0,
+            prep: None,
+            spare: None,
         })
     }
 
@@ -275,6 +314,24 @@ impl CoreEngine {
     pub fn set_speeds(&mut self, speeds: speed::Speeds, refuse: bool) {
         self.speeds = speeds;
         self.refuse_slow = refuse;
+    }
+    /// What a thread calls first that is to use only the time nobody else needs.
+    pub fn set_spare(&mut self, spare: fn()) {
+        self.spare = Some(spare);
+    }
+    /// How changes are made on an output, from its next play on; [`Changes::BehindBuffer`] unless told otherwise. A target that preloads cannot be reached, and
+    /// has them behind the buffer whatever is said here.
+    pub fn set_changes(&mut self, output: Output, changes: Changes) {
+        if let Some(c) = lock(&self.sh.model).changes.get_mut(output.index()) {
+            *c = changes;
+        }
+    }
+    /// Whether a play that begins or ends in the middle of a sound, a track of a live album chosen by itself say, gets a way of 80 ms through the silence beside it,
+    /// from the next play on. No sample of the music changes, but the stream is longer by the way. Off unless told otherwise; DSD in a file has none.
+    pub fn set_soft_edges(&mut self, output: Output, soft: bool) {
+        if let Some(s) = lock(&self.sh.model).soft_edges.get_mut(output.index()) {
+            *s = soft;
+        }
     }
     fn host(&self) -> choice::Host<'_> {
         choice::Host { speeds: &self.speeds, refuse_slow: self.refuse_slow, two_threads: self.two_threads }
@@ -330,26 +387,46 @@ impl CoreEngine {
     /// Everything that plays or loads is given up, now: the epoch moves on (work of the old one is dropped wherever it
     /// is), the stream ends, the ring is emptied. Returns the new epoch, and the first frame that did not go out.
     fn silence(&self) -> (u64, Option<shared::Heard>) {
-        if lock(&self.sh.model).state == Transport::Playing {
-            if let Some(e) = lock(&self.sh.endpoint).as_ref() {
-                e.fade_out(&self.sh);
-            }
-        }
+        self.turn_down();
         let epoch = {
             let mut m = lock(&self.sh.model);
             self.sh.follow(&mut m);
+            m.in_buffer = false;
             self.sh.epoch.fetch_add(1, AcqRel) + 1
         };
         let mut ep = lock(&self.sh.endpoint);
         if let Some(e) = ep.as_mut() {
             e.end(&self.sh);
         }
+        self.sh.leaving.store(shared::leaving::NO, Release);
         let left = self.sh.left();
         if !ep.as_ref().is_some_and(|e| e.streaming) {
             let _g = self.sh.ring.lock();
             self.sh.ring.reset();
         }
         (epoch, left)
+    }
+
+    /// Before a stream is ended: what the listener hears last goes down to nothing.
+    fn turn_down(&self) {
+        let m = lock(&self.sh.model);
+        if !m.in_buffer {
+            let playing = m.state == Transport::Playing;
+            drop(m);
+            if let Some(e) = lock(&self.sh.endpoint).as_ref().filter(|_| playing) {
+                e.fade_out(&self.sh);
+            }
+            return;
+        }
+        if self.sh.left().is_none_or(|l| matches!(l.kind, Kind::Paused | Kind::Waiting)) {
+            return;
+        }
+        let epoch = self.sh.epoch.load(Acquire);
+        self.sh.leaving.store(shared::leaving::QUIET, Release);
+        self.sh.command(m, Cmd::Leave { epoch });
+        if let Some(e) = lock(&self.sh.endpoint).as_ref().filter(|e| e.streaming) {
+            e.wait_quiet(&self.sh);
+        }
     }
 
     /// Opens the enabled output's endpoint unless it is open. Nothing is sent before a stream starts.
@@ -375,27 +452,60 @@ impl CoreEngine {
 
     /// Loads row `id`, of the new list if there is one, and plays it from there. The addresses have been checked.
     fn play_row(&self, items: Option<&[Item]>, id: ItemId, position_s: f64, paused: bool, new_play: bool) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        if m.in_buffer {
+            // The stream goes on, and with it what is heard, until the other music is here.
+            self.sh.follow(&mut m);
+            m.jump = true;
+            let epoch = self.sh.epoch.load(Acquire);
+            return self.play_silenced(m, Cmd::Jump { epoch }, items, id, position_s, paused, new_play, None);
+        }
+        drop(m);
         let (epoch, _) = self.silence();
-        self.play_silenced(lock(&self.sh.model), epoch, items, id, position_s, paused, new_play)
+        self.play_silenced(lock(&self.sh.model), Cmd::Play { epoch }, items, id, position_s, paused, new_play, None)
     }
 
-    /// The same, once everything is silent.
+    /// The same, once everything is silent, or can be left to the worker.
     #[allow(clippy::too_many_arguments)]
-    fn play_silenced(&self, mut m: MutexGuard<'_, Model>, epoch: u64, items: Option<&[Item]>, id: ItemId, position_s: f64, paused: bool, new_play: bool) -> Result<(), EngineError> {
+    fn play_silenced(&self, mut m: MutexGuard<'_, Model>, cmd: Cmd, items: Option<&[Item]>, id: ItemId, position_s: f64, paused: bool, new_play: bool, show: Option<Arc<listening::Show>>) -> Result<(), EngineError> {
         if let Some(items) = items {
             self.set_list(&mut m, items, Some(id))?;
         } else {
             self.sh.loader.select(id.as_str()).map_err(|_| EngineError::NoSuchItem)?;
         }
         let known = m.tracks.first().or(m.known.as_ref()).filter(|t| !new_play && t.item_id == id).cloned();
-        worker::begin(&mut m, id, position_s, paused);
-        m.known = known;
+        let begin = if matches!(cmd, Cmd::Jump { .. }) { worker::begin_beside } else { worker::begin };
+        begin(&mut m, id, position_s, paused);
+        (m.known, m.show) = (known, show);
         if new_play {
             m.play_serial += 1;
             m.last_error = None;
         }
-        self.sh.command(m, Cmd::Play { epoch });
+        self.sh.command(m, cmd);
         Ok(())
+    }
+
+    /// Something else plays: what a listening test is made of is let go of.
+    fn let_go(&self) {
+        if let Some(prep) = &self.prep {
+            prep.let_go();
+        }
+    }
+
+    /// Makes the versions of a listening test beside everything else.
+    fn make_versions(&self, prep: Arc<listening::Prep>, find: impl FnMut() -> Result<Option<Arc<engine_loader::Track>>, String> + Send + 'static) -> Result<(), EngineError> {
+        let (job, spare) = (prep.job(), self.spare);
+        std::thread::Builder::new()
+            .name("listening".into())
+            .spawn(move || {
+                if let Some(spare) = spare {
+                    spare();
+                }
+                let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.work(find)));
+                job.done(made.unwrap_or_else(|_| Err("a DSP part failed".into())));
+            })
+            .map(|_| ())
+            .map_err(|_| EngineError::Busy("no thread for the preparation"))
     }
 
     fn check_items(&self, items: &[Item]) -> Result<(), EngineError> {
@@ -513,8 +623,22 @@ const NO_SEEK: &str = "the target plays from its memory now and cannot be reache
 const NO_VOLUME: &str = "this output's target has music in its memory, at the level it was made with: stop, set the level, and play again";
 const NO_SWITCH: &str = "the target plays from its memory now and cannot be reached: ask for the next track (when: next_track)";
 
+const IN_TEST: &str = "a listening test runs: end it first";
+const NO_LOUDER: &str = "a listening test runs at the level it was prepared with: it can be turned down, but not up. End the test to go louder";
+const NO_TEST: &str = "no listening test is prepared";
+const MADE_AGAIN: &str = "something else was played, so the two versions are being made again";
+const NO_VERSION: &str = "there is no such version";
+
+/// A process that keeps peaks under full scale. Every one of them has a name that begins so.
+fn is_limiter(name: &str) -> bool {
+    name.starts_with("limiter")
+}
+
 impl Drop for CoreEngine {
     fn drop(&mut self) {
+        if let Some(prep) = &self.prep {
+            prep.stop();
+        }
         self.sh.shutdown.store(true, Release);
         {
             let _m = lock(&self.sh.model);
@@ -569,7 +693,9 @@ impl Engine for CoreEngine {
             return Err(EngineError::NoSuchItem);
         }
         self.open_endpoint()?;
-        self.play_row(Some(items), start.item_id, start.position_s, !start.play, true)
+        self.play_row(Some(items), start.item_id, start.position_s, !start.play, true)?;
+        self.let_go();
+        Ok(())
     }
 
     fn start(&mut self, start: Start) -> Result<(), EngineError> {
@@ -577,7 +703,9 @@ impl Engine for CoreEngine {
             return Err(EngineError::NoSuchItem);
         }
         self.open_endpoint()?;
-        self.play_row(None, start.item_id, start.position_s, !start.play, true)
+        self.play_row(None, start.item_id, start.position_s, !start.play, true)?;
+        self.let_go();
+        Ok(())
     }
 
     fn resume(&mut self) -> Result<(), EngineError> {
@@ -622,6 +750,9 @@ impl Engine for CoreEngine {
         self.sh.follow(&mut m);
         if m.state == Transport::Stopped || m.current != Some(item_id) {
             return Err(EngineError::NotCurrent);
+        }
+        if m.show.is_some() {
+            return Err(EngineError::OutOfReach(IN_TEST));
         }
         let position_s = position_s.max(0.0);
         match m.far {
@@ -695,6 +826,9 @@ impl Engine for CoreEngine {
         if m.far.is_some() {
             return Err(EngineError::OutOfReach(NO_VOLUME));
         }
+        if m.show.as_ref().is_some_and(|s| level.db() > s.level_db) {
+            return Err(EngineError::OutOfReach(NO_LOUDER));
+        }
         m.target_db = level.db();
         m.coming = m.coming.map(|loud| loud.or(Loud::plain(level.db())));
         self.sh.command(m, Cmd::Volume(level.db()));
@@ -716,7 +850,7 @@ impl Engine for CoreEngine {
             m = lock(&self.sh.model);
         }
         // Until the worker has heard of it, bass and treble may still go up to the ceiling before. Without them there is nothing to hear.
-        let told = m.done >= self.ceiling_told || m.coming.is_none() || m.level().reference_db.is_none();
+        let told = m.done >= self.ceiling_told || m.coming.is_none() || m.level().reference_db.is_none() && m.show.is_none();
         drop(m);
         let loud = self.loudest();
         told && loud.gain_db <= ceiling_db && loud.most_db <= ceiling_db + ROUNDING_DB
@@ -751,6 +885,9 @@ impl Engine for CoreEngine {
 
     fn set_dsp(&mut self, output: Output, choose: &[(DspKind, Id)], when: Apply) -> Result<(), EngineError> {
         let Some(o) = self.outputs.get(output.index()) else { return Err(EngineError::OutputUnavailable("there is no such output")) };
+        if lock(&self.sh.model).show.is_some() {
+            return Err(EngineError::OutOfReach(IN_TEST));
+        }
         // Only this call changes the choice, and calls never overlap.
         let now = lock(&self.sh.model).parts[output.index()].clone();
         let new = choice::change(&self.registry, &self.host(), o, &now.choice, self.volume_of(output), choose)?;
@@ -811,14 +948,191 @@ impl Engine for CoreEngine {
             }
             None => (m.current.unwrap_or(id), m.start_s.unwrap_or(m.begun_s)),
         };
-        self.play_silenced(m, epoch, None, id, position_s, paused, false)
+        self.play_silenced(m, Cmd::Play { epoch }, None, id, position_s, paused, false, None)
+    }
+
+    fn listening_parts(&self) -> ListeningParts {
+        let Some(o) = self.enabled.and_then(|o| self.outputs.get(o.index())) else { return ListeningParts::default() };
+        let titled = |n: &String| (n.clone(), self.registry.about(dsp_api::Kind::Process, n).map_or(n.clone(), |a| a.title.clone()));
+        let own = || o.processes.iter().chain(&o.source_processes);
+        // One that is described is one that is meant to be chosen.
+        let known = self.registry.names(dsp_api::Kind::Process).into_iter().filter(|n| is_limiter(n) && !own().any(|o| o == n) && self.registry.about(dsp_api::Kind::Process, n).is_some());
+        ListeningParts {
+            leave_out: own().filter(|n| !is_limiter(n)).map(titled).collect(),
+            limiters: if o.processes.iter().any(|n| is_limiter(n)) { known.map(|n| titled(&n)).collect() } else { Vec::new() },
+        }
+    }
+
+    fn listening_prepare(&mut self, ask: Compare) -> Result<(), EngineError> {
+        self.listening_end();
+        let refused = |why: &str| Err(EngineError::OptionRefused(why.into()));
+        let mut m = lock(&self.sh.model);
+        self.sh.follow(&mut m);
+        let (profile, o) = (m.profile, &self.outputs[m.profile]);
+        if m.outdated() {
+            return Err(EngineError::OutOfReach("a choice you made waits for the next track, and A is to be what plays now: use it at once or take it back, then compare"));
+        }
+        if o.preload {
+            return Err(EngineError::OutOfReach("this output's target loads the music into its memory and plays it from there: nothing can be switched while it plays"));
+        }
+        let sound = |x: f64| x.is_finite();
+        if !sound(ask.length_s) || !(listening::PASSAGE_S.0..=listening::PASSAGE_S.1).contains(&ask.length_s) || !(60.0..=120.0).contains(&ask.loud_spl) || !(-20.0..=0.0).contains(&ask.volume_db) {
+            return refused("a passage lasts 2 to 30 seconds, the music is 60 to 120 dB loud, and B is softer by 0 to 20 dB");
+        }
+        if ask.passage.is_some_and(|(from, to)| !sound(from) || !sound(to) || from < 0.0 || to <= from) {
+            return refused("the passage ends before it begins");
+        }
+        if ask.check.as_deref().is_some_and(|c| dsp_hearing::check::Kind::of(c).is_none()) {
+            return refused("the check is one of level, low-pass and noise");
+        }
+        let item = m.current.filter(|_| m.state != Transport::Stopped);
+        let row = item.and_then(|id| m.items.iter().position(|i| i.item_id == id));
+        let track = row.and_then(|r| self.sh.loader.slots().get(r).cloned()).and_then(|s| match s {
+            SlotView::Ready(t) | SlotView::Streaming(t) => Some(t),
+            _ => None,
+        });
+        let (Some(item), Some(row), Some(track)) = (item, row, track) else {
+            return Err(EngineError::OutOfReach("play the track that the test is to be made with first, from any place but its last seconds"));
+        };
+        let a = m.parts[profile].clone();
+        if worker::music_of(&track, &a.output).is_none_or(|music| music.dop) {
+            return refused("this track carries DSD: the test takes PCM only");
+        }
+        let mut with = o.clone();
+        for name in &ask.leave_out {
+            if is_limiter(name) {
+                return refused("a limiter cannot be left out: it keeps the peaks under full scale. It can be compared with another one");
+            }
+            let before = with.processes.len() + with.source_processes.len();
+            with.processes.retain(|n| n != name);
+            with.source_processes.retain(|n| n != name);
+            if before == with.processes.len() + with.source_processes.len() {
+                return refused(&format!("there is no process \"{name}\" to leave out"));
+            }
+        }
+        if let Some(name) = &ask.limiter {
+            if !self.listening_parts().limiters.iter().any(|l| l.0 == *name) {
+                return refused(&format!("\"{name}\" is not a limiter that can take the place of the present one"));
+            }
+            with.processes.iter_mut().filter(|n| is_limiter(n)).for_each(|n| *n = name.clone());
+        }
+        // How long it takes does not matter: nothing is computed while it plays.
+        let host = choice::Host { speeds: &self.speeds, refuse_slow: false, two_threads: self.two_threads };
+        let b = Arc::new(choice::change(&self.registry, &host, &with, &a.choice, Some(m.target_db), &ask.choose)?);
+        let order = listening::Order { ask, a, b, level: m.level(), trim_db: m.items[row].trim_db, item, profile };
+        drop(m);
+        let prep = listening::Prep::new(order);
+        self.make_versions(prep.clone(), move || Ok(Some(track.clone())))?;
+        self.prep = Some(prep);
+        Ok(())
+    }
+
+    fn listening(&self) -> Listening {
+        let Some(prep) = &self.prep else { return Listening::default() };
+        let plays = lock(&self.sh.model).show.is_some();
+        let s = lock(&prep.state);
+        Listening { stage: if plays { ListeningStage::Playing } else { s.stage.clone() }, report: s.report.clone() }
+    }
+
+    fn listening_play(&mut self, version: usize) -> Result<(), EngineError> {
+        let prep = self.prep.clone().ok_or(EngineError::OutOfReach(NO_TEST))?;
+        let (show, stage) = { let s = lock(&prep.state); (s.show.clone(), s.stage.clone()) };
+        let first = lock(&prep.state).report.is_none();
+        if show.is_none() && first {
+            return Err(EngineError::OutOfReach(NO_TEST));
+        }
+        if show.as_ref().is_some_and(|s| version >= s.versions()) {
+            return Err(EngineError::OutOfReach(NO_VERSION));
+        }
+        let order = &prep.order;
+        let mut m = lock(&self.sh.model);
+        if m.profile != order.profile || self.enabled.is_none() {
+            return Err(EngineError::OutOfReach("the test was prepared for another output"));
+        }
+        if m.target_db as f64 > order.level.volume_db {
+            return Err(EngineError::OutOfReach("the volume was turned up since the test was prepared: prepare it again, or turn it down"));
+        }
+        if !m.items.iter().any(|i| i.item_id == order.item) {
+            return Err(EngineError::OutOfReach("the track of the test is over and has left the queue: play it again, and prepare the test again"));
+        }
+        let new_play = m.state == Transport::Stopped || m.current != Some(order.item);
+        let Some(show) = show else {
+            drop(m);
+            if matches!(stage, ListeningStage::Preparing(..)) {
+                return Err(EngineError::OutOfReach(MADE_AGAIN));
+            }
+            // The track is loaded, and waits at the passage.
+            let (item, from_s) = (order.item, lock(&prep.state).report.as_ref().map_or(0.0, |r| r.from_s));
+            self.open_endpoint()?;
+            self.play_row(None, item, from_s, true, new_play)?;
+            let (sh, waits) = (self.sh.clone(), prep.clone());
+            self.make_versions(prep, move || {
+                let m = lock(&sh.model);
+                let row = m.items.iter().position(|i| i.item_id == item).ok_or("the track of the test has left the queue")?;
+                match sh.loader.slots().get(row) {
+                    Some(SlotView::Ready(t) | SlotView::Streaming(t)) => return Ok(Some(t.clone())),
+                    Some(SlotView::Failed(_)) => return Err("the track did not load".into()),
+                    _ => {}
+                }
+                if m.state == Transport::Stopped || m.current != Some(item) {
+                    if m.last_error.is_some() {
+                        return Err("the track did not load".into());
+                    }
+                    // A stop, or another output: nobody loads it any more. The next press begins again.
+                    drop(m);
+                    waits.let_go();
+                }
+                Ok(None)
+            })?;
+            return Err(EngineError::OutOfReach(MADE_AGAIN));
+        };
+        m.version = version;
+        m.press += 1;
+        drop(m);
+        self.open_endpoint()?;
+        let (epoch, _) = self.silence();
+        self.play_silenced(lock(&self.sh.model), Cmd::Play { epoch }, None, show.item, show.from_s, false, new_play, Some(show.clone()))
+    }
+
+    fn listening_sound(&mut self, version: usize) -> Result<(), EngineError> {
+        let mut m = lock(&self.sh.model);
+        match &m.show {
+            None => Err(EngineError::OutOfReach("no listening test runs")),
+            Some(s) if version >= s.versions() => Err(EngineError::OutOfReach(NO_VERSION)),
+            Some(_) => {
+                // While the play still loads there is nobody to take the command: it begins with this one.
+                m.version = version;
+                m.press += 1;
+                let (press, epoch) = (m.press, self.sh.epoch.load(Acquire));
+                self.sh.command(m, Cmd::Sound { version, press, epoch });
+                Ok(())
+            }
+        }
+    }
+
+    fn listening_heard(&self) -> bool {
+        let m = lock(&self.sh.model);
+        m.show.is_some() && m.sounds.is_some_and(|(press, from)| press == m.press && self.sh.heard(&m) >= from)
+    }
+
+    fn listening_end(&mut self) {
+        let Some(prep) = self.prep.take() else { return };
+        prep.stop();
+        let Some(show) = lock(&self.sh.model).show.clone() else { return };
+        // Cannot fail: the row plays now. If it does, there is silence.
+        let _ = self.play_row(None, show.item, show.from_s, true, false);
     }
 
     fn mute_and_retire(&mut self) -> Result<(), EngineError> {
+        // 0. What is heard is turned down, if that can be done soon.
+        if lock(&self.sh.model).in_buffer {
+            self.turn_down();
+        }
         // 1. Work of every epoch so far is dropped from here on, wherever it is.
         {
             let mut m = lock(&self.sh.model);
             self.sh.follow(&mut m);
+            m.in_buffer = false;
             self.sh.epoch.fetch_add(1, AcqRel);
         }
         // 2. The endpoint is closed before anything else: when this returns Ok, nothing can be sent. A close that fails

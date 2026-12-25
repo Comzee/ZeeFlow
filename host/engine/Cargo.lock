@@ -41,6 +41,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-change"
+version = "0.1.0"
+
+[[package]]
 name = "dsp-classic-sinc"
 version = "0.1.0"
 dependencies = [
@@ -196,6 +200,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-hearing"
+version = "0.1.0"
+dependencies = [
+ "num-complex",
+ "realfft",
+]
+
+[[package]]
 name = "dsp-interpolate"
 version = "0.1.0"
 dependencies = [
@@ -342,9 +354,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine-blind"
+version = "0.1.0"
+
+[[package]]
 name = "engine-control"
 version = "0.1.0"
 dependencies = [
+ "engine-blind",
  "engine-control",
 ]
 
@@ -354,14 +371,18 @@ version = "0.1.0"
 dependencies = [
  "dsp-api",
  "dsp-basic",
+ "dsp-change",
  "dsp-dsd-compensated",
  "dsp-dsd-to-dsd",
  "dsp-from-dsd",
+ "dsp-hearing",
  "dsp-ladder",
  "dsp-level",
  "dsp-loudness",
  "dsp-rebuild-peaks",
  "dsp-seam",
+ "dsp-source-care",
+ "engine-blind",
  "engine-control",
  "engine-loader",
  "engine-sender",
@@ -489,6 +510,7 @@ dependencies = [
  "dsp-source-care",
  "dsp-taper",
  "dsp-tone",
+ "engine-blind",
  "engine-control",
  "engine-core",
  "engine-loader",

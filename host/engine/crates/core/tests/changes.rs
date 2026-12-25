@@ -401,6 +401,9 @@ fn a_short_track_is_followed_by_no_silence() {
 
 #[test]
 fn a_stop_and_a_pause_are_turned_down() {
+    if in_buffer() {
+        return;
+    }
     let mut b = bench(|_| {});
     // A constant shows the turning down by itself.
     let x = vec![1 << 29; 2 * 3 * 44_100];
@@ -618,7 +621,7 @@ fn what_a_process_makes_is_dithered_without_a_filter_too() {
 
 #[test]
 fn a_part_that_gives_no_number_ends_the_play() {
-    for bad in ["spoils-nan", "spoils-infinite"] {
+    for bad in ["spoils-nan", "spoils-infinite", "spoils-huge"] {
         for dsd in [false, true] {
             let mut b = bench(|o| {
                 (o.filter, o.filter_hires, o.processes) = ("kaiser".into(), "kaiser".into(), vec![bad.into()]);

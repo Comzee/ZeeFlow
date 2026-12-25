@@ -11,8 +11,13 @@ publish = false
 dsp-api = { path = "../dsp-api" }
 # Only for the volume and the fade (dsp_basic::gain) and plain rounding. Every other part comes by name from the registry.
 dsp-basic = { path = "../dsp-basic" }
-# Only for the end of a DSD stream.
+# Only for the end of a DSD stream, and the switch of a listening test.
 dsp-seam = { path = "../dsp-seam" }
+# Only for the listening test: what an ear could hear of a difference, and loudness by the broadcast rule beside it.
+dsp-hearing = { path = "../dsp-hearing" }
+dsp-source-care = { path = "../dsp-source-care" }
+# The curve and the length of every change in what waits, and the way through the silence beside a hard edge.
+dsp-change = { path = "../dsp-change" }
 # Only for DSD inside FLAC: into PCM, and into what a modulator takes.
 dsp-dsd-to-dsd = { path = "../dsp-dsd-to-dsd" }
 dsp-from-dsd = { path = "../dsp-from-dsd" }
@@ -21,6 +26,8 @@ engine-loader = { path = "../loader" }
 engine-sender = { path = "../sender" }
 
 [dev-dependencies]
+# The sealed order, for the simulated listeners.
+engine-blind = { path = "../blind" }
 # The shaper that adds a constant to the music, and must let it go before the words end.
 dsp-ladder = { path = "../dsp-ladder" }
 # The limiter that sees both channels, in its place before the quantiser and the modulator.

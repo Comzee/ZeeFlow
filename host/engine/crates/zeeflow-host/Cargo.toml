@@ -48,6 +48,8 @@ libc = "0.2"
 debug-log = ["engine-core/debug-log", "engine-loader/debug-log"]
 
 [dev-dependencies]
+# The seal of a blind test.
+engine-blind = { path = "../blind" }
 # The end of a DSD stream, as the player core makes it.
 dsp-seam = { path = "../dsp-seam" }
 

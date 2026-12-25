@@ -30,6 +30,7 @@ HTTP ([what the player's file listener must do](README.md#how-a-track-gets-to-th
 | `PUT /v1/outputs/{id}/volume` | set a level |
 | `PUT`, `DELETE /v1/outputs/{id}/guard` | hold a lower ceiling, end it |
 | `GET`, `PUT /v1/outputs/{id}/dsp` | list the filters, shapers, modulators and formats; choose |
+| `GET`, `PUT`, `POST /v1/listening-test` | a blind test between two settings: see it, prepare it, take it |
 
 Server-sent events rather than a WebSocket: the traffic goes one way, it is ordinary HTTP, and it reconnects simply.
 
@@ -192,6 +193,41 @@ A host leaves out a kind it has nothing for. Each option has a short `name`, a `
 - The volume and its rules are untouched. An option that fails while it plays ends the play with `last_error` `dsp_failed`; the host never takes another one by itself.
 - The host keeps the choice over a restart if `kept` is true. A host that lives in RAM may have nowhere to write it. If the default in the host's own configuration is
   changed, that newer default wins.
+
+## Listening test
+
+A host with the feature `listening_test` can make two versions of a passage and play them blind. How it works and what it shows is in
+[docs/dsp/listening-test.md](../docs/dsp/listening-test.md); this is how a player drives it.
+
+1. `PUT /v1/listening-test` names what B differs in from what plays now, and the passage, or leaves the passage to the host. The answer comes at
+   once; the versions are made in the background (`stage` is `preparing`), and the music goes on. Ask again with `GET` until `stage` is `ready` or
+   `failed`; `failed` has the reason in `why`, for people. Pause the music if a person is going to read the report: when the track ends and leaves the
+   queue, its test cannot be played any more.
+2. `report` says what the hearing model thinks of the difference. **Show it before the test begins**: below the threshold means an evening for
+   nothing.
+3. `POST` with `do: begin`, the `task` and the most `rounds` (one of `lengths`). The order is drawn then, and `session.seal` is its checksum.
+4. `do: listen` with a `button`: `a`, `b`, `x`, `y`; in the rounds of a preference test `one` and `two`. Then `do: answer`: `a` or `b` for what X is,
+   `one` or `two` for what is liked better. An answer is taken once what is hidden **was heard** (`may_answer`), about 0.6 s after the
+   `listen` (show that it is on its way); before that, or when the `listen` was refused, it is `not_listened`. The next round begins with the answer,
+   and with A (or One).
+5. The first rounds are the **check** (`stage` is `check`): known differences, and `last_right` says after each answer whether it was right.
+   `skip_check` goes on to the rounds. In the `rounds` nothing says how it goes.
+6. The test ends by itself: `stage` is `over`, and `result` has the verdict, the figures, the whole order (`opened`) and the `key`, whose
+   SHA-256 is the seal. `give_up` ends it early, and then it shows nothing. The versions stay for another test until `close`, or until nothing was sent
+   with `POST` for 10 minutes: then `left_alone` is true, the music pauses, and a test under way is given up. Asking with `GET` does not count.
+
+- **The host keeps the secret.** No answer, event or status depends on what X is before the test is over, and every `listen` does the same work. A player
+  should not log the presses' answers anyway: there is nothing to see in them.
+- What each version is turned down by is in `report.down_db`, before the test and the same for all rounds. `applied_db` in the status is the
+  level of the test for both.
+- While the test plays the volume goes down as always, and not above the level it was prepared with: `out_of_reach`. A
+  guard that is lower than what [bass and treble](#choosing-the-dsp) were given brings both versions down alike. `seek` and a new DSP choice are refused
+  the same way. Every start of another track, and `stop`, takes the output from the test; the next `listen` takes it back and goes on in the same round. A
+  start also lets go of the versions, which can be a gigabyte: then the next `listen` makes them again (`progress`)
+  and plays by itself when they are there, unless a start, `transport`, `stop` or another output came behind it. A start while the versions are
+  made for the first time ends that: `failed`.
+- A test needs PCM on the way out, one rate for both versions, and a target that does not play from its memory. What does not fit is refused with the
+  reason.
 
 ## Conditions, retries, errors
 

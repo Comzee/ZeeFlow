@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-hearing"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "A cautious model of hearing for two versions of the same music: how far their difference lies below or above the threshold, how loud each is, and known differences to check a listener with"
+publish = false
+
+[dependencies]
+num-complex = "0.4"
+realfft = "3"

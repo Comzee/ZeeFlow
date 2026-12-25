@@ -75,6 +75,11 @@ impl Designer {
         s.made.take_if(|_| ready).map(|(_, front)| front)
     }
 
+    /// Puts back what was taken, if nothing newer is there.
+    pub fn put_back(&self, parts: &Arc<Parts>, music: Music, front: Front) {
+        lock(&self.0.0).made.get_or_insert(((parts.clone(), music), Ok(front)));
+    }
+
     /// Nothing that was wished for is wanted any more: a long filter takes much memory.
     pub fn forget(&self) {
         let mut s = lock(&self.0.0);

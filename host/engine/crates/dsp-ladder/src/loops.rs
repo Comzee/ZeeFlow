@@ -204,9 +204,13 @@ impl Quantiser for Shaper {
         self.bits
     }
 
+    fn lifts(&self) -> bool {
+        self.lift != REST // that is less than half a step, under the noise
+    }
+
     fn settle(&self) -> usize {
-        if self.lift == REST {
-            return 0; // less than half a step, under the noise
+        if !self.lifts() {
+            return 0;
         }
         let State { silent, up, falls, .. } = self.now;
         let (left, ramp) = (self.hold - silent, self.ramp);

@@ -19,6 +19,7 @@ use crate::audio::FRAME_WORDS;
 use crate::chain::Music;
 use crate::choice::Parts;
 use crate::level::Loud;
+use crate::listening::Show;
 use crate::ring::{Kind, Ring};
 use dsp_api::Level;
 use engine_control::engine::{Format, Item, ItemId, PlayError};
@@ -42,6 +43,12 @@ pub(crate) enum Cmd {
     Volume(f32),
     /// From which volume down bass and treble follow it, and the ceiling: both are read from the model when it is run.
     Loudness,
+    /// Another version in the listening test of this play.
+    Sound { version: usize, press: u64, epoch: u64 },
+    /// Turn it down to nothing and end the stream there.
+    Leave { epoch: u64 },
+    /// Go over to the row the loader has selected, in the stream that runs if that can be, or else like `Play`.
+    Jump { epoch: u64 },
 }
 
 /// Two levels this near are one: they went through a logarithm.
@@ -99,8 +106,22 @@ pub(crate) struct Model {
     pub playing: Option<Arc<Parts>>,
     /// The new choice is for the music that plays, in the stream that runs.
     pub apply_now: bool,
+    /// The play is a listening test: these versions, over and over, in the place of what the chain would make of the track.
+    pub show: Option<Arc<Show>>,
+    /// The version asked for last. A play that is still loading begins with it.
+    pub version: usize,
+    /// How many were asked for, and the last of them that is played with the ring's count behind its first block.
+    pub press: u64,
+    pub sounds: Option<(u64, u64)>,
     /// The output whose profile is loaded, as an index into the configured list.
     pub profile: usize,
+    /// For each output how changes are made: in what waits in the ring already, or behind it.
+    pub changes: Vec<crate::Changes>,
+    /// For each output whether music that begins or ends in the middle of a sound gets a way through the silence beside it.
+    pub soft_edges: Vec<bool>,
+    /// A stream runs whose waiting audio can be changed, and the worker is still to go over to the row that is selected now.
+    pub in_buffer: bool,
+    pub jump: bool,
     /// The level asked for, and the gain the volume applies to the block being made (while a play runs).
     pub target_db: f32,
     pub made_db: Option<f32>,
@@ -171,6 +192,8 @@ impl Model {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Hist {
     pub start: u64,
+    /// The number of its first frame since the stream began: words that were left out for a change are not counted there.
+    pub frame: u64,
     pub part: crate::chain::Part,
 }
 
@@ -195,15 +218,41 @@ const CUT_WAIT: Duration = Duration::from_millis(2500);
 /// And to turn the music down in it: a target asks for a tenth of a second at a time.
 // SOURCE: own | that tenth and a fifth more; chosen, not measured. Past it the stream is cut as before
 const FADE_WAIT: Duration = Duration::from_millis(120);
+/// And for the worker to do it in what waits in the ring, and the target to come and take that.
+// SOURCE: own | two requests and a half of the target: the first may come before the worker is ready
+const QUIET_WAIT: Duration = Duration::from_millis(250);
+/// While it goes on asking. A modulator that takes half of a processor needs some 0.1 s to make the end, and that begins behind what it needs for it.
+const QUIET_WAIT_AT_MOST: Duration = Duration::from_millis(1000);
 
 /// The listener stops music in PCM: the output's callback turns its next words down to nothing, and then ends the stream.
 pub(crate) mod leaving {
     pub const NO: u32 = 0;
     pub const ASKED: u32 = 1;
     pub const DONE: u32 = 2;
+    /// The worker does it, and the callback goes on until it reads the end.
+    pub const QUIET: u32 = 3;
 }
 
 impl Endpoint {
+    /// Waits until the callback has read the end that the worker has set ([`Cmd::Leave`]). If it does not, the callback turns down what there is.
+    pub fn wait_quiet(&self, sh: &Shared) {
+        let began = Instant::now();
+        let (mut handed, mut since) = (sh.handed.load(Acquire), began);
+        while self.is_leaving(sh, leaving::QUIET) && since.elapsed() < QUIET_WAIT && began.elapsed() < QUIET_WAIT_AT_MOST {
+            std::thread::sleep(Duration::from_millis(1));
+            let now = sh.handed.load(Acquire);
+            if now != handed {
+                (handed, since) = (now, Instant::now());
+            }
+        }
+        if sh.leaving.load(Acquire) == leaving::QUIET {
+            self.fade_out(sh);
+        }
+    }
+    fn is_leaving(&self, sh: &Shared, how: u32) -> bool {
+        sh.leaving.load(Acquire) == how && self.out.status().is_ok_and(|s| s.state == engine_sender::State::Started)
+    }
+
     /// Turns the music down before the stream is ended or another one begins.
     pub fn fade_out(&self, sh: &Shared) {
         if !self.streaming || self.preload || sh.fade_words.load(Relaxed) == 0 {
@@ -211,7 +260,7 @@ impl Endpoint {
         }
         sh.leaving.store(leaving::ASKED, Release);
         let began = Instant::now();
-        while sh.leaving.load(Acquire) == leaving::ASKED && self.out.status().is_ok_and(|s| s.state == engine_sender::State::Started) && began.elapsed() < FADE_WAIT {
+        while self.is_leaving(sh, leaving::ASKED) && began.elapsed() < FADE_WAIT {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -268,6 +317,47 @@ impl Counters {
     }
 }
 
+/// Places in the ring's count for the words handed out, run by run: a run ends where words were left out (a change) or silence was made up. The callback
+/// writes, anybody reads, nobody waits.
+#[derive(Default)]
+pub(crate) struct Runs {
+    begun: AtomicU64,
+    /// Words handed out before the run, and its first place.
+    at: [(AtomicU64, AtomicU64); RUNS],
+}
+
+/// More than there can be in what a target holds: a pull has one or two.
+const RUNS: usize = 32;
+
+impl Runs {
+    pub fn clear(&self) {
+        self.begun.store(0, Release);
+    }
+    pub fn begin(&self, total: u64, place: u64) {
+        let n = self.begun.load(Relaxed);
+        let (t, p) = &self.at[n as usize % RUNS];
+        t.store(total, Relaxed);
+        p.store(place, Relaxed);
+        self.begun.store(n + 1, Release);
+    }
+    /// Where the word behind the first `total` stands. `None`: too long ago, or nothing went out yet.
+    pub fn place(&self, total: u64) -> Option<u64> {
+        let n = self.begun.load(Acquire);
+        let mut next = u64::MAX;
+        // Not the oldest ones: they may be written anew at this moment.
+        for i in (n.saturating_sub(RUNS as u64 - 4)..n).rev() {
+            let (t, p) = &self.at[i as usize % RUNS];
+            let (from, place) = (t.load(Relaxed), p.load(Relaxed));
+            if from <= total {
+                // In silence that was made up the place holds until the next run begins there.
+                return Some((place + (total - from)).min(next));
+            }
+            next = place;
+        }
+        None
+    }
+}
+
 pub(crate) struct Shared {
     /// Counts `mute_and_retire`.
     pub generation: AtomicU64,
@@ -282,8 +372,8 @@ pub(crate) struct Shared {
     pub model: Mutex<Model>,
     /// The ring's count behind the last word the callback handed out.
     pub handed: AtomicU64,
-    /// By how much (wrapping) that is ahead of the words handed out since the output was opened, silence too, which is what the sender counts.
-    pub ahead: AtomicU64,
+    /// Where the words handed out since the output was opened, silence too, which is what the sender counts, stand in the ring's count.
+    pub runs: Runs,
     /// The ring's count behind the last word that was heard when it was last asked.
     pub heard: AtomicU64,
     /// The next pull refuses, which ends the connection without the end mark.
@@ -340,6 +430,15 @@ impl Shared {
         self.at(self.handed.load(Acquire))
     }
 
+    /// The run of frames that the word `c` of the ring is in, or just behind.
+    pub fn run_at(&self, c: u64) -> Option<Hist> {
+        lock(&self.hist).iter().rev().find(|b| b.start <= c).copied()
+    }
+    /// The run with the stream's frame `n`, as it was made last, or the one it is just behind.
+    pub fn run_of(&self, n: u64) -> Option<Hist> {
+        lock(&self.hist).iter().rev().find(|b| b.frame <= n).copied()
+    }
+
     /// What stands at the ring's count `c`.
     fn at(&self, c: u64) -> Option<Heard> {
         let left = self.handed.load(Acquire);
@@ -363,17 +462,25 @@ impl Shared {
     }
 
     /// The ring's count behind the last word that is heard. In one piece with what the sender says: the callback may run meanwhile.
-    fn heard(&self, m: &Model) -> u64 {
+    pub fn heard(&self, m: &Model) -> u64 {
         match m.far {
             Some(Far::Loading) => 0,
             Some(far) => self.handed.load(Acquire).saturating_sub((far.left_s().unwrap_or(0.0) * m.frame_hz as f64) as u64 * FRAME_WORDS as u64),
             None => {
                 // Whoever holds the endpoint now starts or ends a stream: the figure from before does for that moment.
-                if let Some(s) = self.endpoint.try_lock().ok().as_ref().and_then(|e| e.as_ref()).and_then(|e| e.out.status().ok()) {
-                    let words = (s.bytes / 4).saturating_sub(s.queued_frames * FRAME_WORDS as u64);
-                    self.heard.store(words.wrapping_add(self.ahead.load(Acquire)), Relaxed);
+                if let Ok(ep) = self.endpoint.try_lock() {
+                    self.look(ep.as_ref());
                 }
                 self.heard.load(Relaxed)
+            }
+        }
+    }
+    /// Takes note of what the sender says has been heard.
+    pub fn look(&self, ep: Option<&Endpoint>) {
+        if let Some(s) = ep.and_then(|e| e.out.status().ok()) {
+            let words = (s.bytes / 4).saturating_sub(s.queued_frames * FRAME_WORDS as u64);
+            if let Some(place) = self.runs.place(words) {
+                self.heard.store(place.min(self.handed.load(Acquire)), Relaxed);
             }
         }
     }

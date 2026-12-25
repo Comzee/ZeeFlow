@@ -5,7 +5,7 @@
 //! the widths 2, 4 and 8 use vector registers. Both give the same bits: only IEEE add, subtract, multiply, compare and moves are used, never a fused multiply-add.
 
 /// One value per path.
-pub trait Lanes: Copy + Send {
+pub trait Lanes: Copy + Send + 'static {
     const M: usize;
     /// Which candidate each new path came from.
     type Pick: Copy + Send;

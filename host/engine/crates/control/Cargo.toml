@@ -7,8 +7,10 @@ license = "MIT"
 description = "The host's control server: the ZeeFlow control API (player/control-api.md) over the player core"
 publish = false
 
-# No dependencies: std only.
+# Nothing from outside: std only.
 [dependencies]
+# The sealed order and the statistics of the listening test.
+engine-blind = { path = "../blind" }
 
 [features]
 # The deterministic fake engine (a clock moved by hand; no audio, no fetch). Tests and the test server only.

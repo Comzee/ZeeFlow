@@ -40,6 +40,7 @@ Read the README of the part you touch, then only the files it names. Do not read
 | the first sound on a real DAC | `docs/first-power-on.md`: read it **before** anything plays there |
 | something does not play, clicks or is refused | `docs/troubleshooting.md` |
 | does it do what it should? | `docs/measure.md` |
+| which of two settings do I hear? | `docs/dsp/listening-test.md`; the code is in `host/engine/crates/blind`, `dsp-hearing` and `core/src/listening.rs` |
 
 Every recipe has a `Status:` line. `written from documentation, not yet tried` means: expect to fix something, and look at the linked source when it differs.
 

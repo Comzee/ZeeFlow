@@ -320,6 +320,10 @@ class SetDsp(_Cmd):
     pass  # output, choose {kind: option id}, when ("next_track" or "now")
 
 
+class Listening(_Cmd):
+    pass  # body for the host's listening test, prepare (make the versions) or not (take the test)
+
+
 class TakeControl(_Cmd):
     pass  # the user said yes: take the host from another player
 
@@ -1673,6 +1677,21 @@ class PlayerCore:
             raise self._failed(e) from e
         return {"ok": True}
 
+    def _h_listening(self, cmd):
+        """The host plays the passage in the place of the track; nothing changes in the queue here.
+        The music pauses while the versions are made and their report is read: if the track ended
+        meanwhile, the host would have let go of it, and there would be nothing left to test."""
+        self._claim()
+        try:
+            test = (self.host.listening_prepare if cmd.prepare else self.host.listening_act)(
+                cmd.body
+            )
+        except HostError as e:
+            raise self._failed(e) from e
+        if cmd.prepare and self.mode in PLAYBACK_INTENT:
+            self._h_pause(cmd)
+        return test
+
     def _h_take_control(self, cmd):
         try:
             self.host.claim(takeover=True)
@@ -1751,6 +1770,7 @@ class PlayerCore:
         Seek: _h_seek,
         SetVolume: _h_set_volume,
         SetDsp: _h_set_dsp,
+        Listening: _h_listening,
         TakeControl: _h_take_control,
         MarkUnavailable: _h_mark_unavailable,
         _TrackReady: _h_track_ready,

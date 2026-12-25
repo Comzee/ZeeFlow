@@ -112,3 +112,32 @@ fn any_command_at_any_moment() {
     want.extend(on_the_wire(&b.make("b", 1.2, 44_100, 16, 2).samples, 16, 2));
     assert_same(&b.sent(opened + 1), &want);
 }
+
+/// A stream ends while others ask how loud it is: the last track counts as played all the same.
+#[test]
+fn the_end_is_seen_whoever_asks_at_that_moment() {
+    let mut b = Bench::on(PLAIN);
+    b.track("a", 0.3, 44_100, 16, 2);
+    b.track("b", 0.3, 44_100, 16, 2);
+    for _ in 0..40 {
+        let before = b.status().play_serial;
+        b.play(&["a", "b"]);
+        let (engine, done) = (&b.engine, AtomicBool::new(false));
+        std::thread::scope(|scope| {
+            let _over = Over(&done);
+            for _ in 0..3 {
+                scope.spawn(|| {
+                    while !done.load(Ordering::Relaxed) {
+                        std::hint::black_box(engine.loudest_db());
+                    }
+                });
+            }
+            // All of the rest in one step: nobody has looked since the first track.
+            engine.sender().fake().advance(2_000_000_000).unwrap();
+            assert!(engine.settle(PATIENCE));
+        });
+        b.play_out();
+        let s = b.status();
+        assert_eq!((s.state, s.play_serial, s.current, s.last_error), (State::Stopped, before + 2, Some(id("b")), None));
+    }
+}

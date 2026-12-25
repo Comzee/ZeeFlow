@@ -6,7 +6,7 @@
 //! When the ring is short it makes up the rest with silence (in DSD a pattern, not zeros) and counts that, except for a target that preloads.
 
 use crate::line::step;
-use crate::ring::{Block, Kind};
+use crate::ring::{Block, Claim, Kind};
 use crate::shared::{Shared, leaving};
 use engine_sender::{Event, EventKind, Format, Listener, Pull, Reason, Source};
 use std::sync::Arc;
@@ -32,65 +32,64 @@ pub(crate) struct PullSource {
     resets: u64,
     /// Bytes handed out, silence too: what the sender counts.
     total: u64,
+    /// By how much the place in the ring is ahead (wrapping) of the words handed out: another figure begins another run.
+    ahead: Option<u64>,
 }
 
 impl PullSource {
     pub fn new(sh: Arc<Shared>, preload: bool) -> PullSource {
-        PullSource { sh, preload, scratch: vec![0u8; SCRATCH_BYTES], cur: None, pos: 0, ended: false, resets: 0, total: 0 }
+        sh.runs.clear();
+        PullSource { sh, preload, scratch: vec![0u8; SCRATCH_BYTES], cur: None, pos: 0, ended: false, resets: 0, total: 0, ahead: None }
     }
 
     fn is_stale(&self, b: &Block) -> bool {
         b.meta.epoch != self.sh.epoch.load(Acquire)
     }
 
-    /// The next block, entered, or `None` when the ring has none. A block of an older epoch is let go of (its words are
-    /// skipped and counted) and the next one looked at.
-    fn enter_next(&mut self) -> Option<Block> {
-        let ring = &self.sh.ring;
-        loop {
-            let b = ring.next_block()?;
-            ring.enter(&b);
-            if self.is_stale(&b) {
-                ring.consume_to(b.start + b.words as u64);
-                self.sh.counters.stale_dropped.fetch_add(1, Relaxed);
-                continue;
-            }
-            // Before the next block is entered, so that no block is missing both here and in `Ring::loudest`.
-            self.sh.counters.set_sent(self.sh.counters.sent().or(b.meta.loud));
-            return Some(b);
-        }
-    }
-
     /// Copies up to `want` words into the buffer; how many there were.
     fn take(&mut self, want: usize) -> usize {
+        let ring = &self.sh.ring;
         let mut got = 0;
         while got < want && !self.ended {
+            let left = self.cur.map_or(0, |b| (b.start + b.words as u64 - self.pos) as usize);
             // A block of a play that was given up is let go of where it stands: after a stop not even the rest of it goes out.
-            if let Some(b) = self.cur {
-                if self.pos < b.start + b.words as u64 && self.is_stale(&b) {
-                    self.sh.ring.consume_to(b.start + b.words as u64);
-                    self.sh.counters.stale_dropped.fetch_add(1, Relaxed);
-                    self.cur = None;
+            let stale = self.cur.filter(|_| left > 0).is_some_and(|b| self.is_stale(&b));
+            match ring.claim(self.pos, if stale { left } else { left.min(want - got) }) {
+                Claim::Detour(way) => {
+                    ring.follow(&way);
+                    (self.pos, self.cur) = (way.place(), None);
+                }
+                Claim::Words(0) => {
+                    let Some(b) = ring.next_block() else { break };
+                    if self.is_stale(&b) {
+                        self.sh.counters.stale_dropped.fetch_add(1, Relaxed);
+                    } else if b.meta.kind == Kind::End {
+                        if ring.claim_end() {
+                            ring.enter(&b);
+                            self.ended = true;
+                        }
+                        continue;
+                    } else {
+                        // Before the block is entered and the next one too, so that none is missing both here and in `Ring::loudest`.
+                        self.sh.counters.set_sent(self.sh.counters.sent().or(b.meta.loud));
+                    }
+                    ring.enter(&b);
+                    (self.pos, self.cur) = (b.start, Some(b));
+                }
+                Claim::Words(n) => {
+                    if !stale {
+                        let ahead = self.pos.wrapping_sub(self.total / 4 + got as u64);
+                        if self.ahead != Some(ahead) {
+                            self.ahead = Some(ahead);
+                            self.sh.runs.begin(self.total / 4 + got as u64, self.pos);
+                        }
+                        ring.read_le(self.pos, n, &mut self.scratch[got * 4..]);
+                        got += n;
+                    }
+                    self.pos += n as u64;
+                    ring.consume_to(self.pos);
                 }
             }
-            let inside = self.cur.filter(|b| self.pos < b.start + b.words as u64);
-            let Some(b) = inside.or_else(|| {
-                let b = self.enter_next()?;
-                self.pos = b.start;
-                self.cur = Some(b);
-                Some(b)
-            }) else {
-                break;
-            };
-            if b.meta.kind == Kind::End {
-                self.ended = true;
-                break;
-            }
-            let n = (want - got).min((b.start + b.words as u64 - self.pos) as usize);
-            self.sh.ring.read_le(self.pos, n, &mut self.scratch[got * 4..]);
-            self.pos += n as u64;
-            got += n;
-            self.sh.ring.consume_to(self.pos);
         }
         got
     }
@@ -126,15 +125,19 @@ impl PullSource {
             self.resets = resets;
             self.cur = None;
             self.ended = false;
+            self.pos = self.sh.ring.place();
         }
         let bytes = (hint_bytes / FRAME_BYTES).clamp(1, SCRATCH_BYTES / FRAME_BYTES) * FRAME_BYTES;
         let want = bytes / 4;
         match self.sh.leaving.load(Acquire) {
             leaving::ASKED => return Some(self.fade_out(want)),
-            leaving::DONE => return None,
+            leaving::DONE if !self.ended => return None,
             _ => {}
         }
         let mut got = self.take(want);
+        if self.ended {
+            let _ = self.sh.leaving.compare_exchange(leaving::QUIET, leaving::DONE, AcqRel, Acquire);
+        }
         self.wake_worker();
         if got == want || self.ended && got > 0 {
             return Some(got * 4);
@@ -180,7 +183,6 @@ impl Source for PullSource {
         let Some(bytes) = filled else { return Pull::End };
         self.total += bytes as u64;
         self.sh.handed.store(self.pos, Release);
-        self.sh.ahead.store(self.pos.wrapping_sub(self.total / 4), Release);
         Pull::Block(&self.scratch[..bytes])
     }
 }

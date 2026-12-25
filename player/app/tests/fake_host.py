@@ -26,6 +26,19 @@ ALLOWED = {
     "transport": {"session_id", "command_id", "action", "item_id", "position_s", "expect"},
     "active-output": {"session_id", "command_id", "output_id"},
     "dsp": {"session_id", "command_id", "choose", "when"},
+    "listening-test": {
+        "session_id",
+        "command_id",
+        "b",
+        "passage",
+        "length_s",
+        "check",
+        "loud_db_spl",
+        "do",
+        "task",
+        "rounds",
+        "button",
+    },
     "volume": {
         "session_id",
         "command_id",
@@ -87,6 +100,8 @@ class FakeHost:
         self.stopped_by: str | None = None
         self.shaper = "flat"
         self.active = "speakers"
+        self.test: tuple | None = None
+        self.serial_of_test = 0
         self.done: dict[str, str] = {}
 
     # -- what the tests do --
@@ -368,6 +383,43 @@ class FakeHost:
         self.shaper = chosen
         self.calls.append(("dsp", output, body["choose"], body["when"]))
 
+    # A blind test that is ready at once and is answered by `result`.
+
+    def listening(self) -> dict:
+        b, session, result = self.test or (None, None, None)
+        stage = "none" if b is None else "over" if result else "rounds" if session else "ready"
+        report = None if b is None else {"a": self.made_with}
+        return {
+            "stage": stage,
+            "playing": False,
+            "b": b,
+            "report": report,
+            "session": session,
+            "result": result,
+        }
+
+    def do_listening(self, body: dict) -> None:
+        self._need_session(body)
+        if self.current is None:
+            raise Refused(409, "out_of_reach", "play the track first")
+        if "b" in body:
+            self.test, self.made_with = (body["b"], None, None), {"shaper": self.shaper}
+            self.calls.append(("prepare", body["b"]))
+            return
+        self.calls.append((body["do"],))
+        if self.test is None:
+            raise Refused(409, "no_test")
+        b, session, _ = self.test
+        if body["do"] == "begin":
+            self.serial_of_test += 1
+            session = {"seal": f"seal-{self.serial_of_test}", "task": body["task"], "rounds": 16}
+            self.test, self.state, self.position = (b, session, None), "playing", 2.0
+        elif body["do"] == "answer":
+            over = {"verdict": "heard", "right": 7, "rounds": 7, "luck": 0.0078, "check_step": 0}
+            self.test = (b, session, over)
+        elif body["do"] == "close":
+            self.test, self.state, self.position = None, "paused", 2.0
+
     def do_volume(self, output: str, body: dict) -> None:
         self._check("volume")
         out = self.outputs.get(output)
@@ -399,6 +451,11 @@ class FakeHost:
                 if self.done[key] != text:
                     raise Refused(422, "command_id_reused")
                 return self.status()
+            if kind == "listening-test":
+                self.do_listening(body)
+                self.done[key] = text
+                self._moved()
+                return self.listening()
             if kind in ("volume", "dsp"):
                 {"volume": self.do_volume, "dsp": self.do_dsp}[kind](output, body)
             else:
@@ -491,6 +548,8 @@ def _handler(host: FakeHost):
                     self.answer(200, host.dsp(output))
                 else:
                     self.problem(Refused(404, "no_such_output"))
+            elif path == "/v1/listening-test":
+                self.answer(200, copy.deepcopy(host.listening()))
             elif path == "/v1/events":
                 ids = parse_qs(urlsplit(self.path).query).get("session_id", [None])
                 host.streams.append(ids[0])

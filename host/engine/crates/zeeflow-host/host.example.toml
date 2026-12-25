@@ -111,6 +111,14 @@ volume_start_db = -30
 # preload = false
 # Silence at the start of every stream, for a DAC that stays mute until it has found the rate and swallows the first notes: up to 5000 ms.
 # start_silence_ms = 0
+# Where a change of level, a pause, a seek, a stop or the next track is made. "in-buffer": in the finished audio that waits in this program, so it is
+# heard about 0.4 s sooner and practically without a click, for more computing time at each change; docs/dsp/quiet-changes.md. "behind-buffer": behind
+# it, with fades of 10 and 20 ms.
+# changes = "behind-buffer"
+# true: less of a click where a play begins or ends in the middle of a sound, one track of a live album say: 80 ms lead through the silence beside it. No
+# sample of the music changes. Not every such cut is found: in our mixes 3 to 6 of 100 click as before. And a snare at full level on the very first sample is
+# taken for one: its tone swells up ahead of it, which is worse than without. Leave it at false to compare checksums of whole streams.
+# soft_edges = false
 # true: in a pause the DSP rests and a fixed pattern of silence goes out. Saves the computer's time, most of all in DSD. A DAC that looks for
 # that pattern may switch itself mute, and click.
 # quick_pause = false

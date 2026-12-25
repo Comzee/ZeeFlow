@@ -8,6 +8,8 @@ use crate::engine::*;
 use crate::json::{number_or_null, push_str, string_or_null};
 use crate::keep::choice_json;
 use crate::request::*;
+use crate::trial::Trial;
+use engine_blind::SystemCoins;
 use std::collections::VecDeque;
 use std::fmt::Write;
 use std::sync::Arc;
@@ -90,6 +92,7 @@ pub struct Host {
     /// The published status without `seq` and `position_s`, and that position: what a new one is compared with.
     last: (String, f64),
     published_at: Option<Instant>,
+    trial: Option<Trial>,
 }
 
 fn output_unavailable(why: &str) -> Refusal {
@@ -128,6 +131,7 @@ impl Host {
             published: Published { seq: 0, json: Arc::from("") },
             last: (String::new(), 0.0),
             published_at: None,
+            trial: None,
         }
     }
 
@@ -260,7 +264,11 @@ impl Host {
                 }
                 h.may_sound(engine)?;
             }
+            let starts = r.start.is_some();
             engine.set_queue(&r.items, r.start).map_err(from_engine)?;
+            if starts {
+                h.supersede();
+            }
             h.queue = r.items;
             h.revision += 1;
             Ok(())
@@ -300,13 +308,23 @@ impl Host {
                     engine.seek(id, position_s)
                 }
             }
-            .map_err(from_engine)
+            .map_err(from_engine)?;
+            h.supersede();
+            Ok(())
         })
     }
 
     pub fn stop(&mut self, engine: &mut dyn Engine) {
         self.note_end(engine);
+        self.supersede();
         engine.stop();
+    }
+
+    /// A press in a listening test may still wait for its versions. What was asked for since is the listener's last word.
+    fn supersede(&mut self) {
+        if let Some(trial) = &mut self.trial {
+            trial.superseded();
+        }
     }
 
     /// A command is about to end the play, if there is one.
@@ -326,6 +344,7 @@ impl Host {
                 return Ok(());
             }
             h.note_end(engine);
+            h.supersede();
             activate(engine, o, h.outputs[o.index()].level).map_err(|e| output_unavailable(e.text()))?;
             h.active = o;
             Ok(())
@@ -468,6 +487,50 @@ impl Host {
         (0..self.outputs.len()).map(|i| engine.dsp(Output(i as u8)).chosen).collect()
     }
 
+    // ---- listening test ---------------------------------------------------------------------------------------------
+
+    pub fn prepare_listening(&mut self, engine: &mut dyn Engine, r: ListeningRequest, hash: u64, now: Instant) -> Result<(), Refusal> {
+        self.command(&r.session_id, Some(&r.command_id), hash, now, |h| {
+            h.may_sound(engine)?;
+            h.trial = None;
+            engine.listening_prepare(r.compare.clone()).map_err(from_engine)?;
+            h.trial = Some(Trial::new(r.compare, now));
+            Ok(())
+        })
+    }
+
+    pub fn listening_act(&mut self, engine: &mut dyn Engine, r: ListeningAct, hash: u64, now: Instant) -> Result<(), Refusal> {
+        self.command(&r.session_id, Some(&r.command_id), hash, now, |h| {
+            let Some(act) = r.act else {
+                h.trial = None;
+                engine.listening_end();
+                return Ok(());
+            };
+            h.may_sound(engine)?;
+            let trial = h.trial.as_mut().ok_or_else(|| Refusal::new(409, "no_test", "no listening test is prepared"))?;
+            let mut coins = SystemCoins::open().map_err(|_| Refusal::new(503, "busy", "no random numbers").later())?;
+            trial.act(engine, act, &mut coins, now, from_engine)
+        })
+    }
+
+    pub fn has_test(&self) -> bool {
+        self.trial.is_some()
+    }
+    /// Lets go of a listening test that nobody takes any more. To be called now and then.
+    pub fn look_after(&mut self, engine: &mut dyn Engine, now: Instant) {
+        let may = self.may_sound(engine).is_ok();
+        if let Some(trial) = &mut self.trial {
+            trial.look(engine, may, now);
+        }
+    }
+
+    pub fn listening_json(&mut self, engine: &dyn Engine) -> String {
+        if let Some(trial) = &mut self.trial {
+            trial.listened(engine);
+        }
+        Trial::json(self.trial.as_ref(), engine)
+    }
+
     /// Ends the guard of exactly this generation. Its number is the leave to do so: no session is needed.
     pub fn end_guard(&mut self, o: Output, generation: u64) -> Result<(), Refusal> {
         let out = self.state(o);
@@ -528,6 +591,9 @@ impl Host {
 
     /// Everything of the status after `position_s`, and the position in whole milliseconds.
     fn render(&self, engine: &dyn Engine) -> (String, f64) {
+        // Before the state: what a target begins to play between the two is told a moment later, and never as the rest of an older play while this one loads.
+        // Whole seconds: a finer number would make a new status all the time.
+        let plays_on: Vec<_> = (0..self.outputs.len()).map(|i| engine.plays_on(Output(i as u8)).map(|p| p.left_s.max(0.0).ceil() as u64)).collect();
         let st = engine.status();
         let state = match st.state {
             State::Stopped => "stopped",
@@ -575,9 +641,7 @@ impl Host {
                 Some(g) => drop(write!(j, "{{\"ceiling_db\":{},\"generation\":{}}}", g.ceiling_db, g.generation)),
                 None => j.push_str("null"),
             }
-            // Whole seconds: a finer number would make a new status all the time.
-            let left = engine.plays_on(Output(i as u8)).map(|p| p.left_s.max(0.0).ceil() as u64);
-            let _ = write!(j, ",\"plays_on_s\":{}", number_or_null(left));
+            let _ = write!(j, ",\"plays_on_s\":{}", number_or_null(plays_on[i]));
             let dsp = engine.dsp(Output(i as u8));
             if !dsp.chosen.is_empty() {
                 let _ = write!(j, ",\"dsp\":{{\"chosen\":{},\"pending\":{}}}", choice_json(&dsp.chosen), dsp.pending);

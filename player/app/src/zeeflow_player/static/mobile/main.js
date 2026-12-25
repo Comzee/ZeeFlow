@@ -20,6 +20,7 @@ import { bindActions, initToast, toast, initImageFallback, busyWhile } from '../
 import { createProgress } from '../core/progress.js';
 import { createQuality } from '../core/quality.js';
 import { initDspPanel } from '../core/dsp-panel.js';
+import { initListeningTest } from '../core/listening-test.js';
 import { initVolumeSlider } from '../core/volume-slider.js';
 import { showBanner, hideBanner } from '../core/banner.js';
 import { syncHostBanners, checkHost, createOutputs } from '../core/host.js';
@@ -1094,11 +1095,15 @@ function updateOutput() {
     if (store.status.state != null) { syncReach(store.status); syncHostBanners(store.status, outputs); }
 }
 
-const dspPanel = initDspPanel({ toast });
+const listeningTest = initListeningTest({ toast });
+const dspPanel = initDspPanel({ toast, compare: listeningTest.open });
 
 /* The host's features are known once it answered, as its outputs are. */
 function syncHost() {
-    checkHost().then((h) => { $('sound-row').hidden = !h.features.includes('dsp'); }).catch(() => {});
+    checkHost().then((h) => {
+        $('sound-row').hidden = !h.features.includes('dsp');
+        dspPanel.canCompare(h.features.includes('listening_test'));
+    }).catch(() => {});
 }
 
 const outputs = createOutputs((list) => {
@@ -1205,6 +1210,7 @@ function onStatus(s) {
 
     outputs.status(s);
     dspPanel.status(s);
+    listeningTest.status(s);
     volume.status(s);
     const at = progress(s);
     updateProgress(at.position, at.length);

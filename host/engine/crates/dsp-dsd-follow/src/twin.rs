@@ -2,8 +2,8 @@
 //! Two loops that take turns: one makes the even bits, the other the odd ones, each at half the bit rate. That gives 0.50 changes of the bit per bit in
 //! place of 0.69, and a noise that falls again towards half the bit rate. What it is for: docs/dsp/dsd-follow.md.
 use crate::chain::BLOCK;
-use crate::modulator::{Follow, Tables};
-use dsp_api::Modulator;
+use crate::modulator::{Follow, State, Tables};
+use dsp_api::{Kept, Modulator};
 use std::sync::Arc;
 
 /// Bits made at a time, which is the delay: the least that [`Modulator::delay`] allows. Each loop needs its samples in blocks of eight.
@@ -55,7 +55,21 @@ impl Modulator for Twin {
     /// Stretches in which a loop was overloaded, of both loops together.
     fn overloads(&self) -> u64 { self.loops.iter().map(|one| one.overloads()).sum() }
     fn delay(&self) -> usize { FRAME }
+    fn save(&self, place: &mut Kept) -> bool {
+        let now = Moment { loops: [self.loops[0].state.clone(), self.loops[1].state.clone()], input: self.input, output: self.output, filled: self.filled };
+        place.put(&now, |kept, now| *kept = now.clone())
+    }
+    fn restore(&mut self, kept: &Kept) -> bool {
+        let Some(kept) = kept.get::<Moment>() else { return false };
+        for (one, state) in self.loops.iter_mut().zip(&kept.loops) { one.state = state.clone(); }
+        (self.input, self.output, self.filled) = (kept.input, kept.output, kept.filled);
+        true
+    }
 }
+
+/// All that changes in a [`Twin`] while it runs.
+#[derive(Clone)]
+struct Moment { loops: [State; 2], input: [[f64; FRAME / 2]; 2], output: [u8; FRAME / 8], filled: usize }
 
 /// The bits of a byte with a 0 before each.
 // SOURCE: common | interleaving of bits by shifts and masks (Morton numbers)

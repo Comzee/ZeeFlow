@@ -207,7 +207,8 @@ The same in the config stops the host with exit code 7: `output a: music of 4410
 | a gap at the same rate | the modulator was changed "from the next track"; or the next file was not there in time: `queue.items[].load` in the status must be `ready` before the track ends. A long hi-res track may not fit beside the present one: raise `ram_mib` |
 | the time jumps ahead by up to 0.4 s at a change of filter | the target first plays out what it holds; no music is lost. Otherwise the time is what is heard: the filter's delay and the target's buffer are taken off, only the DAC's own delay is not |
 | long silence at the start, then no pause, seek or volume | `preload = true`: the target first takes the whole stream, then plays it [from its memory](../player/control-api.md#an-output-that-plays-from-memory) |
-| pause, volume or a filter react late | `buffer_ms` (400) and the target's buffer are already filled with the old sound. That is the price of having no dropouts |
+| pause, volume or a filter react late | `buffer_ms` (400) and the target's buffer are already filled with the old sound. That is the price of having no dropouts. `changes = "in-buffer"` [takes the first half away](dsp/quiet-changes.md), but not for a filter |
+| a tick at a pause, a stop or a turn of the volume | the old fades of 10 and 20 ms, heard with bass and organ notes: [`changes = "in-buffer"`](dsp/quiet-changes.md). At the start or end of one track of a live album: `soft_edges = true` |
 | the time stands still and the page says it plays | the host is gone: read the banner |
 | silence between songs that is not in the album | tracks from different masters often have it in the file. Compare with another player |
 

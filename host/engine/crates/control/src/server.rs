@@ -336,10 +336,16 @@ fn worker<E: Engine + 'static>(shared: &Shared<E>, slot: usize) {
     }
 }
 
-/// Publishes what the engine does by itself. Nobody listening: nothing to do.
+/// Publishes what the engine does by itself, if anybody listens, and lets go of a listening test that nobody takes any more.
 fn watch<E: Engine + 'static>(shared: &Shared<E>) {
     while !shared.stop.load(Ordering::SeqCst) {
         thread::sleep(WATCH_EVERY);
+        {
+            let mut host = lock(&shared.host);
+            if host.has_test() {
+                host.look_after(&mut *lock(&shared.engine), Instant::now());
+            }
+        }
         if lock(&shared.clients).slots.iter().any(|s| s.stream_since.is_some()) {
             publish(shared, &mut lock(&shared.host), false);
         }
@@ -553,6 +559,7 @@ fn handle<E: Engine + 'static>(shared: &Shared<E>, head: &Head, body: &[u8], tie
         ["queue" | "active-output"] | ["outputs", _, "volume"] => &["PUT"],
         ["outputs", _, "guard"] => &["PUT", "DELETE"],
         ["outputs", _, "dsp"] => &["GET", "PUT"],
+        ["listening-test"] => &["GET", "PUT", "POST"],
         _ => return refuse(404, "bad_request", "no such path"),
     };
     let method = head.method.as_str();
@@ -655,6 +662,17 @@ fn command(host: &mut Host, engine: &mut dyn Engine, method: &str, parts: &[&str
         ("PUT", ["outputs", id, "dsp"]) => {
             let o = named(host, id)?;
             host.set_dsp(engine, o, DspRequest::parse(body)?, hash, now)?;
+        }
+        ("GET", ["listening-test"]) => return Ok(Some(host.listening_json(engine))),
+        ("PUT", ["listening-test"]) => {
+            allowed(host.active())?;
+            host.prepare_listening(engine, ListeningRequest::parse(body)?, hash, now)?;
+            return Ok(Some(host.listening_json(engine)));
+        }
+        ("POST", ["listening-test"]) => {
+            allowed(host.active())?;
+            host.listening_act(engine, ListeningAct::parse(body)?, hash, now)?;
+            return Ok(Some(host.listening_json(engine)));
         }
         ("PUT", ["outputs", id, "guard"]) => {
             let o = named(host, id)?;

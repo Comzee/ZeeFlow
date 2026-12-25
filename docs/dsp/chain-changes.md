@@ -2,7 +2,7 @@
 
 `Status: built and measured by us` (digital measurements; the player core uses `end_dsd`, and for the filter a [line of its own](../../host/engine/crates/core/src/line.rs) that works like `Seam` and at any ratio). Code: [`host/engine/crates/dsp-seam`](../../host/engine/crates/dsp-seam/src/lib.rs). The core that plays today: [`host/engine/crates/core`](../../host/engine/crates/core/README.md).
 
-A player is a chain: decode, filter, volume, corrections, dither or DSD modulator, output. The steps themselves have pages of their own. This page is about the moments at which the chain *changes*: you try another filter, a track of another rate follows, a DSD stream ends. Without special care each of them is a gap or a click.
+A player is a chain: decode, filter, volume, corrections, dither or DSD modulator, output. The steps themselves have pages of their own. This page is about the moments at which the chain *changes*: you try another filter, a track of another rate follows, a DSD stream ends. Without special care each of them is a gap or a click. Volume, pause, seek, stop and "next" have [a page of their own](quiet-changes.md).
 
 ## What there is
 
@@ -12,7 +12,7 @@ A player is a chain: decode, filter, volume, corrections, dither or DSD modulato
 | **`Seam`** with `fade` 0 | the next track has another source rate, the output rate stays (44.1 kHz, then 88.2 kHz, both to 705.6) | an album of mixed rates without a gap, exact to −301 dB with filters that ring no longer than 20 ms before a sound | the same 20 ms of delay |
 | **`end_dsd`** | ends a DSD stream | the click at the end falls from −36 to −75 dB at DSD64, from −50 to −93 at DSD256 (`seven-pair`) | about 14 ms of silence at the end of the stream |
 
-All three are meant as defaults; the figures are in the table. What the core does today: another filter, or a track of another rate, goes on in the same stream when the output rate stays the same; another output rate starts a new stream with a short gap; a DSD stream that plays out ends with `end_dsd`; one that you stop is cut at whatever bit it has reached.
+All three are meant as defaults; the figures are in the table. What the core does today: another filter, or a track of another rate, goes on in the same stream when the output rate stays the same; another output rate starts a new stream with a short gap; a DSD stream that plays out ends with `end_dsd`; one that you stop is cut at whatever bit it has reached, or, with [`changes = "in-buffer"`](quiet-changes.md), turned down and ended the same way.
 
 ## Another filter, another rate
 
@@ -94,7 +94,7 @@ The modulators that look ahead give their last 2048 bits only when that much sil
 
 Proposals, in the order in which we would do them. Each stands alone.
 
-1. **`end_dsd` at the end of a DSD stream: done.** When the queue has played out, or the next track needs a new stream, the core feeds as much silence as the modulator says it holds back (`Modulator::delay`), and the `end_bytes(rate)` bytes of `end_dsd` follow: 14 ms at DSD64, 12.5 at DSD256. Not at a stop, a new play or another filter with "now": there the stream is cut at once. The modulator is ahead by all the music that waits in the ring, so a quiet end could come only behind that, up to 0.4 s later.
+1. **`end_dsd` at the end of a DSD stream: done.** When the queue has played out, or the next track needs a new stream, the core feeds as much silence as the modulator says it holds back (`Modulator::delay`), and the `end_bytes(rate)` bytes of `end_dsd` follow: 14 ms at DSD64, 12.5 at DSD256. Not at a stop, a new play or another filter with "now": there the stream is cut at once. The modulator is ahead by all the music that waits in the ring, so a quiet end could come only behind that, up to 0.4 s later. With `changes = "in-buffer"` it can: the modulator [goes back](quiet-changes.md#how-it-works) to where the stream is, and a stop ends with `end_dsd` too.
 2. **The exchange of filters in the core: done,** in [`line.rs`](../../host/engine/crates/core/src/line.rs), for whole and broken ratios. A chosen filter is heard without a new stream if the output rate stays, and a track of another rate needs a new stream only if the output rate changes.
 3. **A list of the DAC's rates** beside `max_rate_hz`**: done,** `rates_hz = [48000, 96000, 192000]`. Some devices take only one family, or leave out 176.4.
 4. **A rule for the case that no rate of the source's family fits: done,** the setting `rate`, see below.
@@ -135,4 +135,4 @@ Three details that matter:
 - Listening comparisons: open. `clicks` and `filters` write out the figures.
 - Two tracks with a filter that rings long before each sound (`sinh-sinc-1m`): what it rings more than 20 ms ahead of the second track is lost, if the first track's filter is a quick one. A host that knows the next track early could begin sooner.
 - `Seam` itself does not run inside the player; the core's own line does. `end_dsd` runs there: over 40 ends through the whole chain at DSD64 the click is −74 / −60 dB with `seven-pair` (cut at once −37 / −27) and −65 / −62 with `simple-2`, the same bits native and as DoP (`cargo test -p engine-core --test dsd`).
-- A stop still clicks, on top of the step in the music itself.
+- With `changes = "behind-buffer"`, the start without that line, a stop in DSD still clicks, on top of the step in the music itself: up to 67 dB over the threshold of hearing. `"in-buffer"` [turns it down](quiet-changes.md).

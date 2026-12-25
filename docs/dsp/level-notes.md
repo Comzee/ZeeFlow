@@ -115,6 +115,7 @@ Release: s + (1 − s) t²(3 − 2t) over 160 steps, from the last gain s that w
 | **degree 9** | 70 | 68 | 62 | 39 | **5** | −26 |
 
 - Under 50 ms a softer shape measures the same as a straight line or higher; for bass the length sets the figure. For the 5 ms way down of the limiter the shape matters only from 1 kHz up.
+- What any curve could do, and one that needs 80 ms: [quiet changes](quiet-changes.md#the-bound).
 - A step of 1 dB in 100 ms is 14 dB **below** the threshold.
 - Ramps run through zero in linear gain, so mute and polarity need no special case.
 - One curve aimed anew at every command would be cheaper than eight overlapping ones, but can overshoot.

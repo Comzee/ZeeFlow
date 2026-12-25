@@ -4,8 +4,10 @@
 //! A field that is not in the schema is refused (`unknown_field`), never ignored: a host that ignored a new safety field would
 //! play without it.
 
-use crate::engine::{Apply, DspKind, Id, Item, ItemId, Start, URL_MAX};
+use crate::engine::{Apply, Compare, DspKind, Id, Item, ItemId, Start, URL_MAX};
 use crate::json::{self, Value};
+use crate::trial::button;
+use engine_blind::{Button, Task};
 
 /// Why a request is not carried out: the parts of a Problem that are ours to choose.
 #[derive(Debug, Clone, PartialEq)]
@@ -313,5 +315,93 @@ impl GuardRequest {
             ceiling_db: need("ceiling_db", f.number("ceiling_db", -120.0, 0.0)?)?,
             generation: need("generation", f.whole("generation", 1)?)?,
         })
+    }
+}
+
+/// `PUT /v1/listening-test`: make the two versions.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListeningRequest {
+    pub session_id: String,
+    pub command_id: String,
+    pub compare: Compare,
+}
+
+/// Most processes that one request can name.
+const NAMES_MAX: usize = 32;
+
+impl ListeningRequest {
+    pub fn parse(bytes: &[u8]) -> Parsed<ListeningRequest> {
+        let mut f = Fields::new(body(bytes)?, "the body", &["session_id", "command_id", "b", "passage", "length_s", "check", "loud_db_spl"])?;
+        let mut b = Fields::new(need("b", f.take("b"))?, "`b`", &["choose", "leave_out", "limiter", "volume_db"])?;
+        let names = |v: Value| match v {
+            Value::Arr(l) if l.len() <= NAMES_MAX => l.into_iter().map(|x| if let Value::Str(s) = x { Some(s).filter(|s| (1..=64).contains(&s.chars().count())) } else { None }).collect::<Option<Vec<_>>>(),
+            _ => None,
+        };
+        let passage = match f.take("passage") {
+            None => None,
+            Some(v) => {
+                let mut p = Fields::new(v, "`passage`", &["from_s", "to_s"])?;
+                Some((need("from_s", p.number("from_s", 0.0, SECONDS_MAX)?)?, need("to_s", p.number("to_s", 0.0, SECONDS_MAX)?)?))
+            }
+        };
+        let check = f.text("check", 1, 16)?;
+        if check.as_deref().is_some_and(|c| !["level", "low-pass", "noise"].contains(&c)) {
+            return Err(Refusal::invalid("`check` must be level, low-pass or noise"));
+        }
+        let compare = Compare {
+            choose: b.take("choose").map(dsp_choice).transpose()?.unwrap_or_default(),
+            leave_out: b.optional("leave_out", "a list of names", names)?.unwrap_or_default(),
+            limiter: b.text("limiter", 1, 64)?,
+            volume_db: b.number("volume_db", -20.0, 0.0)?.unwrap_or(0.0) as f32 + 0.0,
+            passage,
+            length_s: f.number("length_s", 2.0, 30.0)?.unwrap_or(6.0),
+            check,
+            loud_spl: f.number("loud_db_spl", 60.0, 120.0)?.unwrap_or(95.0),
+        };
+        Ok(ListeningRequest { session_id: need("session_id", f.session()?)?, command_id: need("command_id", f.command()?)?, compare })
+    }
+}
+
+/// What the listener does in a test.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Act {
+    Begin(Task, usize),
+    Listen(Button),
+    Answer(Button),
+    SkipCheck,
+    GiveUp,
+}
+
+/// `POST /v1/listening-test`. No act: the test is closed and the versions are let go of.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ListeningAct {
+    pub session_id: String,
+    pub command_id: String,
+    pub act: Option<Act>,
+}
+
+impl ListeningAct {
+    pub fn parse(bytes: &[u8]) -> Parsed<ListeningAct> {
+        let mut f = Fields::new(body(bytes)?, "the body", &["session_id", "command_id", "do", "task", "rounds", "button"])?;
+        let what = need("do", f.text("do", 1, 16)?)?;
+        let task = f.optional("task", "abx or preference", |v| match v {
+            Value::Str(s) if s == "abx" => Some(Task::Abx),
+            Value::Str(s) if s == "preference" => Some(Task::Preference),
+            _ => None,
+        })?;
+        let pressed = f.optional("button", "a, b, x, y, one or two", |v| if let Value::Str(s) = v { button(&s) } else { None })?;
+        let act = match (what.as_str(), task, f.whole("rounds", 1)?, pressed) {
+            ("begin", Some(task), Some(rounds), None) => Some(Act::Begin(task, rounds as usize)),
+            ("begin", ..) => return Err(Refusal::invalid("`begin` needs `task` and `rounds`, and no `button`")),
+            ("listen", None, None, Some(b)) => Some(Act::Listen(b)),
+            ("answer", None, None, Some(b)) => Some(Act::Answer(b)),
+            ("listen" | "answer", ..) => return Err(Refusal::invalid("`listen` and `answer` need `button`, and nothing else")),
+            ("skip_check", None, None, None) => Some(Act::SkipCheck),
+            ("give_up", None, None, None) => Some(Act::GiveUp),
+            ("close", None, None, None) => None,
+            ("skip_check" | "give_up" | "close", ..) => return Err(Refusal::invalid("this one takes no other field")),
+            _ => return Err(Refusal::invalid("`do` must be begin, listen, answer, skip_check, give_up or close")),
+        };
+        Ok(ListeningAct { session_id: need("session_id", f.session()?)?, command_id: need("command_id", f.command()?)?, act })
     }
 }

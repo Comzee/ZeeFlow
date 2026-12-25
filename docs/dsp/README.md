@@ -37,6 +37,8 @@ The filter goes to the highest rate that the chosen format, your DAC (`max_rate_
 
 Another filter or dither, and a next track of another source rate, go on in the same stream when the rate behind the filter stays the same: the DAC notices nothing. The new filter is made beside the music and takes over in 20 ms. Another output rate, another modulator, and PCM to DSD begin a new stream.
 
+Volume, pause, seek, stop and "next" are made in one of two ways. Without a line in the config it is as in this table. With `changes = "in-buffer"` they are heard about 0.4 s sooner and practically without a click, and with `soft_edges = true` a track that is cut hard begins and ends softly: [changes in the buffer](quiet-changes.md).
+
 The loudest thing above 3 kHz that each leaves, in dBFS, with a tone of 1 kHz at −6 dBFS (`deep-linear`, 705.6 kHz, 24 bits; the floor of the measurement is −129):
 
 | | PCM | DSD256, 3 to 20 kHz |
@@ -50,7 +52,7 @@ The loudest thing above 3 kHz that each leaves, in dBFS, with a tone of 1 kHz at
 | Volume by 20 dB and back | −79 | −79 |
 
 A border between two tracks of different source rates is the sum of both, each as if it were played alone: to within the dither, −132.5 dBFS at most with loud noise.
-A stop in DSD cuts the bits where they are; a DSD stream that plays out [ends quietly](chain-changes.md#the-end-of-a-dsd-stream). DSD that goes out untouched is cut at a pause and a seek too.
+Without `"in-buffer"` a stop in DSD cuts the bits where they are; a DSD stream that plays out [ends quietly](chain-changes.md#the-end-of-a-dsd-stream). DSD that goes out untouched is cut at a pause and a seek too.
 
 ## Filters
 
@@ -77,6 +79,7 @@ A filter computes the points between the samples and removes the mirror images a
 | [Level](level.md) | volume without clicks, headroom, and a limiter for the peaks that upsampling makes real |
 | [Peaks moved above hearing](overs.md) | a limiter for loud masters that keeps most of their level: it adds pulses above 20 kHz and turns the music down only for the rest |
 | [Loudness](loudness.md) | keeps bass and treble in balance when the volume is turned down. The price: higher peaks than the volume suggests, never over the highest volume allowed. Off until you say which volume is right |
+| [Changes in the buffer](quiet-changes.md) | volume, pause, seek, stop and next at once, practically without a click. The price: computing time at each change, and memory. Off until you turn it on |
 | [Tone](tone.md) | equaliser, room and headphone correction, corrections per output rate, channel matrix and mixdown, cross-feed, a test tone. The [text format](tone-setups.md) of a setup; the way there step by step: [correct your headphones or your room](../correction.md) |
 | [Room](room.md) | makes a room correction from sweeps you recorded at 3 to 12 places: bass about as even as very good work by hand, with less of it taken away. Price: all music 1.3 dB quieter on average, and a limiter has to follow. Works while nothing plays |
 | [A stage for headphones](stage.md) | each ear hears both channels as from two loudspeakers, in two ways; a little room; a correction from other people's measurements; the plain sound equally loud beside it |
@@ -116,6 +119,12 @@ They run what you chose above and add no sound of their own.
 | [Adjustable convolver](convolver.md) | the same with its lengths in your hands: long filters that answer at once, and exact sums. For your own program |
 | [Graphics card](graphics-card.md) | runs filters of a million taps and more on an NVIDIA card, and goes on with the processor if the card fails. Not in the host yet |
 | [Changes in the middle of the music](chain-changes.md) | another filter or another source rate without a gap, and a DSD stream that ends 28 to 43 dB quieter (median) than when cut |
+
+## Which one do you hear?
+
+| Page | What it does |
+| --- | --- |
+| [The blind listening test](listening-test.md) | plays the setting you have and any other one, equally loud and in step, without telling you which: do you hear the difference, or which one do you like better? Says beforehand whether it is worth an evening |
 
 ## Several options for one job
 

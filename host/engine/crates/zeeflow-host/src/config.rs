@@ -6,7 +6,7 @@
 //! something the host would not do must not start a host that does not do it. `host.example.toml` explains every key.
 
 use engine_control::engine::{Id, Output, OutputLimits};
-use engine_core::{DsdOutput, NONE, OutputConfig};
+use engine_core::{Changes, DsdOutput, NONE, OutputConfig};
 use engine_sender::Format;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4};
 
@@ -198,6 +198,10 @@ pub struct OutputSettings {
     pub name: String,
     pub engine: OutputConfig,
     pub max_step_up_db: f32,
+    /// Where level, pause, seek, stop and the like are made.
+    pub changes: Changes,
+    /// A play that begins or ends in the middle of a sound gets a way through the silence beside it.
+    pub soft_edges: bool,
     /// A control address through which only this output can be commanded.
     pub listen: Option<SocketAddr>,
 }
@@ -369,10 +373,14 @@ impl Reader {
         if !(max_step_up_db > 0.0) {
             return err(format!("{} must be above 0", key("max_step_up_db")));
         }
+        let changes = self.string(&key("changes"), Changes::default().name())?;
+        let changes = Changes::of(&changes).ok_or_else(|| ConfigError(format!("{} is \"{}\"", key("changes"), Changes::ALL.map(Changes::name).join("\" or \""))))?;
         Ok(OutputSettings {
             id: Id::new(id).ok_or_else(|| ConfigError(format!("the output name `{id}`: 1 to 64 letters, digits, _ or -")))?,
             name: self.string(&key("name"), id)?,
             max_step_up_db,
+            changes,
+            soft_edges: self.boolean(&key("soft_edges"), false)?,
             listen: match self.addresses(&key("listen"))?[..] {
                 [] => None,
                 [one] => Some(one),
@@ -539,6 +547,11 @@ mod tests {
         assert_eq!((o.filter.as_str(), o.dither.as_str(), o.processes.len(), o.preload), ("none", "none", 0, false));
         assert_eq!((o.rates_hz.len(), &o.rate, o.pcm_trim_db, o.start_silence_ms, o.quick_pause), (0, &None, 0.0, 0, false));
         assert_eq!((o.limits.min_db(), o.limits.start_db(), o.limits.max_db()), (-60.0, -30.0, 0.0));
+        assert_eq!(s.outputs[0].changes, Changes::BehindBuffer, "as before, unless asked");
+        assert!(!s.outputs[0].soft_edges && ok(&format!("{MIN}soft_edges = true")).outputs[0].soft_edges);
+        for changes in Changes::ALL {
+            assert_eq!(ok(&format!("{MIN}changes = \"{}\"", changes.name())).outputs[0].changes, changes);
+        }
     }
 
     #[test]
@@ -722,6 +735,9 @@ mod tests {
             ("rates_hz = [true]", "strings or numbers"),
             ("processes = [1]", "a list of texts"),
             ("start_silence_ms = 0.5", "a whole number"),
+            ("changes = \"quick\"", "\"in-buffer\" or \"behind-buffer\""),
+            ("changes = true", "a text"),
+            ("soft_edges = 1", "true or false"),
             ("pcm_trim_db = \"-3\"", "a number of dB"),
             ("dsd = \"dop\"\nmax_dsd = 100", "64, 128"),
             ("[threads]\ndsp_cpus = \"1-3\"", "threads.dsp_cpus"),

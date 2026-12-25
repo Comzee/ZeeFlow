@@ -4,7 +4,7 @@ use crate::chain::{Advance, BLOCK, Chain, Reach, Vec8};
 use crate::curve::{Curve, fit};
 use crate::shapes::Shape;
 use crate::wide::Wide;
-use dsp_api::Modulator;
+use dsp_api::{Kept, Modulator};
 use std::sync::Arc;
 
 /// Modulation of a full-scale input, ±1.0: the "0 dB" of SACD.
@@ -76,11 +76,11 @@ impl Tables {
 pub struct Follow {
     tables: Arc<Tables>,
     seed: u64,
-    state: State,
+    pub(crate) state: State,
 }
 
 #[derive(Clone)]
-struct State {
+pub(crate) struct State {
     /// The last byte written, and what the filter's states would be if all its bits had been 0 in value, not ±1.
     bits: usize,
     free: Vec8,
@@ -173,6 +173,8 @@ impl Modulator for Follow {
     fn reset(&mut self) { self.state = State::new(self.seed, &self.tables.advance); }
     /// Times the input was clipped or the loop had to hold back its later integrators; one unbroken stretch counts once.
     fn overloads(&self) -> u64 { self.state.overloads }
+    fn save(&self, place: &mut Kept) -> bool { place.put(&self.state, |kept, now| *kept = now.clone()) }
+    fn restore(&mut self, kept: &Kept) -> bool { kept.get::<State>().map(|kept| self.state = kept.clone()).is_some() }
 }
 
 /// `Σ columns[i] · x[i]`, added in two halves so that neither waits for the other.

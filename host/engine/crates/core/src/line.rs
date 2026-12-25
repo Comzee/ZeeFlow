@@ -31,6 +31,13 @@ impl Ratio {
         }
         Ratio { up: (to_hz / a) as u64, down: (from_hz / a) as u64 }
     }
+    pub fn up(self) -> u64 {
+        self.up
+    }
+    /// Input samples from one that lies on an output sample to the next.
+    pub fn down(self) -> u64 {
+        self.down
+    }
     /// Samples made of the first `n`.
     pub fn out(self, n: u64) -> u64 {
         (n * self.up).div_ceil(self.down)
@@ -141,6 +148,8 @@ pub(crate) struct Line {
     next: Option<Next>,
     /// Output samples held back.
     reserve: u64,
+    /// Samples that stay here when they are used up, for [`Line::back`].
+    keep: usize,
     /// Output from the position `base` on, of which the first `head` are used up.
     line: Vec<f64>,
     base: u64,
@@ -153,7 +162,27 @@ pub(crate) struct Line {
 
 impl Line {
     pub fn new(filter: Option<Box<dyn Resampler>>, ratio: Ratio, reserve: usize) -> Line {
-        Line { now: Voice::new(filter, ratio, 0), old: None, next: None, reserve: reserve as u64, line: Vec::new(), base: 0, head: 0, closed: true, fresh: Vec::new(), share: Vec::new() }
+        Line { now: Voice::new(filter, ratio, 0), old: None, next: None, reserve: reserve as u64, keep: 0, line: Vec::new(), base: 0, head: 0, closed: true, fresh: Vec::new(), share: Vec::new() }
+    }
+
+    /// The last `keep` samples can be had again.
+    pub fn keep(&mut self, keep: usize) {
+        self.keep = keep;
+        self.line.reserve(keep * 3 / 2);
+    }
+    /// The last `n` samples that were used up are ready once more, or as many of them as there are.
+    pub fn back(&mut self, n: usize) -> usize {
+        let n = n.min(self.head);
+        self.head -= n;
+        n
+    }
+    /// How many can be had again.
+    pub fn used(&self) -> usize {
+        self.head
+    }
+    /// What comes next, up to `n` samples, held back or not.
+    pub fn peek(&self, n: usize) -> &[f64] {
+        &self.line[self.head..self.head + n.min(self.made())]
     }
 
     /// Forgets everything but the newest filter.
@@ -207,10 +236,11 @@ impl Line {
     pub fn feed(&mut self, mut input: &[f64]) {
         // What is used up goes when it is the larger part: moving the rest costs less than it saves. Here and not in `take`, so that the line
         // never holds a block that is gone beside a new one.
-        if self.head * 2 > self.line.len() {
-            self.line.drain(..self.head);
-            self.base += self.head as u64;
-            self.head = 0;
+        let gone = self.head.saturating_sub(self.keep);
+        if if self.keep == 0 { gone * 2 > self.line.len() } else { gone > self.keep / 4 } {
+            self.line.drain(..gone);
+            self.base += gone as u64;
+            self.head -= gone;
         }
         self.closed &= input.is_empty();
         while !input.is_empty() {
@@ -433,5 +463,39 @@ mod tests {
         run(&mut line, &x, 33, &mut out);
         finish(&mut line, &mut out);
         assert_eq!(out[500..], x);
+    }
+
+    /// What a line keeps can be taken once more, as often as one likes, and it is the same; also behind the end, and from another line of the same music.
+    #[test]
+    fn what_was_taken_can_be_taken_again() {
+        let ratio = Ratio::of(44_100, 88_200);
+        let line = || Line::new(Sinc::boxed(ratio, 8, 0.4), ratio, 100);
+        let x: Vec<f64> = (0..20_000).map(|n| tone(n, 44_100.0) + (n % 7) as f64 * 0.01).collect();
+        let mut plain = Vec::new();
+        let mut l = line();
+        run(&mut l, &x, 441, &mut plain);
+        finish(&mut l, &mut plain);
+
+        let mut l = line();
+        l.keep(3000);
+        let (mut got, mut at) = (Vec::new(), 0);
+        for (i, block) in x.chunks(441).enumerate() {
+            l.feed(block);
+            let n = l.ready() * (i % 3) / 2;
+            got.truncate(at);
+            got.extend_from_slice(l.take(n.min(l.ready())));
+            at = got.len();
+            assert!(l.used() >= at.min(3000));
+            let back = l.back((i * 577) % 3000);
+            at -= back;
+            assert_eq!(l.peek(50), &plain[at..at + l.peek(50).len()]);
+        }
+        got.truncate(at);
+        finish(&mut l, &mut got);
+        assert_eq!(l.back(2500), 2500);
+        got.truncate(got.len() - 2500);
+        let n = l.ready();
+        got.extend_from_slice(l.take(n));
+        assert!(got == plain);
     }
 }

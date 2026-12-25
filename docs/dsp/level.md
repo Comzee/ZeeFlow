@@ -95,7 +95,7 @@ The separate one suits two independent channels, such as two mono recordings sid
 Full scale at 100 dB SPL, tones of 40 to 300 Hz, masking by the note itself not counted. Above 1 kHz the fader's tick shrinks to 15 dB over, at 4 kHz it is 8 dB under. Start: `Volume`, for those 19 dB. `Fader` answers ten times faster, for example for a jog wheel or an automatic fade that sends its own steps.
 
 Both follow any storm of commands without a click, never leave the range of what was asked for, and are one exact multiplication at rest. At 0 dB they change no bit. They are types for a programmer, not options in the player's list: the engine core has its own simple ramp of 20 ms
-(a straight line; one of 30 ms measured 25 to 33 dB over the threshold for tones up to 1 kHz). With [loudness](loudness.md) on, the volume in the player is `Volume`, with bass and treble moving along.
+(a straight line, up to 44 dB over the threshold for a step of 20 dB; one of 30 ms measured 25 to 33 dB over it for tones up to 1 kHz), or, with `changes = "in-buffer"`, [a change of 6 to 90 ms](quiet-changes.md) that stayed under the threshold in our model. With [loudness](loudness.md) on, the volume in the player is `Volume`, with bass and treble moving along.
 
 ### How much room to leave
 

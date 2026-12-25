@@ -117,6 +117,41 @@ class DspRequest(BaseModel):
     when: Literal["next_track", "now"] = "next_track"
 
 
+class ListeningPassage(BaseModel):
+    from_s: float = Field(ge=0)
+    to_s: float = Field(gt=0)
+
+
+class ListeningChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    choose: dict[str, str] = Field(default_factory=dict)  # kind: option id
+    leave_out: list[str] = Field(default_factory=list, max_length=32)
+    limiter: str | None = None
+    volume_db: float = Field(default=0, ge=-20, le=0)
+
+
+class ListeningRequest(BaseModel):
+    """What B differs in from what plays now. No passage: the host looks for one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    b: ListeningChange
+    passage: ListeningPassage | None = None
+    length_s: float = Field(default=6, ge=2, le=30)
+    check: Literal["level", "low-pass", "noise"] | None = None
+    loud_db_spl: float = Field(default=95, ge=60, le=120)
+
+
+class ListeningAct(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    do: Literal["begin", "listen", "answer", "skip_check", "give_up", "close"]
+    task: Literal["abx", "preference"] | None = None
+    rounds: int | None = None
+    button: Literal["a", "b", "x", "y", "one", "two"] | None = None
+
+
 class SeekRequest(BaseModel):
     position: float
 

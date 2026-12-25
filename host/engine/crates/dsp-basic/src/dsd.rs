@@ -8,9 +8,10 @@
 
 use crate::convolve;
 use crate::kaiser::Kaiser;
-use dsp_api::{FirDesign, Modulator, Resampler};
+use dsp_api::{FirDesign, Kept, Modulator, Resampler};
 
 /// One channel of the modulator.
+#[derive(Clone)]
 pub struct SecondOrder {
     seed: u64,
     random: u64,
@@ -60,6 +61,13 @@ impl Modulator for SecondOrder {
 
     fn overloads(&self) -> u64 {
         self.overloads
+    }
+
+    fn save(&self, place: &mut Kept) -> bool {
+        place.put(self, |kept, now| *kept = now.clone())
+    }
+    fn restore(&mut self, kept: &Kept) -> bool {
+        kept.get::<SecondOrder>().map(|kept| *self = kept.clone()).is_some()
     }
 }
 

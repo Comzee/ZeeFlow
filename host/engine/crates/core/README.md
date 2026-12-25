@@ -21,7 +21,7 @@ Joins everything: takes the queue from the [control server](../control/README.md
 | [`chain.rs`](src/chain.rs) | the DSP of a stream, and the thread `dsp-1` |
 | [`line.rs`](src/line.rs) | one channel's way from one rate to another: exact in length, and another filter may take over |
 | [`design.rs`](src/design.rs) | the thread `design`: makes the next filter while this one plays |
-| [`ring.rs`](src/ring.rs) | finished audio, with a label on each piece: which track, which place |
+| [`ring.rs`](src/ring.rs) | finished audio, with a label on each piece: which track, which place; and detours around what a change has made old |
 | [`audio.rs`](src/audio.rs) | the sender's callback: copies, never waits for a lock |
 | [`shared.rs`](src/shared.rs) | what the threads share |
 
@@ -47,11 +47,12 @@ Joins everything: takes the queue from the [control server](../control/README.md
   [`dsd-matched`](../../../../docs/dsp/from-dsd.md), or the filter named in `dsd_to_pcm`, to 176.4 or 192 kHz and then the chosen filter. A DSD format brings the bits to its rate in [one filter](../../../../docs/dsp/dsd-to-dsd.md), `dsd-dsd-matched` or the one named in `dsd_to_dsd`, and modulates them anew. With the format `follow`
   DSD stays DSD at the highest rate allowed and PCM stays PCM. With `direct_dsd` the bits go out as they are, at their own rate: no volume, fade, correction or limiter, a pause and a seek cut them, and the volume is locked at -3 dB for the PCM
   beside them. A frame without its mark in the middle of such a track ends the play with an error.
-- **Fades** of 10 ms at pause and seek, and at a stop in PCM, which waits for that up to 0.12 s; a new volume is a ramp of 20 ms.
+- **Fades** of 10 ms at pause and seek, and at a stop in PCM, which waits for that up to 0.12 s; a new volume is a ramp of 20 ms. That is `Changes::BehindBuffer`, what an output begins with.
+- **Changes in what waits** (`CoreEngine::set_changes(output, Changes::InBuffer)`, in the config `changes = "in-buffer"`): level, pause, resume, seek, stop and the next track go back to the first frame that the target has not taken, cross over there within 6 to 90 ms, practically without a click: [how](../../../../docs/dsp/quiet-changes.md). With `set_soft_edges` a play that begins or ends in the middle of a sound gets 80 ms through the silence beside it. A chain that cannot be wound back, or a target that preloads, has the fades above, and so has a listening test.
 - **In a pause** the whole DSP goes on with silence, so that the DAC sees the same noise as in music. With `quick_pause` it gives what it still holds and rests, and the fixed pattern of silence goes out.
 - **At the start** the ring first gets 0.5 s: the 0.4 s that the target takes at once, and what it asks for next. `start_silence_ms` of silence go ahead of the music, and a first track that is shorter than that waits up to 0.25 s
   for the next one or its filter. When nothing follows it, the stream ends with its last frame.
-- **Commands are heard about `buffer_ms` later**, plus what the target holds: the ring is already full of finished music. Stop is immediate on the host.
+- **Commands are heard about `buffer_ms` later**, plus what the target holds: the ring is already full of finished music. Stop is immediate on the host. With `Changes::InBuffer` only what the target holds is left, and a stop returns when the music is down: 0.1 to 0.3 s, 1 s at most.
 - **Source processes** run ahead of the filter at the file's own rate, before the volume; the other processes run behind the volume at the output's rate. A correction ahead of the filter has 1/16 of the samples to do at 705.6 kHz. A repair that must see the samples of the file is refused behind the filter.
 - **A process with nothing to do at a rate** can say so (`About::idle_elsewhere`): a filter above 20 kHz has no work in a file of 44.1 kHz. The music then passes untouched. Any other process that cannot run at a rate is refused with the reason.
 - **A process sees one channel**; one that needs both, such as a limiter with one gain for the two, runs behind the others of its place (`LinkedProcess`).
@@ -63,7 +64,7 @@ Joins everything: takes the queue from the [control server](../control/README.md
   start of the stream. The next stream starts when the target should be done.
 - **Late data**: silence, counted in `underruns`. With `preload = true` the callback waits up to 1.5 s instead, because the target would store the silence. If the music takes longer than that, there is silence in the target's memory.
 - **Every stop has a number.** Audio made before it can no longer reach the ring. An output opens only with a level that was checked for it.
-- A part that crashes, or gives a value that is no number, ends the play with `dsp_failed`, not the host.
+- A part that crashes, or gives a value that is no number or 60 dB beyond full scale, ends the play with `dsp_failed`, not the host.
 - FLAC only, mono or stereo, 44.1 to 192 kHz. DSF and DSDIFF files are not read.
 
 ## Test
@@ -78,7 +79,10 @@ In `host/engine`, on simulated devices only:
 | `… --test loudness` | bass and treble that follow the volume: never over the ceiling, whatever is asked in any order; off is what it was, word by word; a guard waits for them; no click at a pause and at the end |
 | `… --test dsd` | the bits turned back into music: level, length, tracks without a seam, pause, the click at the end, native against DoP; and no zeros in a DSD stream, in twelve cases from start to a play given up; DSD inside FLAC untouched, to PCM and to another DSD rate |
 | `… --test races` | thousands of commands at random moments, then a play that must be perfect |
-| `… --test alloc` | no allocation while music runs |
+| `… --test quiet` | changes in what waits: never louder, whatever is pressed how fast; hot music against a limiter; the music behind a change bit for bit; hard edges. `-- --ignored`: ten thousand commands, 80 s |
+| `… --test alloc` | no allocation while music runs, nor in a change of what waits |
+| `ZF_CHANGES=in-buffer …` | any of these with changes in what waits; the three tests of the old fades then do nothing |
+| `ZF_HEARD=DIR … --test heard` | renders every change, for [`heard.py`](../dsp-change/design/heard.py) to say how loud it is |
 
 ## Ask your LLM
 

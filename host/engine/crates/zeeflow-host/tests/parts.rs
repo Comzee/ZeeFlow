@@ -9,6 +9,34 @@ fn tone(n: usize, rate: u32) -> f64 {
     0.25 * (std::f64::consts::TAU * 1000.0 * n as f64 / rate as f64).sin()
 }
 
+/// What makes a change in DSD possible without a seam: every modulator can go back to where it was, at any byte, and gives the same bits again.
+#[test]
+fn every_modulator_can_go_back() {
+    let r = zeeflow_host::parts();
+    for name in r.names(Kind::Modulator) {
+        let Some(mut two) = [2_822_400, 11_289_600, 45_158_400].iter().find_map(|hz| r.modulator(&name).unwrap()(&Setup { rate_hz: *hz, bits: 1, channels: 2 })) else { continue };
+        let (mut other, m) = (two.remove(1), &mut two[0]);
+        // Loud enough now and then to make it stumble.
+        let x: Vec<f64> = (0..1 << 17).map(|n| (n as f64 * 1e-3).sin() * if n % 50_000 < 2000 { 1.6 } else { 0.7 }).collect();
+        let (mut place, mut bits, mut again) = (dsp_api::Kept::default(), vec![0u8; x.len() / 8], vec![0u8; x.len() / 8]);
+        assert!(!m.restore(&place), "{name}: nothing is kept yet");
+        let mut done = 0;
+        for piece in [8, 1000, 8000, 40_000, 3 * 8, 2048] {
+            m.process(&x[done..done + piece], &mut bits);
+            done += piece;
+            assert!(m.save(&mut place), "{name} cannot keep its state");
+            m.process(&x[done..], &mut bits);
+            // Another one of its kind goes on in its place as well.
+            for m in [&mut **m, &mut *other] {
+                assert!(m.restore(&place), "{name}");
+                m.process(&x[done..], &mut again);
+                assert!(bits[..(x.len() - done) / 8] == again[..(x.len() - done) / 8], "{name}: other bits from sample {done} on");
+            }
+            assert!(m.restore(&place));
+        }
+    }
+}
+
 /// docs/sound-settings.md says why these. A new part takes the place of one of them, or stands beside them without the mark.
 #[test]
 fn one_start_is_recommended_for_each_choice() {

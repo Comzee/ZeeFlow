@@ -51,6 +51,8 @@ lasts until the next start. A changed config wins over an older choice.
 | `start_silence_ms` | it stays mute until it has found the rate, and swallows the first notes |
 | `dop_input = true` | your library has DSD inside FLAC, below |
 | `dsd_to_pcm`, `dsd_to_dsd` | with `dop_input`: another filter than `dsd-matched` for DSD that becomes [PCM](../../../../docs/dsp/from-dsd.md#the-choices), or than `dsd-dsd-matched` for DSD that becomes [new DSD](../../../../docs/dsp/dsd-to-dsd.md#which-noise-filter) |
+| `changes = "in-buffer"` | level, pause, seek, stop and next shall be heard about 0.4 s sooner, and practically without a click: [changes in the buffer](../../../../docs/dsp/quiet-changes.md). It costs computing time at each change. Without the line it is `"behind-buffer"` |
+| `soft_edges = true` | a track of a live album played by itself clicks less where it is cut: 80 ms through the silence beside it, and no sample of it changed. It misses some cuts, and takes a hard beat on the first sample for one: [the same page](../../../../docs/dsp/quiet-changes.md). Without the line it is `false` |
 | `quick_pause = true` | the DSP shall rest in a pause. A DAC that goes mute at the fixed pattern of silence may click |
 
 **DSD:** say `dsd = "native"` or `dsd = "dop"` for an output whose DAC takes it, and `max_dsd`. Native needs a target that can hand DSD to the DAC; DoP looks like PCM on the
