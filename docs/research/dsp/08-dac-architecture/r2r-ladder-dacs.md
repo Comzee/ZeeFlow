@@ -359,8 +359,8 @@ matter for a 705.6k feed:
   (≈ 15.7 effective bits), linear within 0.1 dB to about −85 dBFS and +0.5 dB at −103 dBFS, and an AES17 dynamic range of
   116.1/116.7 dB. **Corrected in the examination:** an earlier version called it a 100-ppm-class offset-binary ladder. By
   §3's table such a ladder would show −88 dBFS of error on a −60 dBFS tone, and the R26 shows −116 dBFS or less. So it is
-  sign-magnitude, segmented, or trimmed at the top; which one is unpublished (`gustard-r26-evidence.md` §2). NOS is a true zero-order hold with
-  almost no analog filtering up to 90 kHz; its DSD-direct path measured 68 dB SINAD.
+  sign-magnitude, segmented, or trimmed at the top; which one is unpublished (`gustard-r26-evidence.md` §2). NOS is a true zero-order hold at 48k with
+  a gentle analog roll-off, −3 dB near 92 kHz; its DSD-direct path measured 68 dB SINAD.
 
 ## 7. What this means for 705.6k/768k into a ladder (judgement, (f), from §3-5)
 1. Static INL is rate independent for low-frequency content and not touched by ordinary noise shaping; it is the
@@ -378,6 +378,11 @@ matter for a 705.6k feed:
    the ladder, because its noise is too small to dither a step (§4b).
 5. On the R26 known-level shaping (§5) has a bounded gain: from about −95 dB at full scale to its analog floor near
    −116 dB at best, and nothing at low level. Whether even that error is static is unknown (E4).
+6. The best rate is not known. The R26's treble error at 48k should shrink with smaller steps, and 352.8k already makes a 20 kHz tone's steps 14.7 dB smaller than 48k does, 705.6k 20.7 dB (e).
+   A per-update error grows with the rate, as one bench found on a Holo Cyan 2 at 1 kHz (`measured-evidence-external-oversampling.md` §3). Only E1 can weigh the two.
+7. No measurement or mechanism was found that ties a filter's phase or steepness to a ladder. The ladder sees codes and transitions: phase type changes neither the update rate nor the
+   ultrasonic content (it can change the peak level), and steepness changes only what is left at 22-26 kHz. Ladder owners' preferences point both ways
+   ([listeners and filters](../05-psychoacoustics-audibility/listeners-and-filters.md) §2).
 
 ## 8. Limits and open questions
 - No audio ladder vendor publishes glitch energy, settling or per-bit matching; all rate-dependence conclusions here are

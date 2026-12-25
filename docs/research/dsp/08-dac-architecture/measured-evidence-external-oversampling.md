@@ -2,8 +2,8 @@
 
 **Summary.**
 1. Published third-party measurements agree on the parts that follow from linear theory: NOS at 44.1k is about −3 dB at 20 kHz on every DAC measured (Archimago on three DACs; headphones.com on the Laiv Harmony, Holo Cyan 2 and Topping Centaurus); higher input rates bring the response "much closer to flat"; NOS leaves images that raise "THD at high frequencies" in wideband measurements [archimago-nos; hpcom-cyan2; hpcom-laiv; stereophile-may].
-2. The nearest direct evidence is on our own DAC: L7Audiolab measured the Gustard R26 in NOS and OS at 48k; a 20 kHz tone in NOS produced in-band products at 4/8/12/16 kHz up to −58 dBrA and THD+N rising to 0.18 % at 20 kHz, all absent in OS mode [l7-r26]. This is partly a fault of that DAC: two other NOS ladders read 0.001 % in the same test (`gustard-r26-evidence.md` §2). But no source measures a true-NOS ladder's THD+N, IMD and multitone at 44.1k and at 705.6/768k through a high-quality external filter. The claim at the centre of our design (that a NOS ladder fed 705.6/768k by a long filter is as good as or better than at its native rate, apart from the filter) is therefore supported by theory and by the absence of a contrary measurement, not by a direct one. Experiment E1 makes it.
-3. Some DACs get worse at high input rates: the Topping Centaurus (same Holo ladder module as the Cyan 2) loses ~20 dB at 44.1k NOS and has "even more substantial issues" with HQPlayer-rate input; the Denafrips units alter the samples [hpcom-cyan2; goldensound-ares2; goldensound-tplus]. Whether a given DAC converts 705.6k cleanly is an empirical property of that unit's firmware and clocking, not of its ladder.
+2. The nearest direct evidence is on our own DAC: L7Audiolab measured the Gustard R26 in NOS and OS at 48k; a 20 kHz tone in NOS produced in-band products at 4/8/12/16 kHz up to −58 dBrA and THD+N rising to 0.18 % at 20 kHz, all absent in OS mode [l7-r26]. This is partly a fault of that DAC: two other NOS ladders read 0.001 % in the same test (`gustard-r26-evidence.md` §2). But no source measures a true-NOS ladder's treble THD+N, IMD and multitone at 44.1k and at 705.6/768k through a high-quality external filter. The claim at the centre of our design (that a NOS ladder fed 705.6/768k by a long filter is as good as or better than at its native rate, apart from the filter) is therefore supported by theory, not by a direct measurement, and at 1 kHz one measurement on another ladder speaks against it (§3). Experiment E1 makes it.
+3. Some DACs get worse at high input rates: the Topping Centaurus (same Holo ladder module as the Cyan 2) loses ~20 dB at 44.1k NOS and has "even more substantial issues" with HQPlayer-rate input; the Denafrips units alter the samples [hpcom-cyan2; goldensound-ares2; goldensound-tplus]. A Holo Cyan 2 measured 21 dB worse at 768k than at 88.2k with a 1 kHz tone, on one hobby bench (§3) [euphonic-cyan2]. Whether a given DAC converts 705.6k cleanly is an empirical property of that unit's firmware and clocking, not of its ladder.
 4. The best ladders reach 110-111 dB SINAD at 192k (Holo Cyan 2), "more than 22 bits" low-level resolution (Holo May); a typical R2R reaches −95 to −100 dB [hpcom-cyan2; stereophile-may]. Holo's separate 1-bit DSD converter measured −116 dB THD+N at DSD128, 5 dB better than its own PCM ladder at 192k (one measurement) [hpcom-cyan2].
 5. Designers converge on 705.6/768k or 352.8/384k as the internal update rate for discrete converters (dCS: 705.6/768k before its modulator; Schiit: 352.8/384k; Denafrips measured at 352.8/384k; Laiv runs a 16x ZOH internally), with Chord the outlier at 2048 Fs into a pulse array [dcs-ringdac; schiit-ygg; goldensound-tplus; hpcom-laiv; stereophile-dave].
 
@@ -32,8 +32,9 @@ small rise of a low-level floor if injection dominates. The first three are cert
 | Source | DAC | What was measured | Result relevant here |
 |---|---|---|---|
 | Stereophile [stereophile-may] | Holo May L3, NOS and OS | impulse, response at 44.1/96/192k, J-test, linearity, IMD | NOS = ZOH; −1 dB at 19 kHz (96k) and 22 kHz (192k), i.e. more than the hold alone (analog filter inferred, `discrete-and-fpga-dac-designs.md` §2.1); >22 bits |
+| Euphonic Review [euphonic-cyan2] | Holo Cyan 2 | THD+N at 1 kHz against input rate, 44.1k to 768k | best at 88.2k, worst at 768k; table in §3 |
 | Archimago [archimago-nos] | TEAC, RME ADI-2 Pro FS (AKM), TDA1543 NOS | response, wideband FFT | NOS −3 dB at 20 kHz; SoX 2x into the TDA1543: "less than −1dB dip", fewer HF images |
-| L7Audiolab [l7-r26] | Gustard DAC-R26 (ours), NOS and OS at 48k | APx555 dashboard, linearity, THD+N vs f, white-noise response, 20 kHz FFT, DSD | SINAD 95-96 dB; linear to ~−100 dBFS; NOS = pure hold, little analog filtering to 90 kHz; NOS folds 20 kHz products into band (−58 dBrA); DSD Direct 68 dB |
+| L7Audiolab [l7-r26] | Gustard DAC-R26 (ours), NOS and OS at 48k | APx555 dashboard, linearity, THD+N vs f, white-noise response, 20 kHz FFT, DSD | SINAD 95-96 dB; linear to ~−100 dBFS; NOS = hold plus a gentle roll-off, −3 dB near 92 kHz; NOS folds 20 kHz products into band (−58 dBrA); DSD Direct 68 dB |
 | headphones.com [hpcom-cyan2] | Holo Cyan 2, Topping Centaurus (same ladder module) | full APx555 suite at 192k | SINAD 111 dB, DR 126 dB; NOS 44.1k −3 dB at 20 kHz, flatter at higher rates; DSD128 −116 dB |
 | headphones.com [hpcom-laiv] | Laiv Harmony (ladder straight to output, 1.2 kΩ) | full suite | ~15 bits at full scale, 110 dB DR; "NOS" is a 16x ZOH (spur at 705.6/768k); no dither in NOS |
 | GoldenSound [goldensound-ares2; goldensound-tplus] | Denafrips Ares II, Terminator Plus | impulse at 2.5 MHz, linearity, multitone | "NOS" = linear interpolation; ladder at 8x; DSP disturbs tests |
@@ -43,6 +44,16 @@ small rise of a low-level floor if injection dominates. The first three are cert
 ## 3. Counter-evidence and failure modes
 - **Firmware and clocking**: the Centaurus is the clearest case of a DAC whose ladder measures well but whose high-rate path
   does not (phase-noise products at 8x/16x internal OS; worse with HQPlayer input) [hpcom-cyan2].
+- **Distortion against input rate** (b, one hobby bench, called "quick, preliminary" by its author, who has an upsampler of their own) [euphonic-cyan2]. Holo Cyan 2, 1 kHz, 32-bit PCM with dither, E1DA Cosmos ADC:
+
+  | Input rate | 44.1k | 88.2k | 176.4k | 192k | 384k | 768k |
+  |---|---|---|---|---|---|---|
+  | THD+N, dB | −106.0 | −108.7 | −104.0 | −103.5 | −92.8 | −87.8 |
+
+  Above 192k it loses 5 to 11 dB per doubling; the second harmonic alone rises 16 dB from 192k to 384k. The steps of a 1 kHz tone get smaller with the rate, so step size does not drive
+  this error; a code-dependent error of fixed area per update would grow by 6 dB per doubling, roughly the trend (e). *Cautions:* another laboratory's analyzer read 111 dB SINAD at 192k on this model [hpcom-cyan2],
+  the DAC may process high rates internally, and a 1 kHz tone says nothing about treble, where a high rate helps. Whether the R26 does the same is unknown; in its own oversampling mode, at an
+  unpublished rate, 1 kHz is no worse than in NOS.
 - **Hidden processing**: Denafrips; any DAC with an always-on volume, ASRC or interpolator (`interfaces-and-rate-ceilings.md` §5).
 - **Ladder resolution below the source**: the Laiv's 15 bits at full scale means an external 24-bit shaped signal's low
   bits are below the ladder's error; external shaping cannot fix INL without knowing it (`r2r-ladder-dacs.md` §3, §5).
@@ -64,12 +75,12 @@ small rise of a low-level floor if injection dominates. The first three are cert
 | R26 owners (forum) | 768k (its ceiling), LNS15, 15-23 "DAC bits" | listening reports [headfi-r26] (d) |
 
 Our computation (`zoh-nos-mathematics.md` §9; `r2r-ladder-dacs.md` §7) puts the useful ceiling for a ladder at
-705.6/768k: the waveform gains above it are below 0.01 dB and the per-transition errors grow. Chord's high rate makes
+705.6/768k: the waveform gains above it are below 0.01 dB and the per-transition errors grow. Whether 352.8/384k is better still is open (§3). Chord's high rate makes
 sense for a few-level pulse array (small steps need many updates per audio sample), not for a 20-24-bit ladder whose
 steps are already small at 705.6k.
 
 ## 5. What is missing
-1. Same-unit THD+N/IMD/multitone vs input rate (44.1k NOS, 176.4k, 352.8k, 705.6k, 768k) with one external filter, on
+1. For any ladder, treble THD+N and IMD vs input rate; the Cyan 2 figures in §3 are for 1 kHz only. For ours, same-unit THD+N/IMD/multitone vs input rate (44.1k NOS, 176.4k, 352.8k, 705.6k, 768k) with one external filter, on
    the R26: experiment E1 (`experiments-for-our-chain.md`).
 2. The R26's output response above 90 kHz, where the shaper's band sits at 705.6k: E3.
 3. Any audio ladder's glitch energy and per-bit weight errors: E4.

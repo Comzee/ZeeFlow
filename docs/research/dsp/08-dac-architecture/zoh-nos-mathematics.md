@@ -202,10 +202,9 @@ band (§2), and switching residue (glitch, clock feedthrough;
   band is below the images at every word length down to 16 bits (§2). PCM1704's own test circuit used a "40kHz, 3rd-order GIC low-pass"
   [ds-pcm1704].
 No primary source gives the analog filter of our speaker DAC, the Gustard R26. L7Audiolab's NOS white-noise response at 48k
-[l7-r26] follows the pure hold to within about 1 dB out to 90 kHz (−13 dB image lobe at 65-70 kHz, −25 dB at 90 kHz
-against −13.3 and −23.7 dB for the hold alone), so the R26's output stage is at most a gentle filter with a corner well
-above 90 kHz (read off a graph, (b)+(e)). At 705.6k the R26 may therefore pass the shaper's
-ultrasonic noise almost unattenuated, but at 24 bits that is about 7 µV with a fifth-order shaper on its
+[l7-r26] follows the hold with a gentle roll-off on top, one pole at about 92 kHz: −0.2 dB at 20 kHz, −3 dB near 90 kHz
+(read from the graph's pixels, `gustard-r26-evidence.md` §2; an earlier reading by eye put the corner well above 90 kHz). If that slope continues, the first image of 20 kHz at 705.6k falls from −30.7 to about
+−48 dB and the shaper's band at 200-350 kHz loses only 8-12 dB (e, extrapolated). At 24 bits that band is about 7 µV before this filter, with a fifth-order shaper and
 5 V rms output, so it does not decide the shaper choice. The Holo May, by contrast, shows extra loss already at 19-22 kHz
 (`discrete-and-fpga-dac-designs.md` §2.1).
 

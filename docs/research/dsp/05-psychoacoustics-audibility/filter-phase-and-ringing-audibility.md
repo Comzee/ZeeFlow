@@ -178,6 +178,8 @@ mismatch* in phase is far more audible than common-mode phase: both channels mus
 
 ## 5. Listening tests that bear on reconstruction filters
 
+What listeners prefer, blind and sighted, and more tests with counts: [`listeners-and-filters.md`](listeners-and-filters.md).
+
 | test | what was compared | result | grade |
 |---|---|---|---|
 | Jackson, Capp, Stuart 2014, 2016 [jackson2014] [jackson2016] | 2014 (read in full): two steep linear-phase equiripple low-passes (21.6-22.05 kHz, 1629 taps; 23.5-24 kHz, 1496 taps, at 192 kHz) vs no filter, 192/24 string quartet | detected above chance by eight listeners with "minimal training" (61 %; 60-62.5 % in every condition); no difference between the two filters over all data, and the *shorter* one easier in three phrases picked afterwards. 2016: 56.9 % (via Reiss) | B- (in-house, unreplicated; see `hi-res-listening-evidence.md` §5) |

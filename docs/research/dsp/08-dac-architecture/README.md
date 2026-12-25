@@ -27,9 +27,9 @@ opinion, (e) our own derivation or computation, (f) our judgement.
    analog stage. (c/e) → [`chip-dac-signal-chains.md`](chip-dac-signal-chains.md) Table 1.1.
 3. **At 705.6k the hold costs 0.0115 dB at 20 kHz and the first image of 20 kHz is at −30.7 dB; the noise shaper's
    200-350 kHz band is not an image** and passes the hold almost untouched, but it is small: even a fifth-order binomial shaper
-   totals −69 dBFS at 16 bits. The music's images are larger, and the R26 filters almost nothing below
-   90 kHz (L7Audiolab's NOS response). (e/b)
-   → [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) §1-2, §8.
+   totals −69 dBFS at 16 bits. The music's images are larger. The R26's own analog filter is gentle: one pole near
+   92 kHz, −0.2 dB at 20 kHz (L7Audiolab's NOS graph). (e/b)
+   → [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) §1-2, §8; [`gustard-r26-evidence.md`](gustard-r26-evidence.md) §2.
 4. **Linear settling is a filter, not distortion; slew is distortion, and it falls 6 dB per doubling of the rate**
    (6 kHz through a 2 V/µs stage: −51 dB at 44.1k NOS, −74 dB at 705.6k). This corrects the [engineering page on the CM4 and NOS DACs](../../engineering/raspberry-pi-and-nos-dac.md)'s
    settling-margin view. (e) → [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) §5-6.
@@ -73,8 +73,9 @@ high update rates; jitter scaling by format; DEM turns element mismatch into sha
 
 **Contested.** Whether external oversampling is *audibly* better than a good chip's own filter (topic 05's question);
 whether a reduced word length with a high-order shaper helps a ladder (practitioners say yes; our model says only when
-the ladder has a large mid-scale step, and the R26's data show none); the best rate
-(HQPlayer's author runs a Holo May at 1.4/1.5 MHz, our analysis says 705.6/768k); vendor internal rates (Denafrips 1.536 MHz claimed, 352.8k measured; Schiit 352.8k
+the ladder has a large mid-scale step, and the R26's data show none); whether the R26's NOS mode bypasses its filters at 705.6/768k (the manual says yes, two
+owners no, a third disagrees with them); the best rate (a Holo Cyan 2 measured 16 dB worse at 768k than at 192k with a 1 kHz tone, on one hobby bench;
+HQPlayer's author runs a Holo May at 1.4/1.5 MHz, our analysis says 705.6/768k); vendor internal rates (Denafrips 1.536 MHz claimed, 352.8k measured; Schiit 352.8k
 claimed, a 192 kHz spur reported).
 
 **Open.** The R26's behaviour at 705.6/768k input (true hold at that rate or an internal resample), its ladder coding,
@@ -85,7 +86,8 @@ capture ([still to read](../still-to-read.md)).
 
 ## What this means for our chain (ranked)
 
-1. **Keep 705.6/768k for the R26; do not build 1.4112/1.536M.** The in-band gain above 705.6k is < 0.01 dB of droop
+1. **Do not build 1.4112/1.536M; 705.6/768k stays for now, open against 352.8/384k.** "Keep 705.6/768k" rested partly on there being no
+   measurement of a ladder against input rate. There is one now, on another DAC, and it gets worse above 192k ([`measured-evidence-external-oversampling.md`](measured-evidence-external-oversampling.md) §3). E1 decides. The in-band gain above 705.6k is < 0.01 dB of droop
    and nothing measurable; per-toggle errors, USB high-bandwidth endpoints and 90 MHz bit clocks all get worse.
    → [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) §9; [`interfaces-and-rate-ceilings.md`](interfaces-and-rate-ceilings.md) §1-3.
 2. **Leave the shaper and the word length as they are (24-bit LNS15).** Nothing measured on the R26 argues for 16 bits,
@@ -97,8 +99,8 @@ capture ([still to read](../still-to-read.md)).
    R26's treble error, which is dynamic. One weight per bit is not a safe model either: on that DAC's published levels it made
    quiet signals 15-21 dB worse. Measure first (E1); E4 then starts by checking that bit errors add up, and stops if they do not.
    → [`r2r-ladder-dacs.md`](r2r-ladder-dacs.md) §5; [`gustard-r26-evidence.md`](gustard-r26-evidence.md) §2.
-4. **Give the filter designer a complex passband target D(f) = 1/[sinc·H_a·H_τ]**; fill it once the R26's response is
-   measured (E3). For a chip DAC it is not needed. → [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) §7.
+4. **Give the filter designer a complex passband target D(f) = 1/[sinc·H_a·H_τ]**; for the R26 a first estimate of H_a is one pole at 92 kHz
+   (0.2 dB at 20 kHz), until E3 measures it. For a chip DAC it is not needed. → [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) §7.
 5. **A static polynomial predistortion (ESS's "THD compensation" in software) is possible for any DAC whose harmonic
    profile is stable.** If the R26's full-scale error sits in its output stage, this fits better than a ladder table.
    → [`chip-dac-signal-chains.md`](chip-dac-signal-chains.md) §2.3 (ESS); [`r2r-ladder-dacs.md`](r2r-ladder-dacs.md) §3.
@@ -114,15 +116,15 @@ What a second check corrected, and why: [`examination.md`](examination.md).
 | Document | What it covers | Lines |
 |---|---|---|
 | [`chip-dac-signal-chains.md`](chip-dac-signal-chains.md) | TI, AKM, ESS, Cirrus and classic multibit chips from datasheets: filters, rates, bypass modes, what 705.6k does to each | 262 |
-| [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) | hold, images, shaped-noise band, RTZ, chip NOS, settling, slew, pre-compensation, analog filter, optimum rate | 239 |
-| [`r2r-ladder-dacs.md`](r2r-ladder-dacs.md) | ladder coding, static mismatch, HF aliasing, glitch models, known-level shaping, commercial ladders incl. the R26 | 387 |
-| [`gustard-r26-evidence.md`](gustard-r26-evidence.md) | the speaker DAC: evidence by kind, what the ladder can and cannot be, NOS clocking, assumption register | 205 |
+| [`zoh-nos-mathematics.md`](zoh-nos-mathematics.md) | hold, images, shaped-noise band, RTZ, chip NOS, settling, slew, pre-compensation, analog filter, optimum rate | 238 |
+| [`r2r-ladder-dacs.md`](r2r-ladder-dacs.md) | ladder coding, static mismatch, HF aliasing, glitch models, known-level shaping, commercial ladders incl. the R26 | 392 |
+| [`gustard-r26-evidence.md`](gustard-r26-evidence.md) | the speaker DAC: evidence by kind, what the ladder can and cannot be, NOS clocking, assumption register | 230 |
 | [`multibit-delta-sigma-and-dem.md`](multibit-delta-sigma-and-dem.md) | multibit modulators in DACs, Galton's DEM theory, encoders, DWA/ISI simulation, semi-digital FIR, vendors mapped | 148 |
 | [`discrete-and-fpga-dac-designs.md`](discrete-and-fpga-dac-designs.md) | Holo, Denafrips, Gustard R26, Schiit, dCS, Chord, PS Audio, Mola Mola: published vs measured | 174 |
 | [`jitter-and-error-mechanisms.md`](jitter-and-error-mechanisms.md) | jitter derivation and table by format, ISI, feedthrough, reference and thermal noise, output IMD | 181 |
 | [`interfaces-and-rate-ceilings.md`](interfaces-and-rate-ceilings.md) | clock families, I2S/LVDS, USB (pointer to the [engineering page on USB audio](../../engineering/usb-audio-class-2.md)), S/PDIF/AES3, bit-perfect paths | 84 |
-| [`measured-evidence-external-oversampling.md`](measured-evidence-external-oversampling.md) | every measurement found of NOS vs oversampled operation, counter-examples, designers' rates | 76 |
-| [`experiments-for-our-chain.md`](experiments-for-our-chain.md) | decisions available now, E1-E6 with predictions, what each result changes | 116 |
+| [`measured-evidence-external-oversampling.md`](measured-evidence-external-oversampling.md) | every measurement found of NOS vs oversampled operation, counter-examples, designers' rates | 87 |
+| [`experiments-for-our-chain.md`](experiments-for-our-chain.md) | decisions available now, E1-E6 with predictions, what each result changes | 119 |
 | [`sources.md`](sources.md) | every key: datasheets, papers, vendor documents, measurements, computations | |
 | [still to read](../still-to-read.md) | what is not read or measured yet | |
 

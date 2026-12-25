@@ -24,7 +24,7 @@
 | [`bell-gentle-linear`](gauss.md) | a gentle fall that also calms ringing in the recording | treble from 17.6 kHz, 64 dB down at 20 | 17.63 | −302 | −21 / −21 | 0.79 / 0.79 | 12.4 / 12.4 | 26 |
 | [`clean-edge-round`](source-care.md) | ringing as faint as `clear-faint` with a third of its wait | treble from 18.3 kHz, 21 dB down at 20 | 18.28 | −277 | −29 / −28 | 0.71 / 0.71 | 12.5 / 12.5 | 16 |
 
-From 48 kHz `taper-20` does better: [its page](taper.md) has both.
+From 48 kHz `taper-20` does better: [its page](taper.md) has both. [`human`](human.md) rings shorter than all of these before a click, and pays with a faint mirror above 22.05 kHz.
 
 **For hi-res files.** 88.2 → 352.8 kHz:
 

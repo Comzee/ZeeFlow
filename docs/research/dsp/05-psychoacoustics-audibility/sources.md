@@ -107,6 +107,32 @@ computation, (f) our judgement.
 | laako-via-northernaudio | Northern Audio, HQPlayer filter guide quoting J. Laako's Audiophile Style post (Holo Cyan 2 thread, p. 6) | https://northernaudio.com/?p=2137 | full (secondary for Laako's words) | baked-in ringing; apodizing; 1M taps at 705.6k ≈ 0.7 s pre-ring |
 | roon-hqp-p138 | Roon community, "Which HQP filter are you using? (2015-2023)", page 138 (Laako posts) | https://community.roonlabs.com/t/which-hqp-filter-are-you-using-2015-2023/6061?page=138 | secondary (search summary) | sinc-M/Mx apodizing; trade-off pre-ring vs phase (secondary summary) |
 
+## Listeners and filters (2026-12-25)
+
+For [`listeners-and-filters.md`](listeners-and-filters.md). Forum pages give self-selected opinions, class (d) unless noted.
+
+| key | citation | URL | read | what it gave |
+|---|---|---|---|---|
+| goldensound-abx2024 | Audio Science Review thread on GoldenSound's ABX video, 2024; the video | https://www.audiosciencereview.com/forum/index.php?threads/goldensounds-passes-apparently-abx-test-for-dacs-not-really.54079/ ; https://www.youtube.com/watch?v=UzECc522A1Y | thread page 1; the video through its page and an automatic transcript | 18/20, HQPlayer sinc-L against a typical DAC filter |
+| archimago2024-dac | "Archimago", high-end DAC blind listening, results, May 2024 | https://archimago.blogspot.com/2024/05/high-end-dac-blind-listening-results.html | full | about 105 respondents, 86 rankings, three devices |
+| archimago2018-goldilocks | "Archimago", "Musings: more fun with digital filters", Jan 2018 | https://archimago.blogspot.com/2018/01/musings-more-fun-with-digital-filters.html | full, with comments | the "Goldilocks" setting and its reasons |
+| archimago2018-nos | "Archimago", "NOS vs. digital filtering DACs", Nov 2018 | https://archimago.blogspot.com/2018/11/nos-vs-digital-filtering-dacs-exploring.html | full | NOS about −3 dB at 20 kHz on two DACs (b) |
+| a2a-filters | Addicted To Audio, "How to pick the best filter setting for your DAC" | https://addictedtoaudio.com.au/blogs/how-to/how-to-pick-the-best-filter-setting-for-your-dac | full | measured responses of a Topping E30's filters (b, a shop's blog) |
+| rme-31302 | RME forum, thread on the DAC filters | https://forum.rme-audio.de/viewtopic.php?id=31302 | thread | preferences, one single-blind try |
+| audiogon-fastslow | Audiogon, "Which DAC filter, fast or slow" | https://forum.audiogon.com/discussions/which-dac-filter-fast-or-slow | thread | preferences |
+| asr-filters | Audio Science Review, threads 6797, 55374, 29338 and 72444 | https://www.audiosciencereview.com/forum/index.php?threads/ir-fir-sharp-slow-digital-filters-audible.6797/ ; https://www.audiosciencereview.com/forum/index.php?threads/do-you-hear-a-difference-with-dac-filters.55374/ ; https://www.audiosciencereview.com/forum/index.php?threads/dac-filters.29338/ ; https://www.audiosciencereview.com/forum/index.php?threads/dac-audible-differences-are-finally-proven-with-abx.72444/ | part | one single-blind try; people who hear no difference; a failed 10/10 on a 0.5 dB drop |
+| headfi-r26-poll | Head-Fi, Gustard R26 thread, pages 183 and 352 | https://www.head-fi.org/threads/gustard-dac-r26-balanced-decoder-r2r-1bit-dual-native-decoding-music-bridge.963630/page-183 ; https://www.head-fi.org/threads/gustard-dac-r26-balanced-decoder-r2r-1bit-dual-native-decoding-music-bridge.963630/page-352 | pages | owners' filter choices, Dec 2022 and later |
+| headfi-hqp-impressions | Head-Fi, HQPlayer impressions and settings thread, pages 89, 157, 205 | https://www.head-fi.org/threads/hqplayer-impressions-and-settings-rolling-thread.968141/page-89 | pages | filter choices and words |
+| roon-hqp-filters | Roon community, "Which HQP filter are you using?", 2015-2023 page 81 and 2024 page 4 | https://community.roonlabs.com/t/which-hqp-filter-are-you-using-2015-2023/6061?page=81 ; https://community.roonlabs.com/t/which-hqp-filter-are-you-using-2024/261032?page=4 | pages | filter choices; the default filters |
+| goldensound-guide | GoldenSound, "Golden's HQPlayer Oversampling Guide" | https://forum.headphones.com/t/goldens-hqplayer-oversampling-guide/25410 | part | sinc-L for transients, sinc-Mx for vocals |
+| dcs-filters | dCS, "dCS filters: your questions answered" | https://dcsaudio.com/edit/dcs-filters-your-questions-answered | full | a maker's advice by genre (c) |
+| watts-headfi-p134 | R. Watts, "Watts Up...?", Head-Fi, page 134, Nov 2020 | https://www.head-fi.org/threads/watts-up.800264/page-134 | the post | more taps improve transients (c) |
+| audirvana-sox | Audiophile Style, iZotope against SoX in Audirvana Plus, page 32 | https://audiophilestyle.com/forums/topic/38203-izotope-vs-sox-upsampling-in-audirvana-plus-32/ | page | phase settings chosen by ear |
+| as-70670 | Audiophile Style, HQPlayer filter discussion | https://audiophilestyle.com/forums/topic/70670-bks-hqp-filter-discussion/ | part | droop and images heard as two faults |
+| soekris-filters-2015 | hifiduino, "Digital filters for Soekris R-2R DAC", 19 Apr 2015, and "R-2R DAC benchmark filters for now", 27 Jun 2015 | https://hifiduino.wordpress.com/2015/04/19/digital-filters-for-soekris-r-2r-dac/ ; https://hifiduino.wordpress.com/2015/06/27/r2r-dac-benchmark-filters-for-now/ | full | a community designer's path and final figures |
+| soekris-filters-diy | diyAudio, "Filter brewing for the Soekris R2R", pages 116 and 131 | https://www.diyaudio.com/community/threads/filter-brewing-for-the-soekris-r2r.269776/page-131 | pages | a studio owner's choice for 36 channels; a random-switching script |
+| stereophile-qx5 | J. Atkinson, Ayre QX-5 Twenty, Stereophile, page 2 | https://www.stereophile.com/content/ayre-acoustics-qx-5-twenty-da-processor-page-2 | page | short minimum-phase against very long linear phase, level-matched, sighted; a 3 dB level error that changed the reported bass |
+
 ## Artefacts
 
 | key | citation | URL | read | what it gave |

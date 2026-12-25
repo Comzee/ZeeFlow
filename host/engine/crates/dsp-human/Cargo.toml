@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[package]
+name = "dsp-human"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Upsampling filters with a gentle edge about half the source's rate, short ringing and straight phase to 19 kHz; one pair corrects a DAC's own treble loss"
+publish = false
+
+[dependencies]
+dsp-api = { path = "../dsp-api" }
+dsp-fir-tools = { path = "../dsp-fir-tools" }
+dsp-convolver = { path = "../dsp-convolver" }

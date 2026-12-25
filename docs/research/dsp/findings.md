@@ -178,6 +178,9 @@ Ten of the older scripts were re-run once, in the first examination, and not aga
   though only above 20.2 to 21.1 kHz, where nobody has tested. Linear-phase filters have no such deviation. A
   minimum-phase option with a transition of about 2 kHz keeps the peak under 1 ms. The first version's "factor of 2
   at 20 kHz" is withdrawn. → [filter-phase-and-ringing-audibility.md](05-psychoacoustics-audibility/filter-phase-and-ringing-audibility.md)
+- **Listeners do not agree on a phase or a length.** The one group test (45 people, linear against minimum phase) found no preference; two single listeners scored 18/20 and 20/20 on filters that differ at the band edge.
+  What sighted listeners share is a dislike of audible droop and of an audible edge.
+  → [listeners-and-filters.md](05-psychoacoustics-audibility/listeners-and-filters.md)
 - Not settled: no controlled blind test of long against short reconstruction filters was found in English, German or Japanese; a 2026 forum
   ABX of two 20 kHz filters against the unfiltered original gave 45/82 (two listeners, p = 0.22). Passband ripple of ±0.5 dB was heard on music
   (51/72). The announced 2016 follow-up to the Jackson study was probably never published. Test design and the evidence map for our decisions:
@@ -281,6 +284,10 @@ Computed figures are models; the R26 itself was not measured by us.
 - **Clocking:** in NOS the R26 reportedly runs on the source's I2S clock (second hand). By simulation the C19's clock
   divider then adds an in-band error of −118 dB on a 10 kHz tone at 705.6k and nothing at 768k.
   → [gustard-r26-evidence.md](08-dac-architecture/gustard-r26-evidence.md)
+- **The best rate for a ladder is open.** The first published figures against input rate, a Holo Cyan 2 at 1 kHz on one hobby bench, are best at 88.2k (−108.7 dB) and worst at 768k
+  (−87.8 dB). Treble may go the other way, and the R26 itself is unmeasured. → [measured-evidence-external-oversampling.md](08-dac-architecture/measured-evidence-external-oversampling.md)
+- **The R26's analog stage is about one pole at 92 kHz,** −0.2 dB at 20 kHz, read from a published graph. Owners disagree whether its NOS mode still
+  bypasses the filters at 705.6/768k. → [gustard-r26-evidence.md](08-dac-architecture/gustard-r26-evidence.md)
 - **705.6/768k is the natural ceiling** of the clock families, the I2S port and one USB transaction.
   → [interfaces-and-rate-ceilings.md](08-dac-architecture/interfaces-and-rate-ceilings.md)
 - Not settled: the R26's coding, its behaviour at 705.6/768k, its response above 90 kHz, where its full-scale error

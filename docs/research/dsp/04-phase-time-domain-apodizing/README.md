@@ -86,7 +86,8 @@ Audibility is topic 05's; design methods topic 02's; code of SoX/r8brain topic 0
   ~190-240 ms for Kaiser). [`commercial-filter-philosophies.md` §8]
 - Designers' informal blind tests point in different directions: Putzeys (Purifi) found an ultrasharp filter obvious,
   a 0.45 fs half-band barely audible and minimum phase "highly audible"; Howard/Atkinson (2006) heard only a maximum-
-  phase filter with confidence. No published protocol (topic 05).
+  phase filter with confidence. No published protocol (topic 05). What other
+  listeners chose, with counts: [listeners and filters](../05-psychoacoustics-audibility/listeners-and-filters.md).
 - Whether image IMD from leaky filters matters with real music and real amplifiers (Harley's Wadia X-32 remark vs
   Ayre/MQA designers).
 

@@ -194,7 +194,7 @@ tone, the ADC's own change. On an interface without ranges, put a passive 6 dB p
 - **Mistakes to avoid:** judging only on a second noise file, which a wrong structure passes; asking for a fixed "10 dB improvement", which a true structure cannot always give in one capture (§4 there).
 
 ### A4. Response above 90 kHz (rank 7)
-- **Claim.** The R26 follows the hold curve to 90 kHz; beyond is unknown (examined, topic 08).
+- **Claim.** Up to 90 kHz the R26 follows the hold curve with one pole at about 92 kHz on top; beyond is unknown (topic 08).
 - **Procedure.** The images themselves are the probe: a 20 kHz tone at 352.8k leaves images at 332.8 and 372.8 kHz of known level, at 176.4k (files passed unchanged, §3) at 156.4 and 196.4 kHz. With tones at 5, 10, 15 and 20 kHz this gives the response at sixteen points without a wideband file.
   If A2 is run, its 16-bit noise gives the whole curve from 50 to 320 kHz at once.
 - **Gives** a curve, or "nothing above x kHz". It decides whether ultrasonic level needs a limit for the amplifier.

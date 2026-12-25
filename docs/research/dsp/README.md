@@ -94,7 +94,7 @@ audio band, but nobody has measured that. Only a recording of its output can ans
    time): output rate, clock lines, and whether its
    distortion is static. That decides ladder correction and nothing else does. [14 A1, A3, A5]
 
-**Leave alone:** 705.6/768k and 24-bit LNS15 as they are. **Do not build:** DSD output for the R26, 1.4 MHz PCM, a
+**Leave alone:** 24-bit LNS15 as it is, and 705.6/768k until a recording compares it with 352.8/384k (another ladder's 1 kHz distortion rises with the rate, 08). **Do not build:** DSD output for the R26, 1.4 MHz PCM, a
 ladder-aware shaper before the recording, neural or H-infinity reconstruction, a −990 dB mode. [06, 07, 08, 13, 15]
 
 **If we ever build our own chain** from scratch (filter, shaper, FFT): [our-own-design-recipe.md](our-own-design-recipe.md).

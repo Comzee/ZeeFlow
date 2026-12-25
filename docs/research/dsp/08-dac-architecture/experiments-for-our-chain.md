@@ -1,7 +1,7 @@
 # Experiments and design choices for our chain: what to decide now, what to measure, what each measurement decides
 
 **Summary.**
-1. The speaker DAC is the Gustard DAC-R26 in NOS, fed 705.6/768k over I2S-HDMI; published measurements put it at 95-96 dB SINAD at full scale and 116-117 dB dynamic range, with a true zero-order hold and almost no analog filtering below 90 kHz [l7-r26]. Two choices follow now: keep 705.6/768k and do not go to 1.4112/1.536M; and do not expect anything below about −116 dBFS to matter, because the DAC's own noise is there.
+1. The speaker DAC is the Gustard DAC-R26 in NOS, fed 705.6/768k over I2S-HDMI; published measurements put it at 95-96 dB SINAD at full scale and 116-117 dB dynamic range, with a true zero-order hold at 48k and a gentle analog roll-off, 3 dB down near 92 kHz [l7-r26]. Two choices follow now: do not go to 1.4112/1.536M, and stay at 705.6/768k until E1 has compared it with 352.8/384k; and do not expect anything below about −116 dBFS to matter, because the DAC's own noise is there.
 2. Five measurements would settle the rest, ranked by what they decide: E1 THD+N/IMD vs rate, E5 shaper order on the ladder, E3 output response to 400 kHz, E2 word length, and last E4, the ladder's bit weights, which is only worth doing if E1 shows a static error at high level.
 3. All of them need an analog capture of the DAC's output by an ADC or analyzer, which we do not have yet. Without it every rate and shaper conclusion in this topic stays a model result plus one third-party lab's data.
 4. Every test signal is played as a track through the real flow (our player → the engine → our sender → the receiver → the R26). The amplifier stays off. Nothing plays to the headphones endpoint, and nothing above 192 kHz goes to it.
@@ -18,11 +18,11 @@
 ## 1. Decisions available now (judgement, (f), from the evidence cited)
 | Decision | Basis |
 |---|---|
-| Ladder output rate 705.6k/768k (as the C19 and speaker profiles already run); 1.4112/1.536M only if E1 shows a gain | waveform gains above 705.6k < 0.01 dB (`zoh-nos-mathematics.md` §1, §9); per-transition errors grow (`r2r-ladder-dacs.md` §4); USB/I2S ceilings (`interfaces-and-rate-ceilings.md` §1-3) |
+| Ladder output rate 705.6k/768k (as the C19 and speaker profiles already run), **open against 352.8/384k**: another ladder's distortion at 1 kHz rises with the rate (`measured-evidence-external-oversampling.md` §3). 1.4112/1.536M only if E1 shows a gain | waveform gains above 705.6k < 0.01 dB (`zoh-nos-mathematics.md` §1, §9); per-transition errors grow (`r2r-ladder-dacs.md` §4); USB/I2S ceilings (`interfaces-and-rate-ceilings.md` §1-3) |
 | The case for oversampling into the R26 is measured, not only theoretical | NOS at 48k gives 0.18 % at 20 kHz, a dynamic fault of this DAC (other ladders reach 0.001 %), and its oversampling mode removes the folded lines [l7-r26; l7-spring3]; at 705.6k harmonics of treble stay out of band (`r2r-ladder-dacs.md` §3) |
 | Word length: keep 24 bits. 20 bits with LNS15 would also put our noise below the DAC's in band | R26 dynamic range 116-117 dB [l7-r26]; the in-band noise of LNS15 is far below that at either length |
 | Keep the current shaper setting until E5; do not adopt either "bounded shaper" or "16-bit LNS15" blind | a reduced word length helps only a ladder with a large mid-scale step (`r2r-ladder-dacs.md` §4b), and the R26's linearity data show no such step; the noise's ultrasonic level is harmless either way (`zoh-nos-mathematics.md` §2) |
-| Filter designer accepts a complex target D(f) | free at run time; for the R26 the hold term alone (0.0115 dB at 20 kHz at 705.6k) is all that is known to need it (`zoh-nos-mathematics.md` §7) |
+| Filter designer accepts a complex target D(f) | free at run time; for the R26 at 705.6k that is 0.0115 dB at 20 kHz for the hold and about 0.2 dB for its analog stage, read from a published graph (`gustard-r26-evidence.md` §2) (`zoh-nos-mathematics.md` §7) |
 | No hold compensation for chip DACs | the chip's own interpolator follows our samples (`chip-dac-signal-chains.md` §1) |
 
 ## 2. Shared set-up
@@ -34,7 +34,9 @@
 - **Bit-exactness first**: before any ladder experiment, confirm the R26 converts our samples unaltered at 705.6/768k in
   NOS (true hold at that rate, no hidden resampler, no volume). Gustard's manual says NOS bypasses the interpolating
   FIR and "the raw PCM stream is sent into the R-2R ladder directly", volume bypassed [gustard-r26-manual] (vendor claim). E4's
-  carry test fails visibly if codes are altered.
+  carry test fails visibly if codes are altered. Two owners report that the filters stay active at these rates (`gustard-r26-evidence.md` §3a).
+  A first check needs no instrument: play 705.6k with NOS on and step the PCM filter through Fast, Mid and Slow. Clicks or gaps mean that the filter
+  block is live. Repeat at 352.8k, where those reports predict no effect.
 - **Muting trap**: a DAC may mute very quiet input. HiFiMan's EF400 does below about −130 dBFS, so its silence reads far better than its
   dynamic range [l7-ef400]. Never take the noise floor from digital silence; use a −60 dBFS tone. In E4 keep a −60 dBFS tone or more
   present, because one-LSB steps on a constant code could trigger such a mute. Whether the R26 mutes is unknown.
@@ -44,7 +46,8 @@
 ### E1. THD+N, IMD and multitone against the output rate (decides the rate and quantifies the gain)
 - **Prediction**: 44.1k NOS → 176.4k removes the folded treble products (the −58 dBrA class [l7-r26]) and the HF
   THD+N rise; 176.4k → 705.6k smaller gains (slew distortion −12 dB, white-jitter floor −6 dB, images −12 dB);
-  705.6k → higher rates no in-band gain, possibly a higher low-level floor if per-toggle injection matters.
+  705.6k → higher rates no in-band gain, possibly a higher low-level floor if per-toggle injection matters. At 1 kHz the opposite
+  can happen: a Holo Cyan 2 got 16 dB worse from 192k to 768k on one bench (`measured-evidence-external-oversampling.md` §3).
 - **What proves what**: with one tone the folded lines vanish at a high rate by arithmetic alone. That does not show that the
   R26's dynamic error got smaller. The 19+20 kHz pair does, because its 1 kHz and 18/21 kHz products stay put at every rate.
   Compare it with 1 kHz at −1 and −60 dBFS, which would show a cost of faster switching.
@@ -64,7 +67,7 @@
 - **Decides**: the speakers' word length and shaper.
 
 ### E3. Output response to 400 kHz and step response at 705.6k (decides the pre-compensation and the ultrasonic risk)
-- **Prediction**: in band only the hold (−0.0115 dB at 20 kHz); above 90 kHz unknown: this is where the shaper's band
+- **Prediction**: in band the hold (−0.0115 dB at 20 kHz) and about −0.2 dB from the analog stage; above 90 kHz unknown: this is where the shaper's band
   (200-350 kHz) sits.
 - **Procedure**: a white-noise track and a track of isolated impulses and small and major-carry steps at 705.6k; capture
   at ≥ 768 kHz; remove the capture chain's own response (loop-back first); fit H_a.

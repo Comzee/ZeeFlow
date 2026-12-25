@@ -9,7 +9,8 @@
    shaping could win at most about 23 dB at full scale, 5 dB at −20 dBFS and nothing at −60 (§2).
 4. In NOS the ladder is clocked by the **source's** I2S clock (inferred from the maker's answer, quoted by a user); with oversampling on it
    is retimed. The source's clock quality therefore matters in the mode we use.
-5. The behaviour at 705.6/768k input, the response above 90 kHz, glitch and settling are not measured anywhere.
+5. The behaviour at 705.6/768k input, the response above 90 kHz, glitch and settling are not measured anywhere. Up to 90 kHz the analog
+   stage acts like one pole at about 92 kHz, −0.2 dB at 20 kHz (§2). Whether NOS still bypasses the filters at 705.6/768k is disputed by owners (§3a).
 6. In NOS at 48k its treble distortion is far worse than its own 1 kHz distortion and than other ladders in the same
    laboratory. That excess is dynamic; the mechanism is not known (§2).
 
@@ -17,6 +18,7 @@
 1. The evidence, by kind
 2. What the measurements say about the ladder
 3. Clocking in NOS, and the two receivers
+   (3a. Does NOS bypass the filters at 705.6/768k?)
 4. Assumption register
 5. What would settle it
 
@@ -27,7 +29,8 @@
 | SINAD 95.0/96.3 dB at 0 dBFS, 1 kHz | measured (b) | [l7-r26] |
 | AES17 dynamic range 116.1/116.7 dB, unweighted, −60 dBFS tone | measured (b), read from the graph | [l7-r26] |
 | Linearity: about +0.1 dB at −85 dBFS, +0.45 at −100, +1 at −110, +2 at −120 | measured (b), read from the graph | [l7-r26] |
-| NOS response is the pure hold at 48k, with almost no filtering to 90 kHz | measured (b) | [l7-r26] |
+| NOS response is the hold at 48k plus a gentle roll-off: −0.2 dB at 20 kHz, −3 dB at about 90 kHz beyond the hold | measured (b), read from the graph's pixels (§2) | [l7-r26] |
+| Oversampling filter at 48k: −1 dB at 0.484 fs, −3 at 0.496, −6 at 0.500, −20 at 0.515, −60 at 0.534, floor about −80 dB from 0.54 fs. A half-band type: it lets images at 24-26 kHz through | measured (b), read the same way; which of the three filters is not stated | [l7-r26] |
 | 96 resistor pairs per channel, a programmable logic chip on the ladder board, a separate DSD ladder, discrete balanced output | teardown (b), by eye | [currawong-r26] |
 | 352 ladder resistors, 176 per channel, each within 0.05 % | Chinese reviews with identical wording, no source given (c/d) | [r26-cn-reviews] |
 | Ladder board has level shifters, op-amp references of both polarities (about ±4 V), an OPA1678 filter stage, a discrete output buffer; "normal SMD resistors not the precision resistor as dam1021"; 0 Ω parts in the ladder | second teardown (b), by eye; its photos not examined here | [asr-r26-teardown] |
@@ -144,6 +147,18 @@ it, with the lines at −119 dB or lower. Likely: the error itself shrinks, beca
 in band at any rate, and whether 15 times more switching per second costs anything. In oversampling mode the 1 kHz error is no
 worse than in NOS (0.0021 against 0.0027 %), but the rate the ladder then runs at is unpublished.
 
+**The analog roll-off, up to 90 kHz.** The NOS white-noise graph of [l7-r26], read pixel by pixel, minus the hold at 48k (b, read by us; the null reads 48.03 kHz, so the axis is right):
+
+| kHz | 10.5 | 15.5 | 20.5 | 25.5 | 30.5 | 40.5 | 60.5 | 70.5 | 80.5 | 89.5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Loss beyond the hold, dB | 0.05 | 0.05 | 0.16 | 0.22 | 0.37 | 0.74 | 1.62 | 1.92 | 2.39 | 2.95 |
+
+One pole at about 92 kHz fits these points within 0.1 dB rms; a second-order Butterworth misses by 0.3 dB (e). So the analog stage costs **about 0.2 dB at 20 kHz**, and with
+the hold at 705.6k 0.21 dB. Its phase is within 0.2° of a pure delay up to 20 kHz. **Corrected:** these pages said "almost no filtering" and "a corner well above 90 kHz", read by eye.
+- A second-order section with low Q fits as well, so the slope above 90 kHz (6 or 12 dB per octave) stays unknown.
+- The analyzer's own response is included. The same laboratory's Holo Spring 3 reads −0.6 dB at 20 kHz with 192k input, where the hold alone gives −0.16.
+- One unit, one graph; about ±0.05 dB at 20 kHz (f).
+
 ## 3. Clocking in NOS, and the two receivers
 Gustard's answer, as a user quotes it: with PCM NOS on, "The improvement provided by external clock applies to USB and LAN inputs, IIS AES
 coaxial optical Bluetooth does not apply" [headfi-r26-p357]. The user says that it is about when the 10 MHz clock steers the DAC's own K2
@@ -189,10 +204,20 @@ fell in band. With the real pattern at 705.6k it is −118 dB.
 oversampling. White jitter of 120-240 ps rms on the analyzer's S/PDIF clock would explain an in-band error of −100 to
 −94 dB (same script, C). That fits the maker's answer, which names coaxial and AES among the inputs the K2 does not time, but does not prove it.
 
+## 3a. Does NOS bypass the filters at 705.6/768k?
+Owners contradict each other, on [one page of a Head-Fi thread](https://www.head-fi.org/threads/gustard-dac-r26-balanced-decoder-r2r-1bit-dual-native-decoding-music-bridge.963630/page-566) [headfi-r26-p566] (d, sighted, no measurement):
+- The manual says that NOS sends the raw PCM to the ladder, with no exception by rate (c).
+- One R26 owner reports that at 705.6/768k switching NOS "doesn't do anything" while the Fast, Mid and Slow filters can still be cycled, and that all is normal at 384k and below.
+- A second owner then tried 705.6k with NOS on: clicks and a short silence when switching filters, and a change of sound "in line with the name".
+- A third disagrees: at such a rate the DAC is "NOS by default". The inputs used are not stated.
+
+If the first two are right, the audio band would hardly change: the 48k filter's shape scaled to 705.6k is flat to about 340 kHz (e; the DAC may use another table there). But our word length
+and shaping would be requantised inside, and the ladder's update rate would be unknown. A check without instruments is in [`experiments-for-our-chain.md`](experiments-for-our-chain.md) §2.
+
 ## 4. Assumption register
 | Assumption | Used for | If wrong |
 |---|---|---|
-| Codes reach the ladder unaltered in NOS at 705.6/768k | every word-length and shaper conclusion | external shaping is requantised inside |
+| Codes reach the ladder unaltered in NOS at 705.6/768k (two owners' reports speak against it, §3a) | every word-length and shaper conclusion | external shaping is requantised inside |
 | The ladder's coding (unknown) | shaper trade, known-level shaping, the DC-offset trick | sign-magnitude removes most of the low-level gain |
 | The hold is true at 705.6/768k, as measured at 48k | hold and image figures | the R26 resamples and our rate argument changes |
 | NOS uses the I2S clock directly (inferred from the maker's answer) | section 3 | the receiver's clock matters less |

@@ -34,6 +34,7 @@ dsp-room = { path = "../dsp-room" }
 dsp-short = { path = "../dsp-short" }
 dsp-source-care = { path = "../dsp-source-care" }
 dsp-taper = { path = "../dsp-taper" }
+dsp-human = { path = "../dsp-human" }
 dsp-rebuild-peaks = { path = "../dsp-rebuild-peaks" }
 dsp-tone = { path = "../dsp-tone" }
 engine-control = { path = "../control" }

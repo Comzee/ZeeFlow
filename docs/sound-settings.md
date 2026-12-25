@@ -83,6 +83,8 @@ All five are level to 20 kHz within 0.01 dB; they differ above it.
 
 **For fainter ringing with nothing let through** there are `clear-faint`, `taper-20` and `taper-hires`: [who picks which](dsp/clear-faint.md#which-one-do-i-pick). By every figure the ringing of the starts is already under the threshold of hearing.
 
+**For the shortest ringing with all treble to 20 kHz** there are [`human` and `human-hires`](dsp/human.md), drawn after what listeners prefer. From a CD a faint mirror of the last 3 kHz passes above 22.05.
+
 ## 3. What each setting changes
 
 - **Filter.** It computes the points between the samples and removes the mirror images above the music. You choose where the treble ends, how steeply, how long the edge rings and on which side of a sound. The families: [classic](dsp/classic-sinc.md), [plateau](dsp/plateau.md),

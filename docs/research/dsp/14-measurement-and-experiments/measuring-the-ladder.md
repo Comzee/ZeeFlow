@@ -10,8 +10,8 @@
 
 ## 1. What is known
 
-L7Audiolab's measurements, read from its graphs by topic 08 [l7-r26] (b): SINAD 95.0 and 96.3 dB at 5.08 V rms; dynamic range 116.1 and 116.7 dB unweighted, 116.0 and 116.8 A-weighted; harmonics of −110 to −125 dB out to 20 kHz; NOS is a true zero-order hold with at most
-about 1 dB of extra loss at 90 kHz; linearity within 0.1 dB down to −85 dBFS. With a 20 kHz tone the broadband floor is 20 to 24 dB higher in NOS than in OS mode, so treble-heavy
+L7Audiolab's measurements, read from its graphs by topic 08 [l7-r26] (b): SINAD 95.0 and 96.3 dB at 5.08 V rms; dynamic range 116.1 and 116.7 dB unweighted, 116.0 and 116.8 A-weighted; harmonics of −110 to −125 dB out to 20 kHz; NOS is a true zero-order hold with a gentle
+roll-off, 0.2 dB at 20 kHz and 3 dB near 90 kHz; linearity within 0.1 dB down to −85 dBFS. With a 20 kHz tone the broadband floor is 20 to 24 dB higher in NOS than in OS mode, so treble-heavy
 captures at a low rate are far noisier than the dynamic-range figure suggests. Unknown: response above 90 kHz, ladder coding, whether the 95 dB is static
 ladder error or the analog stage, and anything at 705.6k.
 

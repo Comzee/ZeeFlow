@@ -65,6 +65,7 @@ A filter computes the points between the samples and removes the mirror images a
 | [Clear](clear.md) | flat to 21.1 kHz from a CD and closed at 22.05, with 3.4 ms of ringing. Comes with a noise shaper of its own |
 | [Clear, faintest ringing](clear-faint.md) | from a CD flat to 20 kHz and closed at 22.05, ringing 13 to 17 dB fainter than Clear; gentler edges for hi-res files. With a table of who picks which |
 | [Taper](taper.md) | less ringing before a click than after it; flat to 20 kHz from a CD, and one for hi-res files |
+| [Human](human.md) | flat to 20 kHz with a gentle edge about half the file's rate: 0.25 ms of ringing before a click, and a faint mirror just above 22 kHz. One for hi-res, and a pair that gives back what one DAC loses |
 | [Gaussian](gauss.md) | an edge in the shape of the bell curve, ringing of 0.5 to 3 ms, any rate to any other |
 | [Long sinc](long-sinc.md) | from −0.1 to −100 dB within 9 to 141 Hz |
 | [Sinc to the edge](edge-sinc.md) | everything the recording holds: within 0.1 dB to 21.98 kHz from a CD |

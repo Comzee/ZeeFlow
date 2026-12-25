@@ -5,7 +5,7 @@
 2. Two families already do what our chain does: dCS oversamples all PCM "to 706.8kHz [sic] or 768kHz" before its 5-bit modulator [dcs-ringdac]; Chord runs 8 Fs → 16 Fs → 256 Fs filters and interpolates linearly to 2048 Fs before a 104 MHz shaper [stereophile-dave]. The 705.6/768k intermediate rate is a common design point, not our invention.
 3. Advertised "NOS" and advertised internal rates do not always match the measurement: GoldenSound measured Denafrips' "NOS" as linear interpolation (ladder stepping 8x on the Terminator Plus, against an advertised 1.536 MHz) [goldensound-ares2; goldensound-tplus]; Stereophile measured the Holo May's NOS as a true zero-order hold [stereophile-may]. Only a measurement settles it.
 4. The best-measuring ladder in the record is the Holo May (resolution "more than 22 bits", H2/H3 −120 dB); the best-measuring non-ladder is the Mola Mola Tambaqui (H3 −130 dB, ~22 bits) [stereophile-may; stereophile-tambaqui]. Neither is a chip DAC; neither relies on its own long filter (the Tambaqui's 44.1k filter leaves the 25 kHz image of a 19.1 kHz tone only 38 dB down).
-5. Our speaker DAC is the Gustard DAC-R26 (fed over I2S-HDMI by the Holo Audio Red or the C19). L7Audiolab measured it at 95-96 dB SINAD, 116-117 dB dynamic range, linear to about −100 dBFS, NOS a true zero-order hold with almost no analog filtering up to 90 kHz, and a 20 kHz tone in NOS at 48k producing in-band products up to −58 dBrA that OS mode removes [l7-r26]: its error falls with level, its coding is unpublished, and it should gain from external oversampling (`gustard-r26-evidence.md`).
+5. Our speaker DAC is the Gustard DAC-R26 (fed over I2S-HDMI by the Holo Audio Red or the C19). L7Audiolab measured it at 95-96 dB SINAD, 116-117 dB dynamic range, linear to about −100 dBFS, NOS a true zero-order hold at 48k with a gentle analog roll-off (−3 dB near 92 kHz), and a 20 kHz tone in NOS at 48k producing in-band products up to −58 dBrA that OS mode removes [l7-r26]: its error falls with level, its coding is unpublished, and it should gain from external oversampling (`gustard-r26-evidence.md`).
 
 ## Contents
 1. Evidence classes used here
@@ -74,7 +74,7 @@ assertion. Each line below carries its class.
     on the noise-corrected traces;
   - AES17 dynamic range 116.1/116.7 dB unweighted (left out of the first version of this topic);
   - NOS response = the pure hold (−2.5 dB at 20 kHz at 48k, null at 48 kHz, image lobe −13 dB at 65-70 kHz, −25 dB
-    at 90 kHz): almost no analog filtering below 90 kHz;
+    at 90 kHz), and beyond the hold about −0.2 dB at 20 kHz and −3 dB at 90 kHz (`gustard-r26-evidence.md` §2);
   - THD+N vs frequency: OS flat at ~0.002-0.003 %; NOS rises above 1 kHz to 0.18 % at 20 kHz (AES17 filter);
   - 20 kHz tone, NOS: products at 4, 8, 12, 16 kHz up to −58 dBrA and an in-band floor ~20 dB above OS; OS: −119 dB or lower. Other NOS ladders do not
     show this; a Holo Spring 3 in the same laboratory reads −100 dB at 20 kHz, 109-111 dB SINAD at 1 kHz and 130 dB dynamic range [l7-spring3];
@@ -84,7 +84,7 @@ assertion. Each line below carries its class.
   (`r2r-ladder-dacs.md` §3). The error falls with level, from about −95 dB at full scale to −116 dBFS or less at
   −60 dBFS, so this is not a plain untrimmed offset-binary ladder; its coding is unpublished. In NOS it is said to run on
   the source's I2S clock. The whole case, with an assumption register, is in `gustard-r26-evidence.md`.
-  Its NOS behaviour at 705.6/768k input (true ZOH at that rate, or an internal resample) is not measured anywhere.
+  Its NOS behaviour at 705.6/768k input (true ZOH at that rate, or an internal resample) is not measured anywhere, and owners' reports conflict (`gustard-r26-evidence.md` §3a).
   (d) Owners' practice on Head-Fi (search snippets only; the pages refuse automated readers) [headfi-r26]: NOS, 768k,
   LNS15, with "DAC bits" of 15 ("supposed to be a good setting for this dac") down to 23; 768k is the R26's ceiling;
   opinions on 15 vs 16 vs 23 bits are listening reports. The 15-16-bit practice matches GoldenSound's SINAD/6 rule. The

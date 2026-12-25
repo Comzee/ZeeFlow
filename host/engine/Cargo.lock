@@ -208,6 +208,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsp-human"
+version = "0.1.0"
+dependencies = [
+ "dsp-api",
+ "dsp-convolver",
+ "dsp-fir-tools",
+]
+
+[[package]]
 name = "dsp-interpolate"
 version = "0.1.0"
 dependencies = [
@@ -495,6 +504,7 @@ dependencies = [
  "dsp-dsd-words",
  "dsp-edge-sinc",
  "dsp-gauss",
+ "dsp-human",
  "dsp-interpolate",
  "dsp-ladder",
  "dsp-ladder-steady",

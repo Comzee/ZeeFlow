@@ -13,6 +13,8 @@ here says where each can act: two linear-phase filters with flat passbands diffe
 pre-ringing sits 50-80 dB below a transient and below hearing threshold, and the one proven route from ultrasound to
 hearing is intermodulation in tweeters and amplifiers. Our main question (long against short filters) is open, because
 it has not been tested properly yet; [`design-decisions-evidence-map.md`](design-decisions-evidence-map.md) §3 is a protocol to test it on our own chain.
+Published thresholds are a reference, not the last word: listeners in blind tests sometimes hear more than they predict (18/20 and 20/20 on filters, one
+listener each, [`listeners-and-filters.md`](listeners-and-filters.md) §1), so these pages state measured differences and listening decides.
 
 ## The ten things to know
 
@@ -128,6 +130,7 @@ it has not been tested properly yet; [`design-decisions-evidence-map.md`](design
 | [`hearing-limits-and-ultrasound.md`](hearing-limits-and-ultrasound.md) | ISO 389-7 thresholds; upper limit by age; air- and bone-conducted ultrasound; the hypersonic effect graded; dynamic range vs 16/20/24 bits (computed); music above 20 kHz; level JNDs |
 | [`temporal-resolution-and-masking.md`](temporal-resolution-and-masking.md) | ITD, gap detection, temporal window; what sampling carries (computed); Kunchur's experiments and five critiques; the "uncertainty principle" argument; pre- and post-masking |
 | [`filter-phase-and-ringing-audibility.md`](filter-phase-and-ringing-audibility.md) | long vs short, apodizing, min vs linear phase (computed); group-delay literature; listening tests of filters; designer claims (Watts, Laako, Stuart/Craven, Putzeys, Lavry/Story) with evidence for and against |
+| [`listeners-and-filters.md`](listeners-and-filters.md) | what listeners prefer in PCM filters, blind and sighted, with counts; droop and the words for it; four people who tuned by ear; folklore; what was not found |
 | [`artefact-audibility.md`](artefact-audibility.md) | images and aliasing; ultrasonic IMD (computed); jitter thresholds and what they mean at the DAC clock; truncation and dither; noise modulation; intersample clipping |
 | [`listening-test-methodology.md`](listening-test-methodology.md) | BS.1116, MUSHRA, ABX, AX, 2AFC; paradigm efficiency by signal detection theory (computed); power, pooling, multiple comparisons; level and time matching; tells; training; sighted vs blind |
 | [`design-decisions-evidence-map.md`](design-decisions-evidence-map.md) | each chain decision → best evidence → confidence grade → recommendation; the home protocol; what would change the map |
