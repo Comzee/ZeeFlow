@@ -58,6 +58,7 @@ function applyPlayDisabled() {
 function showScreen(name, keepStack) {
     currentScreen = name;
     ALL_SCREENS.forEach(s => { $('screen-' + s).hidden = (s !== name); });
+    if (name !== 'detail') abandonDetailLoad();
     if (!keepStack && name !== 'detail') detailStack = [];
 
     // tab highlight: primary tabs only; detail/youtube highlight their origin
@@ -81,6 +82,7 @@ function showScreen(name, keepStack) {
 let detailStack = [];   // [{type, data, title}]
 let detailOrigin = 'search';
 let navCtrl = null;
+let detailLoading = false;   // the detail screen shows a load (or its failure), not the top of the stack
 
 function newNavSignal() {
     if (navCtrl) navCtrl.abort();
@@ -88,7 +90,20 @@ function newNavSignal() {
     return navCtrl.signal;
 }
 
-function pushDetail(entry) {
+/* Leaving the detail screen drops what it was still loading: its answer must not bring the
+   user back. Returns whether there was a load. */
+function abandonDetailLoad() {
+    if (!detailLoading) return false;
+    detailLoading = false;
+    navCtrl.abort();
+    return true;
+}
+
+/* The end of a load. One that was abandoned throws, into its caller's catch: a signal does not
+   stop an answer that is already in. */
+function pushDetail(entry, signal) {
+    signal.throwIfAborted();
+    detailLoading = false;
     if (currentScreen !== 'detail') detailOrigin = currentScreen;
     detailStack.push(entry);
     renderDetail(entry);
@@ -97,7 +112,8 @@ function pushDetail(entry) {
 }
 
 function detailBack() {
-    detailStack.pop();
+    if (navCtrl) navCtrl.abort();   // the load, or a loaded album's review and similar albums
+    if (!abandonDetailLoad()) detailStack.pop();   // a load is not on the stack yet
     if (detailStack.length) {
         renderDetail(detailStack[detailStack.length - 1]);
         $('screen-detail').scrollTop = 0;
@@ -120,6 +136,7 @@ function loadingDetail(title) {
     $('detail-content').innerHTML = '<div class="empty-state">Loading…</div>';
     if (currentScreen !== 'detail') detailOrigin = currentScreen;
     showScreen('detail', true);
+    detailLoading = true;
     return newNavSignal();
 }
 
@@ -238,7 +255,7 @@ function renderTrackList(tracks) {
             <div class="track-tap" role="button" tabindex="0" data-action="play-track" data-id="${t.id}"${t.unavailable ? ' aria-disabled="true"' : ''}>
                 <img class="track-art" src="${img(t.album_art)}" loading="lazy" alt="">
                 <div class="track-main">
-                    <div class="track-name">${esc(t.name)}${qBadge(t)}</div>
+                    <div class="track-name">${esc(t.name)}${albumVersionLabel(t.version)}${qBadge(t)}</div>
                     <div class="track-sub">${esc(t.artist)}${t.album ? ' · ' + esc(t.album) : ''}</div>
                 </div>
             </div>
@@ -270,7 +287,7 @@ async function openAlbum(id) {
     const signal = loadingDetail('Album');
     try {
         const data = await api.album(id, { signal });
-        pushDetail({ type: 'album', data, title: data.album.name });
+        pushDetail({ type: 'album', data, title: data.album.name }, signal);
         loadAlbumExtras(id, signal);
     } catch (e) {
         if (!signal.aborted) detailFail('Failed to load album');
@@ -303,6 +320,7 @@ function renderAlbumDetail(data, c) {
 async function loadAlbumExtras(id, signal) {
     const [rev, sim] = await Promise.allSettled([
         api.albumReview(id, { signal }), api.albumSimilar(id, { signal })]);
+    if (signal.aborted) return;   // the box on the page is another album's now
     const box = $('album-extras');
     if (!box) return;
     const review = rev.status === 'fulfilled' ? rev.value.review : null;
@@ -337,7 +355,7 @@ async function openArtist(id) {
             singles: val(singles, 'albums'), singlesMore: val(singles, 'albums').length >= 50,
             similar: val(similar, 'artists'),
         };
-        pushDetail({ type: 'artist', data, title: info.value.name });
+        pushDetail({ type: 'artist', data, title: info.value.name }, signal);
     } catch (e) {
         if (!signal.aborted) detailFail('Failed to load artist');
     }
@@ -444,7 +462,7 @@ async function openPlaylist(id, title) {
         const data = await api.playlistTracks(id, { signal });
         pushDetail({ type: 'tracklist', title: data.name || title, data: {
             name: data.name || title, sub: data.description || '',
-            art: data.image || (data.tracks[0] && data.tracks[0].album_art), tracks: data.tracks } });
+            art: data.image || (data.tracks[0] && data.tracks[0].album_art), tracks: data.tracks } }, signal);
     } catch (e) {
         if (!signal.aborted) detailFail('Failed to load playlist');
     }
@@ -456,7 +474,7 @@ async function openMix(id, title) {
         const data = await api.mixTracks(id, { signal });
         pushDetail({ type: 'tracklist', title: data.title || title, data: {
             name: data.title || title, sub: data.sub_title || '',
-            art: data.image || (data.tracks[0] && data.tracks[0].album_art), tracks: data.tracks } });
+            art: data.image || (data.tracks[0] && data.tracks[0].album_art), tracks: data.tracks } }, signal);
     } catch (e) {
         if (!signal.aborted) detailFail('Failed to load mix');
     }
@@ -478,7 +496,7 @@ async function openGenre(path, title) {
     const signal = loadingDetail(title || 'Genre');
     try {
         const data = await api.genreContent(path, { signal });
-        pushDetail({ type: 'categories', title: data.title || title, data });
+        pushDetail({ type: 'categories', title: data.title || title, data }, signal);
     } catch (e) {
         if (!signal.aborted) detailFail('Failed to load genre');
     }

@@ -18,6 +18,7 @@ from pydantic import BaseModel
 class TrackOut(BaseModel):
     id: int
     name: str
+    version: str | None = None  # TIDAL's own: "Four Tet Remix", "Live", "Remastered 2011"
     artist: str
     artist_id: int | None = None
     album: str

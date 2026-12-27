@@ -48,6 +48,7 @@ def _track_from_dict(r: dict) -> dict:
     return {
         "id": r["id"],
         "name": r.get("title", ""),
+        "version": r.get("version") or None,
         "artist": main.get("name", ""),
         "artist_id": main.get("id"),
         "album": album.get("title", ""),
@@ -71,6 +72,7 @@ def _track_from_obj(track) -> dict:
     return {
         "id": track.id,
         "name": track.name,
+        "version": getattr(track, "version", None) or None,
         "artist": track.artist.name,
         "artist_id": _safe(lambda: track.artist.id),
         "album": track.album.name,

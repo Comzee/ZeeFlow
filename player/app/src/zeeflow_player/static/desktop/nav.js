@@ -106,6 +106,7 @@ function renderSearchOrEmpty() {
 }
 
 export function goBack() {
+    if (navCtrl) navCtrl.abort();   // a view still loading must not come up over the one shown now
     viewState.albumView = null;
     viewState.artistView = null;
     if (viewStack.length > 0) {
@@ -141,10 +142,14 @@ function beginDeepView(uiView, loadingText) {
     showTab('results');
     currentUiView = uiView;
     saveUiState();
-    $('results-view').innerHTML = `<div class="empty-state">${loadingText}</div>`;
+    $('results-view').innerHTML = `${views.backLink}<div class="empty-state">${loadingText}</div>`;
     viewState.albumView = null;
     viewState.artistView = null;
     return newNavSignal();
+}
+
+function deepViewFail(msg) {
+    $('results-view').innerHTML = `${views.backLink}<div class="empty-state no-spinner">${msg}</div>`;
 }
 
 export async function openAlbum(id) {
@@ -156,7 +161,7 @@ export async function openAlbum(id) {
         views.loadAlbumExtras(id, signal);   // background, non-blocking
     } catch (e) {
         if (signal.aborted) return;
-        $('results-view').innerHTML = '<div class="empty-state no-spinner">Failed to load album</div>';
+        deepViewFail('Failed to load album');
     }
 }
 
@@ -174,6 +179,7 @@ export async function openArtist(id) {
             api.artistSimilar(id, { signal }),
         ]);
         if (info.status === 'rejected') throw info.reason;
+        signal.throwIfAborted();   // allSettled hides an abort that came after the info
         const val = (r, key) => r.status === 'fulfilled' ? (r.value[key] || []) : [];
         const data = {
             info: info.value,
@@ -188,7 +194,7 @@ export async function openArtist(id) {
         views.renderArtistView(data);
     } catch (e) {
         if (signal.aborted) return;
-        $('results-view').innerHTML = '<div class="empty-state no-spinner">Failed to load artist</div>';
+        deepViewFail('Failed to load artist');
     }
 }
 
@@ -203,7 +209,7 @@ export async function openPlaylist(id, title) {
         views.renderCollectionView(viewState.albumView);
     } catch (e) {
         if (signal.aborted) return;
-        $('results-view').innerHTML = '<div class="empty-state no-spinner">Failed to load playlist</div>';
+        deepViewFail('Failed to load playlist');
     }
 }
 
@@ -218,7 +224,7 @@ export async function openMix(id, title) {
         views.renderCollectionView(viewState.albumView);
     } catch (e) {
         if (signal.aborted) return;
-        $('results-view').innerHTML = '<div class="empty-state no-spinner">Failed to load mix tracks</div>';
+        deepViewFail('Failed to load mix tracks');
     }
 }
 
@@ -229,7 +235,7 @@ export async function openGenre(path, title) {
         views.renderGenreView(data, title);
     } catch (e) {
         if (signal.aborted) return;
-        $('results-view').innerHTML = '<div class="empty-state no-spinner">Failed to load genre content</div>';
+        deepViewFail('Failed to load genre content');
     }
 }
 

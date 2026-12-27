@@ -110,7 +110,7 @@ export function renderTrackList(tracks) {
         html += `<div class="track-row">
             <img class="track-art" src="${img(t.album_art)}" alt="" loading="lazy">
             <div class="track-info">
-                <div class="track-name">${esc(t.name)}${qualityBadge(t)}</div>
+                <div class="track-name">${esc(t.name)}${albumVersionLabel(t.version)}${qualityBadge(t)}</div>
                 <div class="track-artist-album">${artistLink(t.artist, t.artist_id)} &middot; ${albumLink(t.album, t.album_id)}</div>
             </div>
             <div class="track-duration">${fmtDuration(t.duration)}</div>
@@ -224,7 +224,7 @@ export function renderSearchResults() {
 
 // --- Album / collection views ---
 
-const backLink = `<a class="back-link" href="#" data-action="back">&larr; Back</a>`;
+export const backLink = `<a class="back-link" href="#" data-action="back">&larr; Back</a>`;
 
 export function renderAlbumView(data) {
     const view = $('results-view');
@@ -264,6 +264,7 @@ export async function loadAlbumExtras(albumId, signal) {
         api.albumReview(albumId, { signal }),
         api.albumSimilar(albumId, { signal }),
     ]);
+    if (signal.aborted) return;   // the sections on the page are another album's now
     const reviewSection = $('album-review-section');
     if (reviewSection && review.status === 'fulfilled' && review.value.review) {
         reviewSection.innerHTML = `<div class="section-title">Review</div>

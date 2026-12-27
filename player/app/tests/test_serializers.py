@@ -78,6 +78,14 @@ def test_v2_track_not_stream_ready_is_unavailable():
     assert serialize_track(V2_TRACK)["unavailable"] is False
 
 
+def test_track_version_from_both_paths():
+    # TIDAL keeps "Four Tet Remix" or "Live" out of the title: without it versions look the same
+    assert serialize_track({**V2_TRACK, "version": "Live"})["version"] == "Live"
+    assert serialize_track(fake_track_obj(version="Live"))["version"] == "Live"
+    assert serialize_track({**V2_TRACK, "version": ""})["version"] is None
+    assert serialize_track(fake_track_obj())["version"] is None
+
+
 def test_track_models_validate_both_paths():
     TrackOut.model_validate(serialize_track(fake_track_obj()))
     TrackOut.model_validate(serialize_track(V2_TRACK))

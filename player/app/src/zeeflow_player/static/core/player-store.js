@@ -27,6 +27,7 @@ const RETRY_MS = 5000;
 class PlayerStore {
     constructor() {
         this.status = {};        // last slim status payload from the server
+        this._serverState = undefined;  // its play state, without the optimistic patches
         this.queue = [];
         this.queueVersion = -1;
         this.favorites = new Set();
@@ -93,6 +94,8 @@ class PlayerStore {
 
     _disconnect() {
         if (this._es) { this._es.close(); this._es = null; }
+        clearTimeout(this._retryTimer);   // else a retry for this stream blocks the next one's
+        this._retryTimer = null;
         clearTimeout(this._offlineTimer);
         this._offlineTimer = null;
     }
@@ -108,6 +111,7 @@ class PlayerStore {
 
     _applyStatus(s) {
         this.status = s;
+        this._serverState = s.state;
         this._emit('status', s);
         if (s.queue_version !== this.queueVersion) this.refreshQueue();
     }
@@ -149,16 +153,14 @@ class PlayerStore {
     }
 
     /* Play/pause with the button flipped at once. After a failure nothing changed on the server,
-       so no event comes to put the button back: that is done here. */
+       so no event comes to put the button back: the last state the server sent is shown again. */
     async togglePlay() {
-        const before = this.status.state;
-        const playing = String(before) === '2';
-        const flipped = playing ? '1' : '2';
-        this.optimistic({ state: flipped });
+        const playing = String(this.status.state) === '2';
+        this.optimistic({ state: playing ? '1' : '2' });
         try {
             await (playing ? pause() : resume());
         } catch {   // already shown by the error handler
-            if (this.status.state === flipped) this.optimistic({ state: before });
+            this.optimistic({ state: this._serverState });
         }
     }
 
