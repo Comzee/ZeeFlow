@@ -2,8 +2,8 @@
 
 ## Open
 
-1. **Is the 200 ms repair the tail of the burst?** Both kernel timers fit, and our figures fit them. A packet capture of one slow answer would decide it, and show which timer it was. → [buffering](buffering.md#why-a-repair-takes-about-200-ms-and-what-could-shorten-it)
-2. **Does a lower `rto_min` help without harm** at 768 kHz, with pacing on?
+1. **Answered: the 200 ms repair is the tail of the burst,** and the timer is the tail loss probe. → [buffering](buffering.md#why-a-repair-takes-about-200-ms-and-what-could-shorten-it)
+2. **Does a lower `rto_min` help without harm** at 768 kHz? At 48 and 192 kHz 40 ms does: 51 and 74 ms in place of 212 and 236. → the same place
 3. **How many wake-ups does a target save with TCP bursts against UDP?** Roon reports a gain without numbers. We have only our own side: about 30 wake-ups a second.
 4. **How far apart may rooms be before it is heard?** The systems choose between 0.1 and 10 ms, and none cites a test.
 5. **How large must a home's buffer be?** Every maker gives a value, none a distribution of delays. Idea 2 in [lessons](lessons-for-zeeflow.md) would collect one.

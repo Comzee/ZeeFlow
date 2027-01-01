@@ -20,7 +20,7 @@ What we saw nowhere else: a checksum of the samples at both ends as a routine ch
 
 **2. Choose the queue by measuring** (from Sendspin, adapted). Keep the distribution of the time from REQUEST to the last byte, and the lowest fill of the queue in each minute; show the *worst one in a thousand*, not the mean. If the worst answer took 209 ms, 300 ms is a thin margin and 400 a fair one. The target can print a suggestion.
 
-**3. Shorten TCP's repair** (ours, from the kernel's documentation). Lower `rto_min` for the target's address, and switch off slow start after idle, or each burst starts slowly ([details](buffering.md#why-a-repair-takes-about-200-ms-and-what-could-shorten-it)). Try it with artificial loss before believing it.
+**3. Shorten TCP's repair** (ours, measured). `sysctl net.ipv4.tcp_rto_min_us=40000` on the host: a lost last packet is there again after 51 ms, not 212 ([details](buffering.md#why-a-repair-takes-about-200-ms-and-what-could-shorten-it)).
 
 **4. Announce the target by DNS-SD** (from Sendspin, Snapcast, AirPlay). The target announces, the host connects, as now. Texts: `txtvers=1`, name, highest rate. Print the address as well, because multicast fails in many homes. No change on the wire.
 

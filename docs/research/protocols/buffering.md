@@ -75,18 +75,29 @@ We measured repairs of 203 to 209 ms ([design](../../../protocol/design.md#what-
 - **The retransmission timer** never fires sooner than 200 ms (`TCP_RTO_MIN` [linux-tcp-h]). The standard even recommends 1 s [rfc6298].
 - **The tail loss probe** is meant to be quicker, about two round trips. But when only *one* segment is unacknowledged, it may add the longest delay of an acknowledgement [rfc8985 §7.2], which Linux also sets to 200 ms.
 
-A loss in the middle of a burst is noticed at once, through the packets behind it. A loss at the **end** is not: nothing follows until the next request. A protocol that sends in bursts has an end ten times a second. This explanation fits our figures; we have not
-proved it with a packet capture (f).
+A loss in the middle of a burst is noticed at once, through the packets behind it. A loss at the **end** is not: nothing follows until the next request. A protocol that sends in bursts has an end ten times a second.
 
-Linux lets you lower the floor for one destination, or for all [ip-route, ip-sysctl]:
+**Measured by us**: host and target in two network namespaces on one PC (Linux 7.0), with the socket options of our sender and receiver and a pace of 8,000,000 bytes/s. Between them a program lost one chosen packet of every tenth answer, 30 in each case. It is the **tail loss probe**, not the
+retransmission timer: one probe for each lost last packet, and no timeout.
+
+| From the request to the whole answer: median, longest | 200 ms, Linux's own | 40 ms | 20 ms |
+| --- | --- | --- | --- |
+| 48 kHz, nothing lost | 6.6, 9.0 ms | 6.8, 9.4 | 6.6, 8.9 |
+| 48 kHz, **the last packet lost** | **212, 213** | **51, 52** | 30, 32 |
+| 48 kHz, one in the middle lost | 7, 8 | 8, 9 | 7, 8 |
+| 192 kHz, nothing lost | 26, 35 | 26, 34 | 26, 34 |
+| 192 kHz, **the last packet lost** | **236, 245** | **74, 81** | 53, 58 |
+| 192 kHz, probes sent for nothing | 0 | 0 | 14 in 300 answers |
+
+So lower the floor to **40 ms**. Below that the probe is faster than the target's delayed acknowledgement, which Linux sends after 40 ms, and packets go out twice for nothing. On the host, for all connections made afterwards, or for one destination [ip-route, ip-sysctl]:
 
 ```sh
-ip route replace 192.168.1.50 dev eth0 rto_min 20ms     # on the host: the target's address, the host's network interface
-sysctl net.ipv4.tcp_slow_start_after_idle=0              # needed with it, see below
+sysctl net.ipv4.tcp_rto_min_us=40000                     # Linux 6.11 or later; start the host program after it
+ip route replace 192.168.1.50 dev eth0 rto_min 40ms      # or only for the target: its address, the host's network interface
 ```
 
-The second line matters. After a pause longer than the current retransmission timeout, Linux forgets how fast the line is and begins slowly [ip-sysctl]. With the usual 200 ms the 100 ms between bursts do not count as a pause. With 20 ms every burst
-would begin slowly. **Not tried by us.** It is a repair for a network that loses packets; the better cure is [pacing](../../../protocol/design.md#pacing-and-how-to-choose-the-rate), so that none are lost.
+Linux also begins slowly after a pause longer than its timeout [ip-sysctl], and with 40 ms the pause between two bursts is one. At 48 and 192 kHz with this pace it made no difference: `net.ipv4.tcp_slow_start_after_idle=0` gave the same times. Not tried: 768 kHz, a real
+network with a longer way, Wi-Fi. The floor repairs a loss sooner; [pacing](../../../protocol/design.md#pacing-and-how-to-choose-the-rate) prevents it. Use both.
 
 ## 5. Telling the other end
 

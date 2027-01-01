@@ -83,11 +83,12 @@ Names differ by maker. For the reasons behind the general ones see the [target's
 
    For [our host program](engine/crates/zeeflow-host/README.md) put `state_file = "/var/lib/zeeflow/state.json"` under `[host]` in `host.toml`. Beside the config, its
    default place, this service may not write, and a filter chosen in the player would be forgotten at the next start. The second line below allows the
-   [2 MiB send buffer](../protocol/zeeflow-v1.md#socket-options-and-pacing).
+   [2 MiB send buffer](../protocol/zeeflow-v1.md#socket-options-and-pacing) and repairs a [lost last packet](../docs/research/protocols/buffering.md#why-a-repair-takes-about-200-ms-and-what-could-shorten-it)
+   after 40 ms, not 200 (Linux has the setting since 6.11).
 
    ```sh
    sudo useradd --system --no-create-home zeeflow
-   echo 'net.core.wmem_max = 2097152' | sudo tee /etc/sysctl.d/90-zeeflow.conf && sudo sysctl --system
+   printf '%s\n' 'net.core.wmem_max = 2097152' 'net.ipv4.tcp_rto_min_us = 40000' | sudo tee /etc/sysctl.d/90-zeeflow.conf && sudo sysctl --system
    sudo systemctl daemon-reload && sudo systemctl enable --now zeeflow-host
    ```
 4. **Play an album or two and use the network as usual.** If the underrun counters stay at zero you are done.

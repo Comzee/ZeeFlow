@@ -71,7 +71,9 @@ ip -s link show eth0          # on the target: RX errors and dropped should stan
 ```
 
 If retransmissions or errors grow, halve the rate. If the receiver's longest answer time comes near 200 ms, a TCP timer was involved: halve it
-as well.
+as well. A few losses may remain. On a Linux host (6.11 or later) `sysctl net.ipv4.tcp_rto_min_us=40000`, set before the host program starts,
+brings a lost last packet back after about 50 ms in place of 210
+([measured](../docs/research/protocols/buffering.md#why-a-repair-takes-about-200-ms-and-what-could-shorten-it)).
 
 **How to set it.** On Linux the kernel does it for one socket: `SO_MAX_PACING_RATE`
 ([tc-fq](https://man7.org/linux/man-pages/man8/tc-fq.8.html)); since kernel 4.13 TCP does this

@@ -323,6 +323,9 @@ fn network_on(sock: i32, c: &Conf, plan: &NetPlan) -> Result<(), String> {
     };
     // IPv4 only: a kernel that has IPv6 gives the NIC no address of it.
     sysctl_if_present("/proc/sys/net/ipv6/conf/all/disable_ipv6", "1");
+    // A lost last packet of an answer is sent again after this floor; the kernel's own 200 ms uses up most of a target's
+    // queue (docs/research/protocols/buffering.md). Read when a socket is made: set before the host program starts.
+    sysctl_if_present("/proc/sys/net/ipv4/tcp_rto_min_us", "40000");
     let (a, p) = plan.addr;
     let mask = u32::MAX << (32 - p);
     let mut r = ifreq(&nic);
