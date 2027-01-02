@@ -32,7 +32,7 @@ cargo test --release -p engine-loader --test memory -- --ignored --nocapture   #
 | --- | --- | --- |
 | `lead` | 3 s | audio decoded before a track may start (`Streaming`), while the rest still arrives |
 | `connect_timeout`, `header_timeout`, `body_timeout` | 3, 5, 120 s | |
-| `max_body_bytes`, `max_pcm_bytes` | 768 MiB, 1 GiB | per track |
+| `max_body_bytes`, `max_pcm_bytes` | 1 GiB, 2.5 GiB | per track |
 | `ram_budget_bytes` | 2.5 GiB | everything held at once. Small computer: lower all three |
 | `max_entries` | 256 | rows of the list |
 | `require_md5` | on | refuse a FLAC that carries no checksum |
@@ -40,7 +40,7 @@ cargo test --release -p engine-loader --test memory -- --ignored --nocapture   #
 It takes FLAC with 16 or 24 bit, 1 or 2 channels, 44.1 to 192 kHz in both rate families. Anything else is refused by name and never converted.
 
 **RAM.** 16-bit samples take 2 bytes each, 24-bit ones 4. Ten minutes of 192 kHz / 24-bit stereo are 879 MiB, plus the FLAC file while it loads, so up to about 1.5 GiB for
-one track. A next track that does not fit waits until the current one is done. A CD track of five minutes needs 50 MiB.
+one track. The default budget takes one of about 20 minutes. A next track that does not fit waits until the current one is done. A CD track of five minutes needs 50 MiB.
 
 ## How it works, and why
 

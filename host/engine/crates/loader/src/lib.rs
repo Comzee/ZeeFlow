@@ -74,9 +74,8 @@ const MIB: u64 = 1 << 20;
 impl Config {
     /// Defaults for `allow`, a list of origins written as `http://192.168.1.20:8878`.
     ///
-    /// The memory numbers are sized for 10 minutes of 192 kHz / 24-bit stereo
-    /// (README.md, "Memory"): 880 MiB of samples, at most 660 MiB of FLAC. The budget holds the current track,
-    /// the next one being made, and its body.
+    /// The budget is what limits a track's length (README.md, "Memory"): its samples and its FLAC body must fit it together,
+    /// about 20 minutes of 192 kHz / 24-bit stereo. A next track that does not fit beside the current one waits for the advance.
     pub fn new(allow: &[&str]) -> Result<Config, ConfigError> {
         if allow.is_empty() {
             return Err(ConfigError::NoOrigins);
@@ -87,8 +86,8 @@ impl Config {
             connect_timeout: Duration::from_secs(3),
             header_timeout: Duration::from_secs(5),
             body_timeout: Duration::from_secs(120),
-            max_body_bytes: 768 * MIB,
-            max_pcm_bytes: 1024 * MIB,
+            max_body_bytes: 1024 * MIB,
+            max_pcm_bytes: 2560 * MIB,
             ram_budget_bytes: 2560 * MIB,
             require_md5: true,
             max_entries: 256,

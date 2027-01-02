@@ -74,6 +74,8 @@ fn main() {
     let mut loader = engine_loader::Config::new(&allow).unwrap_or_else(|e| die(3, format!("{path}: source.allow: {e:?}")));
     if let Some(mib) = s.ram_mib {
         loader.ram_budget_bytes = mib << 20;
+        // The budget is the limit: no smaller cap of its own on a long track's samples.
+        loader.max_pcm_bytes = loader.ram_budget_bytes;
     }
     let mut registry = parts();
     if let Some(way) = s.dsd_step {
